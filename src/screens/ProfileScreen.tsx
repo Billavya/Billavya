@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, UIManager, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import QRCode from "react-native-qrcode-svg";
 import Svg, { Circle, Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
@@ -41,10 +42,14 @@ function maskAvyayaId(id: string): string {
   return `${m[1].toUpperCase()}-••••-••••`;
 }
 
-const TOP_ROWS: { label: string; value?: string }[] = [
-  { label: "Account details" },
-  { label: "Notifications" },
+// Rows that open a real screen. "Account details" used to sit in TOP_ROWS
+// firing a "not built in this preview" toast; it is now Personal details and
+// actually works, so it moved out of the placeholder list.
+const NAV_ROWS: { label: string; route: string; glyph: string }[] = [
+  { label: "Personal details", route: "PersonalDetails", glyph: "👤" },
+  { label: "Loyalty cards", route: "LoyaltyCards", glyph: "🎟️" },
 ];
+const TOP_ROWS: { label: string; value?: string }[] = [{ label: "Notifications" }];
 const BOTTOM_ROWS: { label: string; value?: string }[] = [
   { label: "Appearance", value: "Light" },
   { label: "Export & backup" },
@@ -72,6 +77,7 @@ function EyeIcon({ off }: { off: boolean }) {
 }
 
 export function ProfileScreen() {
+  const navigation = useNavigation<any>();
   const { showToast } = useToast();
   const { id, qrValue } = useProfileId();
   const { account, setCountry, setDynamicQr, logout } = useAccount();
@@ -89,6 +95,7 @@ export function ProfileScreen() {
     return runUpdateCheck(() => showToast("Update found — restarting…"));
   }
   const displayName = account ? `${account.firstName} ${account.lastName}` : "Generating…";
+  const cardCount = account?.loyaltyCards?.length ?? 0;
   const initial = account?.firstName?.[0]?.toUpperCase() ?? "?";
 
   function toggleId() {
@@ -181,6 +188,22 @@ export function ProfileScreen() {
         </View>
 
         <View style={styles.list}>
+          {NAV_ROWS.map((row) => (
+            <Pressable
+              key={row.route}
+              style={styles.row}
+              onPress={() => navigation.navigate(row.route)}
+              accessibilityRole="button"
+            >
+              <View style={styles.rowIcon}>
+                <Text style={styles.rowGlyph}>{row.glyph}</Text>
+              </View>
+              <Text style={styles.rowLabel}>{row.label}</Text>
+              {row.route === "LoyaltyCards" && !!cardCount && <Text style={styles.rowValue}>{cardCount}</Text>}
+              <Text style={styles.rowChevron}>›</Text>
+            </Pressable>
+          ))}
+
           {TOP_ROWS.map((row) => (
             <Pressable key={row.label} style={styles.row} onPress={() => showToast(`${row.label} isn't built in this preview.`)}>
               <View style={styles.rowIcon}>
@@ -233,6 +256,26 @@ export function ProfileScreen() {
               {row.value && <Text style={styles.rowValue}>{row.value}</Text>}
             </Pressable>
           ))}
+
+          <Pressable
+            style={styles.row}
+            onPress={() => navigation.navigate("ChangePassword")}
+            accessibilityRole="button"
+          >
+            <View style={styles.rowIcon}>
+              <Text style={styles.rowGlyph}>🔒</Text>
+            </View>
+            <Text style={styles.rowLabel}>Change password</Text>
+            <Text style={styles.rowChevron}>›</Text>
+          </Pressable>
+
+          <Pressable style={styles.row} onPress={() => navigation.navigate("ContactUs")} accessibilityRole="button">
+            <View style={styles.rowIcon}>
+              <Text style={styles.rowGlyph}>💬</Text>
+            </View>
+            <Text style={styles.rowLabel}>Contact us</Text>
+            <Text style={styles.rowChevron}>›</Text>
+          </Pressable>
 
           <Pressable style={[styles.row, styles.logoutRow]} onPress={confirmLogout}>
             <View style={[styles.rowIcon, styles.logoutIcon]}>
@@ -362,6 +405,8 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.navy2 },
   rowFlag: { fontSize: 16 },
+  rowGlyph: { fontSize: 15 },
+  rowChevron: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: 18, color: colors.muted2 },
   rowValue: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted2 },
   logoutRow: { marginTop: 6, borderColor: colors.dangerLine },
   logoutIcon: { backgroundColor: colors.dangerTint },

@@ -5,6 +5,18 @@ import { collection, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc
 import { db, isFirebaseConfigured } from "@/config/firebase";
 import { DeviceInfo } from "@/utils/device";
 
+export interface LoyaltyCard {
+  /** Stable local id so a card can be removed without matching on its
+   *  number, which the customer may legitimately edit or duplicate. */
+  id: string;
+  /** Store or brand, e.g. "Tim Hortons". */
+  name: string;
+  /** Whatever is printed on the card or encoded in its barcode. Kept as a
+   *  string: these are not numbers, and leading zeros matter. */
+  number: string;
+  addedAtMs: number;
+}
+
 export interface ProfileRecord {
   /** The user's email — this IS the user ID. There's no separate handle to invent or remember. */
   userId: string;
@@ -21,6 +33,20 @@ export interface ProfileRecord {
    *  predate the country switcher; they fall back to this build's own
    *  default (see DEFAULT_COUNTRY in src/config/locale.ts). */
   country?: "India" | "Canada";
+  /** Contact + address fields, all optional and all added by the Profile →
+   *  Personal details screen. Every account created before that screen
+   *  existed simply has none of them, which is why nothing may assume they
+   *  are present. `address` is the free-text "complete address" and is
+   *  optional even to users who fill in everything else. */
+  phone?: string;
+  province?: string;
+  postal?: string;
+  address?: string;
+  /** Loyalty/rewards cards the customer carries, kept on the profile doc
+   *  rather than a collection of their own: `profiles/{email}` is already
+   *  client-writable, so this needs no new Firestore rules, and the list is
+   *  small and always read with the profile anyway. */
+  loyaltyCards?: LoyaltyCard[];
   avyayaId: string;
   createdAtMs: number;
   /** Whatever device info is readable without a native module — see src/utils/device.ts. */
@@ -98,4 +124,38 @@ export async function updateProfileCountry(email: string, country: "India" | "Ca
 export async function updateProfileDynamicQr(email: string, enabled: boolean): Promise<void> {
   if (!isFirebaseConfigured || !db) return;
   await updateDoc(doc(db, "profiles", key(email)), { dynamicQr: enabled });
+}
+
+/** Fields the Personal details screen is allowed to write. Deliberately a
+ *  closed list: email is the document key and avyayaId is the customer's
+ *  identity, so neither is editable from a form. */
+export type ProfileDetails = Pick<
+  ProfileRecord,
+  "firstName" | "lastName" | "phone" | "city" | "province" | "country" | "postal" | "address"
+>;
+
+/**
+ * Saves the Personal details form. A field the customer cleared is REMOVED
+ * from the document (deleteField) rather than written as "" — otherwise an
+ * empty string later reads as "present but blank" everywhere that checks
+ * `profile.phone` for existence, which is the kind of thing that silently
+ * renders an empty row for the rest of the account's life.
+ */
+export async function updateProfileDetails(email: string, details: Partial<ProfileDetails>): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  const patch: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(details)) {
+    const trimmed = typeof value === "string" ? value.trim() : value;
+    patch[field] = trimmed === "" || trimmed == null ? deleteField() : trimmed;
+  }
+  if (!Object.keys(patch).length) return;
+  await updateDoc(doc(db, "profiles", key(email)), patch);
+}
+
+/** Replaces the whole loyalty-card list — the screen always holds the full
+ *  set in hand, and a whole-list write avoids arrayUnion/arrayRemove having
+ *  to match an exact object shape. */
+export async function updateProfileLoyaltyCards(email: string, cards: LoyaltyCard[]): Promise<void> {
+  if (!isFirebaseConfigured || !db) return;
+  await updateDoc(doc(db, "profiles", key(email)), { loyaltyCards: cards });
 }

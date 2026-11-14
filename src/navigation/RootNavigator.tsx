@@ -7,6 +7,10 @@ import { SearchScreen } from "@/screens/SearchScreen";
 import { SearchResultsScreen } from "@/screens/SearchResultsScreen";
 import { FoldersScreen } from "@/screens/FoldersScreen";
 import { ProfileScreen } from "@/screens/ProfileScreen";
+import { PersonalDetailsScreen } from "@/screens/PersonalDetailsScreen";
+import { LoyaltyCardsScreen } from "@/screens/LoyaltyCardsScreen";
+import { ChangePasswordScreen } from "@/screens/ChangePasswordScreen";
+import { ContactUsScreen } from "@/screens/ContactUsScreen";
 import { FolderDetailScreen } from "@/screens/FolderDetailScreen";
 import { ExclusiveDetailScreen } from "@/screens/ExclusiveDetailScreen";
 import { LatestBillsScreen } from "@/screens/LatestBillsScreen";
@@ -35,6 +39,13 @@ export function RootNavigator() {
       <Stack.Screen name="SearchResults" component={SearchResultsScreen} />
       <Stack.Screen name="ExclusiveDetail" component={ExclusiveDetailScreen} />
       <Stack.Screen name="LatestBills" component={LatestBillsScreen} />
+      {/* Profile sub-screens. On the root stack rather than nested under the
+          Profile tab so they push full-screen over the tab bar, the way the
+          other detail screens above already do. */}
+      <Stack.Screen name="PersonalDetails" component={PersonalDetailsScreen} />
+      <Stack.Screen name="LoyaltyCards" component={LoyaltyCardsScreen} />
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
+      <Stack.Screen name="ContactUs" component={ContactUsScreen} />
     </Stack.Navigator>
   );
 }

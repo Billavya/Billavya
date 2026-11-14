@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 // Deliberately @firebase/auth, not the firebase/auth wrapper — see the long
 // comment in src/config/firebase.ts for why mixing the two crashes the app.
 import { signOut } from "@firebase/auth";
 import { auth } from "@/config/firebase";
-import { ProfileRecord, updateProfileCountry, updateProfileDynamicQr } from "@/services/profiles";
+import {
+  LoyaltyCard,
+  ProfileDetails,
+  ProfileRecord,
+  updateProfileCountry,
+  updateProfileDetails,
+  updateProfileDynamicQr,
+  updateProfileLoyaltyCards,
+} from "@/services/profiles";
 import { DeviceInfo } from "@/utils/device";
 import { CountryCode, setCountry as setLocaleCountry } from "@/config/locale";
 import { getCityList } from "@/utils/location";
@@ -27,6 +35,14 @@ export interface Account {
   device?: DeviceInfo;
   /** Rotating per-transaction QR opt-in — mirrors ProfileRecord.dynamicQr. */
   dynamicQr?: boolean;
+  /** Contact + address fields from Profile -> Personal details. All optional:
+   *  accounts created before that screen existed have none of them. */
+  phone?: string;
+  province?: string;
+  postal?: string;
+  address?: string;
+  /** Loyalty cards, stored on the profile doc — see ProfileRecord. */
+  loyaltyCards?: LoyaltyCard[];
 }
 
 type Status = "loading" | "needs-onboarding" | "ready";
@@ -44,6 +60,11 @@ export interface UseAccountResult {
   setCountry: (country: CountryCode) => void;
   /** Opts this account in/out of rotating per-transaction QR codes — see QuickQrModal. Persists locally and to Firestore. */
   setDynamicQr: (enabled: boolean) => void;
+  /** Saves the Personal details form. Resolves once Firestore has it, so the
+   *  screen can report a real failure instead of a silent optimistic save. */
+  setDetails: (details: Partial<ProfileDetails>) => Promise<void>;
+  /** Replaces the loyalty-card list. Same await-to-report contract. */
+  setLoyaltyCards: (cards: LoyaltyCard[]) => Promise<void>;
   /**
    * Clears the saved account and returns to onboarding/login. This is the
    * ONLY thing that signs a user out — there is no session timeout or
@@ -67,6 +88,11 @@ function toAccount(p: ProfileRecord): Account {
     avyayaId: p.avyayaId,
     device: p.device,
     dynamicQr: p.dynamicQr,
+    phone: p.phone,
+    province: p.province,
+    postal: p.postal,
+    address: p.address,
+    loyaltyCards: p.loyaltyCards,
   };
 }
 
@@ -84,6 +110,13 @@ export function accountFromProfile(p: ProfileRecord): Account {
 export function useAccount(): UseAccountResult {
   const [status, setStatus] = useState<Status>("loading");
   const [account, setAccountState] = useState<Account | null>(null);
+  // setDetails/setLoyaltyCards below are stable callbacks ([] deps) so they
+  // cannot close over `account` without going stale. This ref always holds
+  // the latest value for them to read.
+  const accountRef = useRef<Account | null>(null);
+  useEffect(() => {
+    accountRef.current = account;
+  }, [account]);
 
   useEffect(() => {
     let cancelled = false;
@@ -179,5 +212,38 @@ export function useAccount(): UseAccountResult {
     });
   }, []);
 
-  return { status, account, setAccount, setDevice, setCountry, setDynamicQr, logout };
+  // Both of these AWAIT the remote write rather than firing it off in the
+  // background like setCountry/setDynamicQr above. Those two are toggles
+  // where a failed sync is survivable; these are forms, and a customer who
+  // taps Save needs to be told if the save did not happen. Local state is
+  // only updated after the write succeeds, so the UI never shows a value
+  // the server rejected.
+  const setDetails = useCallback(async (details: Partial<ProfileDetails>) => {
+    const current = accountRef.current;
+    if (!current) throw new Error("Not signed in.");
+    await updateProfileDetails(current.email, details);
+    // Built as a loose record first because the fields are iterated by name;
+    // cast back to Account once the whole patch is applied.
+    const draft: Record<string, unknown> = { ...current };
+    for (const [field, value] of Object.entries(details)) {
+      const trimmed = typeof value === "string" ? value.trim() : value;
+      // Mirror updateProfileDetails: a cleared field is absent, not "".
+      if (trimmed === "" || trimmed == null) delete draft[field];
+      else draft[field] = trimmed;
+    }
+    const next = draft as unknown as Account;
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setAccountState(next);
+  }, []);
+
+  const setLoyaltyCards = useCallback(async (cards: LoyaltyCard[]) => {
+    const current = accountRef.current;
+    if (!current) throw new Error("Not signed in.");
+    await updateProfileLoyaltyCards(current.email, cards);
+    const next: Account = { ...current, loyaltyCards: cards };
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setAccountState(next);
+  }, []);
+
+  return { status, account, setAccount, setDevice, setCountry, setDynamicQr, setDetails, setLoyaltyCards, logout };
 }
