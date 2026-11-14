@@ -32,6 +32,15 @@ function maskEmail(email: string): string {
   return visible + "*".repeat(hiddenCount) + domain;
 }
 
+/** "AVY-2ZK4-HNRP" -> "AVY-••••-••••". Keeps the prefix so the code is still
+ *  recognizable as an Avyaya ID, hides both payload groups. Anything that
+ *  isn't the expected shape is masked wholesale rather than half-exposed. */
+function maskAvyayaId(id: string): string {
+  const m = /^([A-Z]{3})-([A-Z0-9]{4})-([A-Z0-9]{4})$/i.exec(id.trim());
+  if (!m) return "••••••••";
+  return `${m[1].toUpperCase()}-••••-••••`;
+}
+
 const TOP_ROWS: { label: string; value?: string }[] = [
   { label: "Account details" },
   { label: "Notifications" },
@@ -44,11 +53,34 @@ const BOTTOM_ROWS: { label: string; value?: string }[] = [
 
 const FLAG: Record<string, string> = { India: "🇮🇳", Canada: "🇨🇦" };
 
+/** Eye glyph for the identity reveals — `off` draws the struck-through
+ *  variant, matching StatStrip's amount toggle so one gesture means one
+ *  thing across the app. */
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7Z"
+        stroke={colors.muted2}
+        strokeWidth={1.9}
+        strokeLinejoin="round"
+      />
+      <Circle cx="12" cy="12" r="3" stroke={colors.muted2} strokeWidth={1.9} />
+      {off && <Path d="M4 20 20 4" stroke={colors.muted2} strokeWidth={1.9} strokeLinecap="round" />}
+    </Svg>
+  );
+}
+
 export function ProfileScreen() {
   const { showToast } = useToast();
   const { id, qrValue } = useProfileId();
   const { account, setCountry, setDynamicQr, logout } = useAccount();
   const [showId, setShowId] = useState(false);
+  // Per-field reveals for the identity block. Deliberately component state,
+  // not persisted: a reveal lasts while you're looking at the screen and is
+  // gone next time, which is the point of masking them at all.
+  const [showEmail, setShowEmail] = useState(false);
+  const [showIdText, setShowIdText] = useState(false);
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const activeCountry = useLocaleCountry();
   const { checking: checkingUpdate, checkForUpdateNow: runUpdateCheck } = useUpdateCheck();
@@ -112,7 +144,38 @@ export function ProfileScreen() {
 
         <View style={styles.identity}>
           <Text style={styles.name}>{displayName}</Text>
-          <Text style={styles.email}>{account?.email ? maskEmail(account.email) : ""}</Text>
+
+          {/* Email and Avyaya ID are masked by default, each with its own
+              reveal. Previously the email was masked with NO way to read it
+              back (awkward when you need to tell support which account you
+              are), and the ID was only visible via the QR card above — so
+              neither could be checked without either guessing or showing a
+              scannable code. Revealing is per-field and resets on leaving
+              the screen; nothing is persisted. */}
+          {!!account?.email && (
+            <Pressable
+              style={styles.secretRow}
+              onPress={() => setShowEmail((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={showEmail ? "Hide your email address" : "Show your email address"}
+            >
+              <Text style={styles.email}>{showEmail ? account.email : maskEmail(account.email)}</Text>
+              <EyeIcon off={showEmail} />
+            </Pressable>
+          )}
+
+          {!!id && (
+            <Pressable
+              style={styles.secretRow}
+              onPress={() => setShowIdText((v) => !v)}
+              accessibilityRole="button"
+              accessibilityLabel={showIdText ? "Hide your Avyaya ID" : "Show your Avyaya ID"}
+            >
+              <Text style={styles.idInline}>{showIdText ? id : maskAvyayaId(id)}</Text>
+              <EyeIcon off={showIdText} />
+            </Pressable>
+          )}
+
           {account?.city && <Text style={styles.meta}>{account.city}</Text>}
           {account?.device && <Text style={styles.deviceMeta}>{formatDeviceLabel(account.device)}</Text>}
         </View>
@@ -266,7 +329,16 @@ const styles = StyleSheet.create({
   },
   identity: { alignItems: "center", marginTop: 18, marginBottom: 20 },
   name: { fontFamily: fonts.displayBold, fontSize: 19, color: colors.navy },
-  email: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted2, marginTop: 2 },
+  email: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted2 },
+  // hitSlop-ish padding so the eye is comfortably tappable without the row
+  // growing enough to shift the block below it.
+  secretRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3, paddingVertical: 2 },
+  idInline: {
+    fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
+    fontSize: 12,
+    letterSpacing: 0.6,
+    color: colors.muted2,
+  },
   meta: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.muted2, marginTop: 4 },
   deviceMeta: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted2, marginTop: 2 },
   list: { width: "100%", paddingHorizontal: 20, gap: 8 },
