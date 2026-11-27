@@ -15,8 +15,10 @@ import { auth } from "@/config/firebase";
 const ISSUE_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/issueTransactionQr";
 
 // Refresh a little before expiry so a code held up at the counter is never
-// mid-rollover at the exact moment it's scanned.
-export const REFRESH_LEAD_MS = 45 * 1000;
+// mid-rollover at the exact moment it's scanned. Kept well under the server's
+// 90-second TTL — at the old 45s this would have rolled the code over at its
+// halfway point, twice as often as necessary.
+export const REFRESH_LEAD_MS = 15 * 1000;
 
 export interface DynamicQr {
   qrValue: string;

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
 import { colors } from "@/theme/colors";
@@ -56,8 +56,10 @@ export function QuickQrModal({ visible, onClose }: Props) {
             </Text>
           )}
 
-          <Text style={styles.idLabel}>YOUR AVYAYA ID</Text>
-          <Text style={styles.idValue}>{id ?? "Generating…"}</Text>
+          {/* The permanent Avyaya ID is deliberately NOT shown here. This sheet
+              is held up to a cashier, so anything on it is readable by the
+              merchant — which is exactly what the rotating code exists to
+              prevent. Your own ID lives on the Profile screen, masked. */}
 
           <Pressable style={styles.button} onPress={onClose}>
             <Text style={styles.buttonText}>Done</Text>
@@ -99,15 +101,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   dynamicNote: { marginTop: 10, fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.tealDark },
-  idLabel: { marginTop: 16, fontFamily: fonts.bodySemibold, fontSize: 10, letterSpacing: 1.2, color: colors.muted2 },
-  idValue: {
-    marginTop: 4,
-    fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
-    fontSize: 19,
-    fontWeight: "700",
-    color: colors.navy,
-    letterSpacing: 1,
-  },
   button: {
     marginTop: 20,
     width: "100%",

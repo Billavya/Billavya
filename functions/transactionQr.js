@@ -31,13 +31,13 @@
 // =============================================================================
 const crypto = require("crypto");
 
-const TRANSACTION_QR_TTL_MS = 10 * 60 * 1000; // 10 minutes, then the app silently issues a fresh one
-const SIG_HEX_CHARS = 16; // 64-bit truncated HMAC — ample for a 10-minute, single-use code
+const TRANSACTION_QR_TTL_MS = 90 * 1000; // 90 seconds, then the app issues a fresh one
+const SIG_HEX_CHARS = 16; // 64-bit truncated HMAC — ample for a 90-second, single-use code
 const TOKEN_RE = /([A-Za-z0-9_-]{11})\.([0-9a-z]{1,8})\.([0-9a-f]{16})/;
 
 // Alias charset: the full set the scanner's regex accepts. The leading "0" is
 // what guarantees no overlap with a real ID (see the note above), leaving 7
-// random characters -> 36^7 ≈ 7.8e10 possibilities per 10-minute window.
+// random characters -> 36^7 ≈ 7.8e10 possibilities per 90-second window.
 const ALIAS_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const ALIAS_PREFIX = "0";
 
@@ -53,8 +53,27 @@ function generateAlias() {
   return `AVY-${ALIAS_PREFIX}${rest.slice(0, 3)}-${rest.slice(3)}`;
 }
 
-function sign(key, subject, nonce, expMinutes) {
-  return crypto.createHmac("sha256", key).update(`${subject}|${nonce}|${expMinutes}`).digest("hex").slice(0, SIG_HEX_CHARS);
+function sign(key, subject, nonce, expCode) {
+  return crypto.createHmac("sha256", key).update(`${subject}|${nonce}|${expCode}`).digest("hex").slice(0, SIG_HEX_CHARS);
+}
+
+/**
+ * The expiry field used to be epoch MINUTES, which cannot express a 90-second
+ * code — it is now epoch SECONDS. Both are read here so codes minted moments
+ * before a deploy still verify until they age out on their own.
+ *
+ * The two readings are never ambiguous: they differ by a factor of 60, so for
+ * any given value only one can land anywhere near the present.
+ */
+function decodeExpiry(expCode, now) {
+  const n = parseInt(expCode, 36);
+  if (!(n > 0)) return null;
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const asSeconds = n * 1000;
+  if (Math.abs(asSeconds - now) < DAY_MS) return asSeconds;
+  const asMinutes = n * 60000; // legacy
+  if (Math.abs(asMinutes - now) < DAY_MS) return asMinutes;
+  return null;
 }
 
 /**
@@ -64,21 +83,24 @@ function sign(key, subject, nonce, expMinutes) {
 function issueTransactionToken(key, now = Date.now()) {
   const alias = generateAlias();
   const nonce = crypto.randomBytes(8).toString("base64url"); // 11 chars, 64 bits
-  const expiresAtMs = Math.ceil((now + TRANSACTION_QR_TTL_MS) / 60000) * 60000;
-  const expMinutes = (expiresAtMs / 60000).toString(36);
-  const token = `${nonce}.${expMinutes}.${sign(key, alias, nonce, expMinutes)}`;
+  // Rounded to the second, not the minute: minute granularity would stretch a
+  // 90-second code anywhere from 90 to 150 seconds. Rounded DOWN, so the TTL
+  // is a ceiling rather than an approximation — a code never outlives 90s.
+  const expiresAtMs = Math.floor((now + TRANSACTION_QR_TTL_MS) / 1000) * 1000;
+  const expCode = (expiresAtMs / 1000).toString(36);
+  const token = `${nonce}.${expCode}.${sign(key, alias, nonce, expCode)}`;
   return { alias, token, nonce, expiresAtMs, qrValue: `avyaya://profile/${alias}?t=${token}` };
 }
 
 function verifyTransactionToken(key, alias, token, now = Date.now()) {
   const m = String(token || "").match(TOKEN_RE);
   if (!m) return { ok: false, reason: "malformed" };
-  const [, nonce, expMinutes, sig] = m;
-  const expected = Buffer.from(sign(key, alias, nonce, expMinutes));
+  const [, nonce, expCode, sig] = m;
+  const expected = Buffer.from(sign(key, alias, nonce, expCode));
   const given = Buffer.from(sig);
   if (expected.length !== given.length || !crypto.timingSafeEqual(expected, given)) return { ok: false, reason: "signature" };
-  const expiresAtMs = parseInt(expMinutes, 36) * 60000;
-  if (!(expiresAtMs > 0) || now > expiresAtMs) return { ok: false, reason: "expired" };
+  const expiresAtMs = decodeExpiry(expCode, now);
+  if (!expiresAtMs || now > expiresAtMs) return { ok: false, reason: "expired" };
   return { ok: true, nonce, expiresAtMs };
 }
 
