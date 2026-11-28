@@ -75,10 +75,14 @@ const MENU = {
 };
 
 function lineItem(category) {
-  const [name, unit, rate] = pick(MENU[category]);
+  const [name, unitLabel, rate] = pick(MENU[category]);
   const qty = randInt(1, 2);
   const amount = Math.round(qty * rate * 100) / 100;
-  return { name, category, unit, qty, amount, variant: null };
+  // `unit` is the app's real schema field for PRICE PER UNIT (InvoiceDetailModal.tsx
+  // renders formatINR(it.unit) and it.unit * it.qty directly) — unitLabel is this
+  // script's own measurement word ("Plate", "Bowl"), kept as a separate field so it
+  // never collides with the price field the app actually expects.
+  return { name, category, unitLabel, unit: rate, qty, amount, variant: null };
 }
 
 // Builds a realistic order: an anchor (Breakfast or Main Course or Starters),

@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "e620f9cc-95d2-41bc-ad8e-74506c29cdae"
+      }
+    },
+    "ios": {
+      "bundleIdentifier": "com.ksphanindra.avyayafunctions",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    }
+  }
+}

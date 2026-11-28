@@ -76,6 +76,7 @@ const { buildReceiptPdfBuffer } = require("./receiptPdf");
 const { buildCampaignInvoicePdfBuffer } = require("./campaignInvoicePdf");
 const { encodeToken, decodeToken, ATTESTATION_TTL_MS } = require("./bookingAttestation");
 const { issueTransactionToken, verifyTransactionToken, findTransactionToken, isAlias } = require("./transactionQr");
+const { selectOfferToRedeem } = require("./offerEligibility");
 
 // One HMAC key for every short-lived token this backend signs (per-transaction
 // QR codes, booking attestations). Lives in Secret Manager only — see
@@ -409,18 +410,20 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
   // AVY-<merchant>-<campaign#>-<monthyear>-<week>-<category>-<criterion>,
   // see generateDiscountCode() in merchant-portal/index.html) — it was never
   // meant to be unique per offer document, so it can't be looked up as one.
-  // No code given: auto-detect the best still-active offer for this
-  // (avyayaId, merchant) pair — the "it should just appear/apply, not
-  // require the cashier to type anything" behavior — subject to minSpend if
-  // the offer has one.
-  let discountCodeApplied = false;
-  let appliedDiscountCode = explicitDiscountCode;
-  // Percentage of the matched offer, independent of `discount` (the POS's own
-  // reported dollar amount) — the two can legitimately disagree (e.g. a POS
-  // that applies the money itself without that amount ever reaching this
-  // endpoint), so this is captured directly off the offer doc, not derived
-  // from discount/subtotal.
-  let appliedDiscountPct = null;
+  // No code given: auto-detect which offer the POS applied — but ONLY when
+  // the POS actually reported a discount, and only an offer that genuinely
+  // applies to this bill under the same rules the app and web POS use (min
+  // spend, category/free-item match, capAmount). The winner is the offer
+  // whose value is closest to the POS's own discount. See
+  // selectOfferToRedeem() in offerEligibility.js. Before this, any eligible-
+  // looking offer was marked redeemed even on a full-price sale ("offer
+  // burning"): the customer lost the offer without getting the discount.
+  //
+  // This only CHOOSES the offer here; marking it redeemed happens inside the
+  // same transaction that creates the invoice (below), so a redelivered
+  // webhook for an already-recorded sale can't spend a second offer, and two
+  // concurrent sales can't both spend the same one.
+  let offerToRedeemRef = null;
   try {
     if (explicitDiscountCode) {
       const offerSnap = await db
@@ -430,32 +433,32 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
         .limit(1)
         .get();
       if (!offerSnap.empty) {
-        const matchedOffer = offerSnap.docs[0];
-        if (!matchedOffer.data().redeemedAtMs) {
-          await matchedOffer.ref.update({ redeemedAtMs: createdAtMs });
-          discountCodeApplied = true;
-          appliedDiscountPct = pctNumber(matchedOffer.data().pct) || null;
-        }
+        const matched = offerSnap.docs[0];
+        const o = matched.data();
+        const sameMerchant = String(o.merchant || "").trim().toLowerCase() === merchantName.toLowerCase();
+        const notExpired = !o.expiresAtMs || o.expiresAtMs >= createdAtMs;
+        if (!o.redeemedAtMs && sameMerchant && notExpired) offerToRedeemRef = matched.ref;
       }
     } else {
       const active = await fetchActiveOffers(avyayaId, merchantName);
-      // Only offers carrying an actual redeemable code are candidates here —
-      // a pre-code-architecture offer with no `code` field has nothing to
-      // apply and must never be silently marked redeemed just because it
-      // also happens to have no minSpend to fail against.
-      const eligible = active.filter((o) => o.code && (!o.minSpend || subtotal >= o.minSpend));
-      if (eligible.length) {
-        const best = eligible.reduce((a, b) => (pctNumber(b.pct) > pctNumber(a.pct) ? b : a));
-        await best.ref.update({ redeemedAtMs: createdAtMs });
-        discountCodeApplied = true;
-        appliedDiscountCode = best.code || null;
-        appliedDiscountPct = pctNumber(best.pct) || null;
-      }
+      const pick = selectOfferToRedeem({
+        offers: active,
+        merchantName,
+        items: normalizedItems,
+        subtotal,
+        posDiscount: discount,
+        saleTimeMs: createdAtMs,
+        country: merchantDoc.country || "India",
+      });
+      if (pick) offerToRedeemRef = pick.offer.ref;
     }
   } catch (e) {
     console.error("offer redemption lookup failed", e);
     // Non-fatal either way — the sale still genuinely happened; fall through and save the invoice regardless.
   }
+  // Set inside the transaction below, from what it actually committed.
+  let discountCodeApplied = false;
+  let appliedDiscountCode = explicitDiscountCode;
 
   const qrToken = typeof body.qrToken === "string" && body.qrToken.trim() ? body.qrToken.trim() : null;
   const qr = await evaluateTransactionQr(resolvedQr, qrToken, QR_SIGNING_KEY.value());
@@ -492,8 +495,10 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
     discount,
     tax,
     total,
-    discountCode: appliedDiscountCode,
-    discountPct: appliedDiscountPct,
+    // discountCode / discountPct are filled in by the transaction below,
+    // from the offer it actually redeemed (if any).
+    discountCode: explicitDiscountCode,
+    discountPct: null,
     loyaltyPoints,
   };
 
@@ -510,25 +515,44 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
   // second concurrent delivery for the same (merchant, invoiceNo) aborts
   // the whole transaction, points included, instead of only deduping the
   // invoice and still double-accruing loyalty points.
+  //
+  // The chosen offer (if any) is redeemed in this same transaction: it is
+  // re-read here and only marked redeemed if it is still unredeemed, and a
+  // duplicate delivery (tx.create fails) rolls the redemption back too.
   const invoiceRef = db.collection("invoices").doc(invoiceDocId(merchantName, invoiceNo));
+  const hasPoints = !!(loyaltyPoints && loyaltyPoints > 0);
+  const balanceRef = hasPoints ? db.collection("loyaltyPoints").doc(loyaltyDocId(avyayaId, merchantName)) : null;
+  const entryRef = balanceRef ? balanceRef.collection("entries").doc() : null;
   try {
-    if (loyaltyPoints && loyaltyPoints > 0) {
-      const balanceRef = db.collection("loyaltyPoints").doc(loyaltyDocId(avyayaId, merchantName));
-      const entryRef = balanceRef.collection("entries").doc();
-      await db.runTransaction(async (tx) => {
-        const balanceSnap = await tx.get(balanceRef);
-        const currentPoints = balanceSnap.exists ? Number(balanceSnap.data().points) || 0 : 0;
-        tx.create(invoiceRef, record);
+    await db.runTransaction(async (tx) => {
+      // Reads first (Firestore requires all reads before any write).
+      const offerSnap = offerToRedeemRef ? await tx.get(offerToRedeemRef) : null;
+      const balanceSnap = balanceRef ? await tx.get(balanceRef) : null;
+
+      const offerData = offerSnap && offerSnap.exists ? offerSnap.data() : null;
+      const redeemNow = !!(offerData && !offerData.redeemedAtMs);
+      const txRecord = {
+        ...record,
+        discountCode: redeemNow ? offerData.code || explicitDiscountCode || null : explicitDiscountCode,
+        discountPct: redeemNow ? pctNumber(offerData.pct) || null : null,
+      };
+
+      tx.create(invoiceRef, txRecord);
+      if (redeemNow) tx.update(offerToRedeemRef, { redeemedAtMs: createdAtMs });
+      if (balanceRef) {
+        const currentPoints = balanceSnap && balanceSnap.exists ? Number(balanceSnap.data().points) || 0 : 0;
         tx.set(
           balanceRef,
           { avyayaId, merchant: merchantName, points: currentPoints + loyaltyPoints, updatedAtMs: createdAtMs },
           { merge: true }
         );
         tx.set(entryRef, { points: loyaltyPoints, invoiceId: invoiceRef.id, invoiceNo, createdAtMs });
-      });
-    } else {
-      await invoiceRef.create(record);
-    }
+      }
+
+      // Reset on every attempt — a transaction callback can be retried.
+      discountCodeApplied = redeemNow;
+      appliedDiscountCode = txRecord.discountCode;
+    });
     return res
       .status(201)
       .json({ success: true, invoiceId: invoiceRef.id, invoiceNo, total, discountCodeApplied, discountCode: appliedDiscountCode });

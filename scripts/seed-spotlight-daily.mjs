@@ -48,34 +48,37 @@ function localDateKey(d) {
   return `${y}-${m}-${day}`;
 }
 
+function spotlightMapsUrl(address) {
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address);
+}
 // ---- Daypart rotation pools — real merchants from the `merchants` collection ----
 const DAYPART_POOLS = {
   India: {
     lunch: [
-      { merchantName: "Spice Junction", offerLine: "15% off lunch thali, 11 AM–1 PM — dine in or takeout." },
-      { merchantName: "Coastal Curry House", offerLine: "15% off lunch specials, 11 AM–1 PM." },
-      { merchantName: "Punjabi Tadka", offerLine: "Buy 1 Get 1 on lunch thalis, 11 AM–1 PM." },
+      { merchantName: "Spice Junction", merchantAddress: "14 Brigade Road, Bengaluru, Karnataka 560025", offerLine: "15% off lunch thali, 11 AM–1 PM — dine in or takeout." },
+      { merchantName: "Coastal Curry House", merchantAddress: "88 Linking Road, Bandra West, Mumbai, Maharashtra 400050", offerLine: "15% off lunch specials, 11 AM–1 PM." },
+      { merchantName: "Punjabi Tadka", merchantAddress: "21 Connaught Place, New Delhi, Delhi 110001", offerLine: "Buy 1 Get 1 on lunch thalis, 11 AM–1 PM." },
     ],
     dinner: [
-      { merchantName: "Spice Junction", offerLine: "20% off tonight, 6–9 PM — dine in or takeout." },
-      { merchantName: "Coastal Curry House", offerLine: "20% off seafood curries tonight, 6–9 PM." },
-      { merchantName: "Punjabi Tadka", offerLine: "Flat 20% off dinner mains, 6–9 PM." },
+      { merchantName: "Spice Junction", merchantAddress: "14 Brigade Road, Bengaluru, Karnataka 560025", offerLine: "20% off tonight, 6–9 PM — dine in or takeout." },
+      { merchantName: "Coastal Curry House", merchantAddress: "88 Linking Road, Bandra West, Mumbai, Maharashtra 400050", offerLine: "20% off seafood curries tonight, 6–9 PM." },
+      { merchantName: "Punjabi Tadka", merchantAddress: "21 Connaught Place, New Delhi, Delhi 110001", offerLine: "Flat 20% off dinner mains, 6–9 PM." },
     ],
   },
   Canada: {
     lunch: [
-      { merchantName: "Maple Leaf Bistro", offerLine: "15% off lunch combos, 11 AM–1 PM." },
-      { merchantName: "Rocky Mountain Diner", offerLine: "15% off lunch plates, 11 AM–1 PM." },
-      { merchantName: "Vikasitam", offerLine: "15% off lunch thali, 11 AM–1 PM." },
-      { merchantName: "Pacific Grill House", offerLine: "15% off lunch grills, 11 AM–1 PM." },
-      { merchantName: "Amma", offerLine: "15% off South & North Indian lunch combos, 11 AM–1 PM." },
+      { merchantName: "Maple Leaf Bistro", merchantAddress: "245 Queen Street West, Toronto, ON M5V 1Z4", offerLine: "15% off lunch combos, 11 AM–1 PM." },
+      { merchantName: "Rocky Mountain Diner", merchantAddress: "830 17th Avenue SW, Calgary, AB T2T 0A1", offerLine: "15% off lunch plates, 11 AM–1 PM." },
+      { merchantName: "Vikasitam", merchantAddress: "460 Columbia St W, Waterloo, Ontario, N2T 0C7", offerLine: "15% off lunch thali, 11 AM–1 PM." },
+      { merchantName: "Pacific Grill House", merchantAddress: "1038 Robson Street, Vancouver, BC V6E 1A8", offerLine: "15% off lunch grills, 11 AM–1 PM." },
+      { merchantName: "Amma", merchantAddress: "123 Placeholder Street, Toronto, ON M1A 1A1", offerLine: "15% off South & North Indian lunch combos, 11 AM–1 PM." },
     ],
     dinner: [
-      { merchantName: "Maple Leaf Bistro", offerLine: "20% off dinner mains, 6–9 PM." },
-      { merchantName: "Rocky Mountain Diner", offerLine: "20% off dinner tonight, 6–9 PM." },
-      { merchantName: "Vikasitam", offerLine: "20% off dinner thali, 6–9 PM." },
-      { merchantName: "Pacific Grill House", offerLine: "20% off dinner grills, 6–9 PM." },
-      { merchantName: "Amma", offerLine: "20% off dinner tonight, 6–9 PM." },
+      { merchantName: "Maple Leaf Bistro", merchantAddress: "245 Queen Street West, Toronto, ON M5V 1Z4", offerLine: "20% off dinner mains, 6–9 PM." },
+      { merchantName: "Rocky Mountain Diner", merchantAddress: "830 17th Avenue SW, Calgary, AB T2T 0A1", offerLine: "20% off dinner tonight, 6–9 PM." },
+      { merchantName: "Vikasitam", merchantAddress: "460 Columbia St W, Waterloo, Ontario, N2T 0C7", offerLine: "20% off dinner thali, 6–9 PM." },
+      { merchantName: "Pacific Grill House", merchantAddress: "1038 Robson Street, Vancouver, BC V6E 1A8", offerLine: "20% off dinner grills, 6–9 PM." },
+      { merchantName: "Amma", merchantAddress: "123 Placeholder Street, Toronto, ON M1A 1A1", offerLine: "20% off dinner tonight, 6–9 PM." },
     ],
   },
 };

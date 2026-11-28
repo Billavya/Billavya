@@ -1,36 +1,166 @@
 rules_version = '2';
 
-// This project's Firestore currently runs in open test-mode (allow read,
-// write: if true, everywhere) — fine for a demo, not fine once real people's
-// data is in here. This file locks down JUST the `profiles` collection,
-// which is the one that matters most: it's account data, keyed by email.
+// Full pass, Oct 2026. Replaces the earlier profiles-only lockdown — every
+// collection below is now a deliberate decision, not an open default.
 //
-// Everything else (offers, invoices, campaigns, etc.) is left as an
-// open/default rule below so merchant POS pages — which don't sign in with
-// Firebase Auth at all — keep working exactly as they do today. Those
-// collections still need their own proper review before this goes to real
-// users; this pass only fixes the account/login side that was just rebuilt
-// on top of Firebase Authentication.
+// The one real constraint shaping this file: merchant-portal, pos-web,
+// pos-web-grocery, and the campaign-* pages authenticate merchants with a
+// custom apiKey check stored in Firestore itself — they never sign in with
+// Firebase Auth. `request.auth` is simply null for every request those
+// pages make. That means these rules CANNOT distinguish "a real merchant"
+// from "anyone" for merchant-side reads/writes — only a real auth system on
+// the merchant side (or moving that logic into a Cloud Function, which
+// bypasses these rules via the Admin SDK) closes that gap properly. Each
+// place below where this applies says so explicitly, rather than pretending
+// a rules-only fix exists where it doesn't.
 //
-// To deploy: `firebase deploy --only firestore:rules` (requires the
-// Firebase CLI logged into this project). This file is NOT deployed
-// automatically — it just lives in the repo until you run that.
+// To deploy: `firebase deploy --only firestore:rules`. This file is NOT
+// deployed automatically.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // A profile's document ID is the account's lowercased email. The app
-    // always lowercases before calling Firebase Auth too (see
-    // OnboardingFlow.tsx), so a signed-in user's token.email is already in
-    // that same lowercase form — a plain equality check is enough to ensure
-    // only the matching account can read/write its own document.
-    match /profiles/{email} {
-      allow read, write: if request.auth != null
-                          && request.auth.token.email == email;
+    // Looks up the avyayaId tied to a signed-in user's own profile — used
+    // below to scope invoices/offers access without needing those
+    // collections to carry a Firebase Auth UID of their own (they're keyed
+    // by avyayaId, which profiles.ts links to the auth'd email).
+    function myAvyayaId() {
+      return get(/databases/$(database)/documents/profiles/$(request.auth.token.email)).data.avyayaId;
     }
 
-    // Everything else keeps today's open behavior until reviewed separately.
+    // A profile's document ID is the account's lowercased email — see
+    // OnboardingFlow.tsx, which always lowercases before calling Firebase
+    // Auth too, so request.auth.token.email is already in that same form.
+    match /profiles/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+      allow create: if request.auth != null && request.auth.token.email == email;
+      // avyayaId/email/userId are identity, not settings — letting a
+      // signed-in user rewrite their own avyayaId would let them silently
+      // inherit read/write access to a DIFFERENT person's invoices and
+      // offers through the lookup above. Only this doc's non-identity
+      // fields (city, country, device, birth month/year) may change.
+      allow update: if request.auth != null
+                    && request.auth.token.email == email
+                    && request.resource.data.avyayaId == resource.data.avyayaId
+                    && request.resource.data.email == resource.data.email
+                    && request.resource.data.userId == resource.data.userId;
+      allow delete: if false; // no app code ever deletes a profile
+    }
+
+    match /invoices/{invoiceId} {
+      // Real invoices are written only by receiveInvoice (Cloud Functions,
+      // Admin SDK — bypasses these rules entirely). The merchant-portal
+      // campaign query-builder also needs to read across every customer's
+      // invoices in a country+category to evaluate criteria, unauthenticated
+      // — see the file-level note above for why that can't be scoped here.
+      // Read stays open until that logic moves server-side; closing it any
+      // other way breaks the campaign builder outright.
+      allow read: if true;
+      // No client — mobile app included — ever creates or deletes an
+      // invoice directly; only the field-level updates below are real.
+      allow create, delete: if false;
+      // The mobile app DOES update a handful of specific fields on its own
+      // invoices (favorite/gift/warranty/other-folder/split/transfer) — see
+      // invoices.ts. Scoped to the signed-in owner, and to exactly those
+      // fields, so this can't be used to rewrite an invoice's actual amount,
+      // merchant, or items.
+      allow update: if request.auth != null
+                    && resource.data.avyayaId == myAvyayaId()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                      "favorite", "giftLabel", "warranty", "otherLabel", "otherFolderId",
+                      "splitYourShare", "splitCount", "splitPeople", "splitAtMs",
+                      "transferredTo", "transferredAt"
+                    ]);
+    }
+
+    match /offers/{offerId} {
+      // Only the mobile app ever reads offers back (confirmed directly —
+      // merchant-portal only ever creates them, never queries them), so this
+      // can be fully scoped to the owning signed-in customer.
+      allow read: if request.auth != null && resource.data.avyayaId == myAvyayaId();
+      // The campaign query-builder (merchant-portal) pushes new offers
+      // unauthenticated — see the file-level note. Left open until that
+      // write moves server-side.
+      allow create: if true;
+      // setOfferActivated (offers.ts) is the one real client update path —
+      // a customer activating/undoing their own offer. Scoped to the owner
+      // and to exactly those two fields.
+      allow update: if request.auth != null
+                    && resource.data.avyayaId == myAvyayaId()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["activated", "activatedAtMs"]);
+      allow delete: if false; // no app code ever deletes an offer
+    }
+
+    match /merchants/{merchantId} {
+      // Merchant sign-in looks a merchant up BY EMAIL/userId field, not by
+      // document ID, before any auth exists to scope it — see the
+      // file-level note. This read currently exposes every merchant's
+      // apiKey and demo-only plaintext password to any client that queries
+      // this collection; closing that for real requires migrating merchant
+      // sign-in off this custom scheme onto real authentication, not a
+      // rules change. Flagging this as the single highest-priority item
+      // after this pass, not something this file can finish on its own.
+      allow read: if true;
+      allow create: if true; // merchant sign-up, also unauthenticated
+      // No app code updates or deletes an existing merchant doc — blocking
+      // this closes real exposure (anyone could currently rewrite another
+      // merchant's apiKey/password/tier directly) at zero functional cost.
+      allow update, delete: if false;
+    }
+
+    match /campaigns/{campaignId} {
+      // Same constraint as merchants/invoices above: read-by-merchantEmail
+      // happens unauthenticated, so it can't be scoped to "the real owning
+      // merchant" without the same auth migration.
+      allow read: if true;
+      // Campaign creation moved server-side (stripeWebhook, Admin SDK —
+      // bypasses these rules) once campaign-restaurant/campaign-groceries
+      // started gating submission on a paid Stripe Checkout session, rather
+      // than writing straight to this collection on click. No client path
+      // creates a campaign doc anymore, so this is a real tightening, not
+      // just a rules change needing an app change to match.
+      allow create: if false;
+      allow update, delete: if false; // no app code ever touches an existing campaign doc
+    }
+
+    // Never read or written by any client (mobile app or merchant-portal) —
+    // only by Cloud Functions via the Admin SDK, which bypasses these rules
+    // entirely. These held live Clover/Square OAuth access + refresh tokens
+    // under the previous `allow read, write: if true` default — readable by
+    // anyone who had this project's (public-by-design) Firebase config.
+    // Locking these down is unambiguous and breaks nothing.
+    match /cloverConnections/{merchantId} {
+      allow read, write: if false;
+    }
+    match /squareConnections/{merchantId} {
+      allow read, write: if false;
+    }
+    match /debugEchoLog/{docId} {
+      allow read, write: if false;
+    }
+    // Loyalty balances + their entries subcollection — written only inside
+    // receiveInvoice's runTransaction and read only via lookupLoyalty, both
+    // Admin SDK (bypasses these rules). No client (mobile app, Flex scan
+    // app, merchant-portal) ever touches this collection directly.
+    match /loyaltyPoints/{balanceId} {
+      allow read, write: if false;
+      match /entries/{entryId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Public-ish marketing content, read by the mobile app home screen;
+    // never written by any client — only Cloud Functions manage it.
+    match /spotlightSponsors/{sponsorId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // Everything else: nothing in this codebase uses any other collection
+    // (confirmed by grepping src/, merchant-portal/, and functions/ for
+    // every `collection(db, "...")` / `db.collection("...")` call) — closed
+    // by default instead of left open for whatever shows up next.
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if false;
     }
   }
 }
