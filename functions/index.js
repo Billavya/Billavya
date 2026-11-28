@@ -77,6 +77,7 @@ const { buildCampaignInvoicePdfBuffer } = require("./campaignInvoicePdf");
 const { encodeToken, decodeToken, ATTESTATION_TTL_MS } = require("./bookingAttestation");
 const { issueTransactionToken, verifyTransactionToken, findTransactionToken, isAlias } = require("./transactionQr");
 const { selectOfferToRedeem } = require("./offerEligibility");
+const { hashPassword: hashMerchantPassword, verifyPassword: verifyMerchantPassword } = require("./merchantAuth");
 
 // One HMAC key for every short-lived token this backend signs (per-transaction
 // QR codes, booking attestations). Lives in Secret Manager only — see
@@ -2025,3 +2026,99 @@ exports.refreshSpotlightSponsors = onSchedule(
   }
 );
 
+
+// =============================================================================
+// Merchant sign-in, server-side.
+//
+// Why this exists: merchant-portal/index.html signed merchants in by querying
+// the merchants collection FROM THE BROWSER and comparing `m.password === pass`
+// in JavaScript. That forced two things — the collection had to be readable by
+// anyone, and the passwords had to be stored in plaintext. Twenty merchants'
+// passwords, their emails, addresses and GSTINs were readable by any stranger
+// with the public web API key.
+//
+// Comparing here instead removes the reason for both. The Admin SDK bypasses
+// security rules, so nothing client-side needs read access to `merchants` any
+// more, and the stored value can be a scrypt hash.
+//
+// The response is a Firebase Auth CUSTOM TOKEN carrying the merchant's id as a
+// claim. Once the portal exchanges it via signInWithCustomToken(), request.auth
+// is populated for the first time, which is what finally lets the rules scope
+// merchant reads to the merchant's own documents.
+//
+// Migration is built in: a merchant still holding a plaintext password is
+// verified against it once, then upgraded to a hash and the plaintext deleted.
+// Nobody is locked out, and the collection drains itself of plaintext as people
+// sign in. See migrateMerchantPasswords() in scripts/ to finish the stragglers.
+// =============================================================================
+exports.merchantSignIn = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+
+  const identifier = String((req.body && req.body.identifier) || "").trim();
+  const password = String((req.body && req.body.password) || "");
+  if (!identifier || !password) {
+    return badRequest(res, 422, "identifier and password are both required.");
+  }
+
+  // One message for "no such account" and "wrong password" alike — telling
+  // them apart lets anyone enumerate which merchants exist.
+  const DENY = "No account matches that User ID/email and password.";
+
+  try {
+    const byEmail = await db.collection("merchants").where("email", "==", identifier.toLowerCase()).limit(1).get();
+    const snap = byEmail.empty
+      ? await db.collection("merchants").where("userId", "==", identifier).limit(1).get()
+      : byEmail;
+    if (snap.empty) return badRequest(res, 401, DENY);
+
+    const doc = snap.docs[0];
+    const data = doc.data();
+    const stored = data.passwordHash || data.password;
+    const { ok, needsUpgrade } = await verifyMerchantPassword(password, stored);
+    if (!ok) return badRequest(res, 401, DENY);
+
+    // Mint the token BEFORE touching the stored password. Order matters: the
+    // upgrade deletes the plaintext the old browser-side sign-in still relies
+    // on, so running it first and then failing here would strand the merchant
+    // with no way in by either route. Caught in testing, on exactly this path.
+    let token;
+    try {
+      token = await admin.auth().createCustomToken(doc.id, { merchantId: doc.id, merchant: true });
+    } catch (e) {
+      // Minting needs the runtime service account to hold
+      // roles/iam.serviceAccountTokenCreator. Say so plainly instead of
+      // returning an opaque 500 that looks like a bad password.
+      console.error("createCustomToken failed — grant the functions service account roles/iam.serviceAccountTokenCreator", e);
+      return badRequest(res, 500, "Sign-in is temporarily unavailable. The token signer is not configured.");
+    }
+
+    if (needsUpgrade) {
+      // Only now that the merchant definitely has a working token. A failure
+      // here still leaves them signed in, so it is logged, not thrown.
+      try {
+        await doc.ref.update({
+          passwordHash: await hashMerchantPassword(password),
+          password: admin.firestore.FieldValue.delete(),
+          passwordUpgradedAtMs: Date.now(),
+        });
+        console.log(`Migrated merchant ${doc.id} to a hashed password.`);
+      } catch (e) {
+        console.error(`Password upgrade failed for merchant ${doc.id}`, e);
+      }
+    }
+
+    // Everything the portal used to read straight out of Firestore, minus the
+    // password in either form. apiKey IS included: the portal calls campaign
+    // endpoints with it (merchant-portal/index.html, "Bearer " + merchant
+    // .apiKey), so withholding it would simply break those. That is not a
+    // regression — today ANY stranger can read all four apiKeys out of the
+    // open collection; after this only the merchant who proved their password
+    // receives their own. Moving those calls onto the Firebase ID token, and
+    // dropping apiKey from this response, is the follow-up.
+    const { password: _pw, passwordHash: _ph, ...safe } = data;
+    return res.status(200).json({ success: true, token, merchant: { id: doc.id, ...safe } });
+  } catch (e) {
+    console.error("merchantSignIn failed", e);
+    return badRequest(res, 500, "Could not sign in — try again.");
+  }
+});

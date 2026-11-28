@@ -681,6 +681,7 @@
   import { getFirestore, collection, addDoc, doc, writeBatch, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
   import { firebaseConfig } from "../shared/firebase-config.js";
 
+  const MERCHANT_SIGNIN_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/merchantSignIn";
   const $ = (id) => document.getElementById(id);
   let db = null;
   try {
@@ -813,13 +814,62 @@
     if (!db) { msg.textContent = "Firebase isn't configured."; msg.classList.add("err"); return; }
     $("signin-btn").disabled = true;
     try {
-      const idLower = id.toLowerCase();
-      const [byEmail, byUserId] = await Promise.all([
-        getDocs(query(collection(db, "merchants"), where("email", "==", idLower))),
-        getDocs(query(collection(db, "merchants"), where("userId", "==", id))),
-      ]);
-      const candidates = [...byEmail.docs, ...byUserId.docs].map((d) => ({ id: d.id, ...d.data() }));
-      const match = candidates.find((m) => m.password === pass);
+      // Server-side first. The legacy path below compares m.password === pass
+      // in the browser, which is the whole reason the merchants collection has
+      // to be world-readable with plaintext passwords in it.
+      //
+      // The fallback is deliberately narrow: it runs only when the endpoint
+      // could not be REACHED (offline, CORS, 5xx). A 401 is the server
+      // definitively saying these credentials are wrong, and falling back
+      // there would quietly restore the plaintext comparison for a bad
+      // password. Once every merchant is migrated, delete the legacy block.
+      let match = null;
+      try {
+        const r = await fetch(MERCHANT_SIGNIN_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifier: id, password: pass }),
+        });
+        if (r.status === 401 || r.status === 422) {
+          const body = await r.json().catch(() => null);
+          msg.textContent = (body && body.error) || "No account matches that User ID/email and password.";
+          msg.classList.add("err");
+          return;
+        }
+        if (r.ok) {
+          const body = await r.json();
+          if (body && body.success && body.merchant) {
+            match = body.merchant;
+            // Exchanging the custom token is what finally populates
+            // request.auth, so the rules can scope merchant reads. A failure
+            // here must not block sign-in: the portal still works without it,
+            // it just keeps reading as an anonymous client for now.
+            if (body.token) {
+              try {
+                const { getAuth, signInWithCustomToken } = await import(
+                  "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js"
+                );
+                await signInWithCustomToken(getAuth(), body.token);
+              } catch (e) {
+                console.warn("Custom-token exchange failed; continuing unauthenticated.", e);
+              }
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("merchantSignIn unreachable — falling back to the legacy check.", e);
+      }
+
+      if (!match) {
+        const idLower = id.toLowerCase();
+        const [byEmail, byUserId] = await Promise.all([
+          getDocs(query(collection(db, "merchants"), where("email", "==", idLower))),
+          getDocs(query(collection(db, "merchants"), where("userId", "==", id))),
+        ]);
+        const candidates = [...byEmail.docs, ...byUserId.docs].map((d) => ({ id: d.id, ...d.data() }));
+        match = candidates.find((m) => m.password === pass) || null;
+      }
+
       if (!match) {
         msg.textContent = "No account matches that User ID/email and password.";
         msg.classList.add("err");
