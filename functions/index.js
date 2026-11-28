@@ -2150,12 +2150,18 @@ exports.merchantSignUp = onRequest({ cors: true, invoker: "public" }, async (req
   const firstName = str(b.firstName), lastName = str(b.lastName), businessName = str(b.businessName);
   const street = str(b.street), city = str(b.city), province = str(b.province), postal = str(b.postal);
   const gstin = str(b.gstin), country = str(b.country) || "India", anniversary = str(b.anniversary);
-  const category = str(b.category), userId = str(b.userId);
+  const category = str(b.category);
   const email = str(b.email).toLowerCase();
   const password = String(b.password == null ? "" : b.password);
+  // campaign-restaurant and campaign-groceries register with only a business
+  // name, email and password — they have no address or User ID fields. Falling
+  // back to the email keeps their accounts resolvable by the same sign-in
+  // lookup, which searches email OR userId.
+  const userId = str(b.userId) || email;
 
-  const missing = Object.entries({ firstName, lastName, businessName, street, city, province, postal, gstin, email, userId })
-    .filter(([, v]) => !v).map(([k]) => k);
+  // Only the three fields every caller actually collects are required here.
+  // merchant-portal still validates its full form client-side before calling.
+  const missing = Object.entries({ businessName, email }).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length || !password) return badRequest(res, 422, "Please fill in every field.");
   if (password.length < 6) return badRequest(res, 422, "Password must be at least 6 characters.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return badRequest(res, 422, "That email address doesn't look right.");

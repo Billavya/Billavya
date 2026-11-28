@@ -215,6 +215,8 @@
   import { getFirestore, collection, addDoc, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
   import { firebaseConfig } from "./firebase-config.js";
 
+  const MERCHANT_SIGNIN_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/merchantSignIn";
+  const MERCHANT_SIGNUP_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/merchantSignUp";
   const $ = (id) => document.getElementById(id);
   let db = null;
   try {
@@ -257,20 +259,20 @@
     if (!db) { msg.textContent = "Firebase isn't configured — check firebase-config.js."; msg.classList.add("err"); return; }
     $("register-btn").disabled = true;
     try {
-      const existing = await getDocs(query(collection(db, "merchants"), where("email", "==", email)));
-      if (!existing.empty) {
-        msg.textContent = "An account with this email already exists — sign in instead.";
+      // Registration is server-side so the password is hashed before storage
+      // and the browser never writes to `merchants`. No fallback: falling back
+      // would write a plaintext password again.
+      const rr = await fetch(MERCHANT_SIGNUP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessName: name, email, password: pass, category: "Restaurants", gstin: gstin || null }),
+      });
+      const rb = await rr.json().catch(() => null);
+      if (!rr.ok || !rb || !rb.success) {
+        msg.textContent = (rb && rb.error) || "Couldn't register — try again.";
         msg.classList.add("err");
         return;
       }
-      await addDoc(collection(db, "merchants"), {
-        businessName: name,
-        email,
-        password: pass, // demo only — see the note under the form
-        category: "Restaurants",
-        gstin: gstin || null,
-        createdAtMs: Date.now(),
-      });
       msg.textContent = "Registered! Please sign in below to continue.";
       msg.classList.add("ok");
       $("rg-name").value = ""; $("rg-pass").value = ""; $("rg-gstin").value = "";
@@ -293,8 +295,19 @@
     if (!db) { msg.textContent = "Firebase isn't configured — check firebase-config.js."; msg.classList.add("err"); return; }
     $("signin-btn").disabled = true;
     try {
-      const snap = await getDocs(query(collection(db, "merchants"), where("email", "==", email)));
-      const match = snap.docs.map((d) => ({ id: d.id, ...d.data() })).find((m) => m.password === pass);
+      // Server-side. The old check compared m.password === pass in the
+      // browser, which stopped working the moment merchant passwords were
+      // migrated to scrypt hashes — there is no plaintext left to compare.
+      let match = null;
+      const r = await fetch(MERCHANT_SIGNIN_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ identifier: email, password: pass }),
+      });
+      if (r.ok) {
+        const body = await r.json().catch(() => null);
+        if (body && body.success && body.merchant) match = body.merchant;
+      }
       if (!match) {
         msg.textContent = "No account matches that email and password.";
         msg.classList.add("err");

@@ -855,17 +855,15 @@
           }
         }
       } catch (e) {
-        console.warn("merchantSignIn unreachable — falling back to the legacy check.", e);
-      }
-
-      if (!match) {
-        const idLower = id.toLowerCase();
-        const [byEmail, byUserId] = await Promise.all([
-          getDocs(query(collection(db, "merchants"), where("email", "==", idLower))),
-          getDocs(query(collection(db, "merchants"), where("userId", "==", id))),
-        ]);
-        const candidates = [...byEmail.docs, ...byUserId.docs].map((d) => ({ id: d.id, ...d.data() }));
-        match = candidates.find((m) => m.password === pass) || null;
+        // The legacy client-side comparison that used to live here is gone.
+        // Every merchant password is now a scrypt hash, so `m.password === pass`
+        // could only ever compare against undefined — it would fail for
+        // everyone while looking like a wrong password. A network failure gets
+        // its own message instead of being mistaken for bad credentials.
+        console.warn("merchantSignIn unreachable.", e);
+        msg.textContent = "Couldn't reach the sign-in service — check your connection and try again.";
+        msg.classList.add("err");
+        return;
       }
 
       if (!match) {
