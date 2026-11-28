@@ -91,19 +91,29 @@ service cloud.firestore {
     }
 
     match /merchants/{merchantId} {
-      // Merchant sign-in looks a merchant up BY EMAIL/userId field, not by
-      // document ID, before any auth exists to scope it — see the
-      // file-level note. This read currently exposes every merchant's
-      // apiKey and demo-only plaintext password to any client that queries
-      // this collection; closing that for real requires migrating merchant
-      // sign-in off this custom scheme onto real authentication, not a
-      // rules change. Flagging this as the single highest-priority item
-      // after this pass, not something this file can finish on its own.
-      allow read: if true;
-      allow create: if true; // merchant sign-up, also unauthenticated
-      // No app code updates or deletes an existing merchant doc — blocking
-      // this closes real exposure (anyone could currently rewrite another
-      // merchant's apiKey/password/tier directly) at zero functional cost.
+      // CLOSED. This was the open read the file-level note called the single
+      // highest-priority item: it exposed every merchant's name, email,
+      // address, GSTIN, apiKey and plaintext password to anyone holding the
+      // public web API key.
+      //
+      // It is closable now because nothing in a browser touches this
+      // collection any more. Sign-in and sign-up both moved to Cloud
+      // Functions (merchantSignIn / merchantSignUp in functions/index.js),
+      // which use the Admin SDK and so bypass these rules entirely:
+      //
+      //   - merchant-portal      -> merchantSignIn / merchantSignUp
+      //   - campaign-restaurant  -> merchantSignIn / merchantSignUp
+      //   - campaign-groceries   -> merchantSignIn / merchantSignUp
+      //
+      // Passwords are scrypt hashes (functions/merchantAuth.js); all 21
+      // existing records were migrated and no plaintext remains.
+      //
+      // Admin scripts under scripts/ that query this collection with the
+      // client SDK will now be denied. They should use the REST API with an
+      // owner credential instead — that is the point: an admin task should
+      // need an admin credential, not the key shipped in every app binary.
+      allow read: if false;
+      allow create: if false;  // registration is merchantSignUp's job now
       allow update, delete: if false;
     }
 
