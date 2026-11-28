@@ -2122,3 +2122,71 @@ exports.merchantSignIn = onRequest({ cors: true, invoker: "public" }, async (req
     return badRequest(res, 500, "Could not sign in — try again.");
   }
 });
+
+// =============================================================================
+// Merchant sign-up, server-side — the other half of closing the merchants
+// collection.
+//
+// merchantSignIn stopped the BROWSER from reading passwords. This stops it
+// writing them: merchant-portal's signup used addDoc() straight into
+// `merchants` with a plaintext `password` field, so every new registration
+// would have put plaintext back into a collection we just finished cleaning,
+// and the collection would have had to stay client-writable to allow it.
+//
+// Hashing happens here, the document is written with the Admin SDK, and
+// nothing about registration needs client write access any more — which is
+// what finally lets the rules drop `allow create: if true`.
+//
+// Deliberately NO fallback to the old client-side path, unlike sign-in. A
+// failed sign-in locks out a working merchant and is worth a fallback; a
+// failed registration is a retry. Falling back here would silently reintroduce
+// the plaintext write this function exists to remove.
+// =============================================================================
+exports.merchantSignUp = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const b = req.body || {};
+
+  const str = (v) => String(v == null ? "" : v).trim();
+  const firstName = str(b.firstName), lastName = str(b.lastName), businessName = str(b.businessName);
+  const street = str(b.street), city = str(b.city), province = str(b.province), postal = str(b.postal);
+  const gstin = str(b.gstin), country = str(b.country) || "India", anniversary = str(b.anniversary);
+  const category = str(b.category), userId = str(b.userId);
+  const email = str(b.email).toLowerCase();
+  const password = String(b.password == null ? "" : b.password);
+
+  const missing = Object.entries({ firstName, lastName, businessName, street, city, province, postal, gstin, email, userId })
+    .filter(([, v]) => !v).map(([k]) => k);
+  if (missing.length || !password) return badRequest(res, 422, "Please fill in every field.");
+  if (password.length < 6) return badRequest(res, 422, "Password must be at least 6 characters.");
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return badRequest(res, 422, "That email address doesn't look right.");
+
+  try {
+    // The old client-side signup only checked email. Sign-in resolves by email
+    // OR userId, so a duplicate userId made sign-in ambiguous — whichever
+    // document the query happened to return first would win. Both are checked.
+    const [byEmail, byUserId] = await Promise.all([
+      db.collection("merchants").where("email", "==", email).limit(1).get(),
+      db.collection("merchants").where("userId", "==", userId).limit(1).get(),
+    ]);
+    if (!byEmail.empty) return badRequest(res, 409, "An account with this email already exists — sign in instead.");
+    if (!byUserId.empty) return badRequest(res, 409, "That User ID is already taken — please choose another.");
+
+    // `address` keeps a single composed line for anything that still reads it
+    // as one string (invoice "merchantAddress" display, receipt headers).
+    const address = [street, city, province, postal].filter(Boolean).join(", ");
+    const ref = await db.collection("merchants").add({
+      firstName, lastName, businessName,
+      street, city, province, postal, address, gstin,
+      country, anniversary, category, email, userId,
+      passwordHash: await hashMerchantPassword(password),
+      apiKey: `bavy_live_${crypto.randomBytes(24).toString("hex")}`,
+      createdAtMs: Date.now(),
+    });
+
+    console.log(`Registered merchant ${ref.id} (${businessName}).`);
+    return res.status(201).json({ success: true, merchantId: ref.id });
+  } catch (e) {
+    console.error("merchantSignUp failed", e);
+    return badRequest(res, 500, "Couldn't register — try again.");
+  }
+});

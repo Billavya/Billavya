@@ -682,6 +682,7 @@
   import { firebaseConfig } from "../shared/firebase-config.js";
 
   const MERCHANT_SIGNIN_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/merchantSignIn";
+  const MERCHANT_SIGNUP_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/merchantSignUp";
   const $ = (id) => document.getElementById(id);
   let db = null;
   try {
@@ -766,31 +767,28 @@
       msg.classList.add("err");
       return;
     }
-    if (!db) {
-      msg.textContent = "Firebase isn't configured — check shared/firebase-config.js.";
-      msg.classList.add("err");
-      return;
-    }
     $("signup-btn").disabled = true;
     try {
-      const existing = await getDocs(query(collection(db, "merchants"), where("email", "==", email)));
-      if (!existing.empty) {
-        msg.textContent = "An account with this email already exists — sign in instead.";
+      // Registration happens server-side so the password is hashed before it
+      // is stored and the browser never writes to `merchants` at all. There is
+      // deliberately NO fallback to the old addDoc() path: falling back would
+      // silently write a plaintext password again, which is the exact thing
+      // this replaces. A failed registration is a retry; that is acceptable.
+      const r = await fetch(MERCHANT_SIGNUP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName, lastName, businessName,
+          street, city, province, postal, gstin,
+          country: signupCountry, anniversary, category, email, userId, password,
+        }),
+      });
+      const body = await r.json().catch(() => null);
+      if (!r.ok || !body || !body.success) {
+        msg.textContent = (body && body.error) || "Couldn't register — try again.";
         msg.classList.add("err");
         return;
       }
-      // `address` keeps a single composed line for anything that still reads
-      // it as one string (e.g. invoice "merchantAddress" display elsewhere);
-      // street/city/province/postal/country are also kept as their own
-      // fields now that the sign-up form captures them separately.
-      const address = [street, city, province, postal].filter(Boolean).join(", ");
-      await addDoc(collection(db, "merchants"), {
-        firstName, lastName, businessName,
-        street, city, province, postal, address, gstin,
-        country: signupCountry, anniversary, category, email, userId,
-        password, // demo only — see the note under the form
-        createdAtMs: Date.now(),
-      });
       msg.textContent = "Registered! Please sign in below to continue.";
       msg.classList.add("ok");
       ["su-first","su-last","su-biz","su-street","su-city","su-postal","su-gst","su-anniv","su-email","su-userid","su-pass"].forEach((id) => $(id).value = "");
