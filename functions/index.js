@@ -79,6 +79,8 @@ const { issueTransactionToken, verifyTransactionToken, findTransactionToken, isA
 const { selectOfferToRedeem } = require("./offerEligibility");
 const { hashPassword: hashMerchantPassword, verifyPassword: verifyMerchantPassword } = require("./merchantAuth");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
+const { newCharge: newPendingCharge, applyEvent: applyChargeEvent,
+        effectiveState: effectiveChargeState, tillInstruction } = require("./pendingCharge");
 
 // One HMAC key for every short-lived token this backend signs (per-transaction
 // QR codes, booking attestations). Lives in Secret Manager only — see
@@ -2318,5 +2320,158 @@ exports.redeemPoints = onRequest({ cors: true, invoker: "public" }, async (req, 
   } catch (e) {
     console.error("redeemPoints failed", e);
     return badRequest(res, 500, "Could not redeem points — try again.");
+  }
+});
+
+// =============================================================================
+// Pending charges — the handshake between a till and a customer's phone.
+//
+//   createPendingCharge   merchant apiKey   POS scans, writes the charge
+//   resolvePendingCharge  customer ID token customer answers (dismiss / pay)
+//   pendingChargeStatus   merchant apiKey   POS reads the answer before closing
+//
+// The customer's app does NOT write. It subscribes to its own charge document
+// (rules below scope reads to the owner) and calls resolvePendingCharge to
+// answer. Keeping the state machine server-side is what makes "exactly one
+// transition wins" true no matter how many clients are shouting.
+//
+// There is deliberately no payment here yet. Proving that a till and a phone
+// agree on one outcome is the hard part and needs no Stripe, no App Store and
+// no merchant onboarding; the wallet sheet is a later layer on top.
+// =============================================================================
+
+exports.createPendingCharge = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+
+  const body = req.body || {};
+  const scanned = normalizeAvyayaId(body.avyayaId);
+  if (!scanned) return badRequest(res, 422, "avyayaId is required and must look like AVY-XXXX-XXXX.");
+  const avyayaId = (await resolveAlias(scanned)).avyayaId;
+
+  const built = newPendingCharge({
+    avyayaId,
+    merchant: merchantDoc.businessName || "",
+    merchantId: merchantDoc.id || null,
+    billCents: body.billCents,
+    lines: body.lines,
+    ttlMs: body.ttlSeconds ? Number(body.ttlSeconds) * 1000 : undefined,
+    now: Date.now(),
+  });
+  if (!built.ok) return badRequest(res, 422, "A positive billCents and a known customer are required.");
+
+  try {
+    // One live charge per customer per merchant. A cashier who scans twice
+    // should replace the prompt on the phone, not stack two of them.
+    const open = await db.collection("pendingCharges")
+      .where("avyayaId", "==", avyayaId)
+      .where("merchant", "==", built.charge.merchant)
+      .where("state", "==", "pending")
+      .get();
+    const batch = db.batch();
+    open.docs.forEach((d) => batch.update(d.ref, { state: "expired", supersededAtMs: Date.now() }));
+    const ref = db.collection("pendingCharges").doc();
+    batch.create(ref, built.charge);
+    await batch.commit();
+
+    return res.status(201).json({
+      success: true,
+      chargeId: ref.id,
+      state: built.charge.state,
+      expiresAtMs: built.charge.expiresAtMs,
+      superseded: open.size,
+    });
+  } catch (e) {
+    console.error("createPendingCharge failed", e);
+    return badRequest(res, 500, "Could not open the charge.");
+  }
+});
+
+exports.resolvePendingCharge = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const m = (req.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
+  if (!m) return badRequest(res, 401, "Missing Firebase ID token.");
+  let decoded;
+  try {
+    decoded = await admin.auth().verifyIdToken(m[1].trim());
+  } catch {
+    return badRequest(res, 401, "That sign-in token isn't valid.");
+  }
+
+  const chargeId = String((req.body && req.body.chargeId) || "").trim();
+  const event = String((req.body && req.body.event) || "").trim();
+  if (!chargeId || ["pay", "dismiss"].indexOf(event) === -1) {
+    return badRequest(res, 422, "chargeId and event ('pay' or 'dismiss') are required.");
+  }
+
+  // The caller must own the charge. Resolve their avyayaId from their profile
+  // rather than trusting anything in the body.
+  const email = String(decoded.email || "").trim().toLowerCase();
+  const prof = await db.collection("profiles").doc(email).get();
+  const myId = prof.exists ? prof.data().avyayaId : null;
+  if (!myId) return badRequest(res, 403, "No Avyaya profile is linked to this sign-in.");
+
+  const ref = db.collection("pendingCharges").doc(chargeId);
+  try {
+    const out = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      if (!snap.exists) return { ok: false, reason: "no_such_charge" };
+      const charge = snap.data();
+      if (charge.avyayaId !== myId) return { ok: false, reason: "not_yours" };
+
+      const decision = applyChargeEvent(charge, event, Date.now());
+      if (!decision.ok) return decision;
+      if (decision.changed) {
+        tx.update(ref, { state: decision.state, resolvedAtMs: Date.now(), resolvedBy: "customer" });
+      }
+      return decision;
+    });
+
+    if (!out.ok) {
+      const code = out.reason === "not_yours" ? 403 : 404;
+      return badRequest(res, code, out.reason === "not_yours"
+        ? "That charge belongs to a different account." : "No such charge.");
+    }
+    return res.status(200).json({
+      success: true, state: out.state, changed: out.changed,
+      alreadyResolved: !!out.alreadyResolved, conflict: !!out.conflict,
+    });
+  } catch (e) {
+    console.error("resolvePendingCharge failed", e);
+    return badRequest(res, 500, "Could not record your choice.");
+  }
+});
+
+exports.pendingChargeStatus = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const chargeId = String(req.query.chargeId || (req.body && req.body.chargeId) || "").trim();
+  if (!chargeId) return badRequest(res, 422, "chargeId is required.");
+
+  try {
+    const ref = db.collection("pendingCharges").doc(chargeId);
+    const snap = await ref.get();
+    if (!snap.exists) return badRequest(res, 404, "No such charge.");
+    const charge = snap.data();
+    if ((charge.merchant || "") !== (merchantDoc.businessName || "")) {
+      return badRequest(res, 403, "That charge belongs to a different merchant.");
+    }
+    const state = effectiveChargeState(charge, Date.now());
+    // Write the timeout down once, so the till and the phone cannot disagree
+    // about a charge that aged out while nobody was looking.
+    if (state === "expired" && charge.state === "pending") {
+      await ref.update({ state: "expired", resolvedAtMs: Date.now(), resolvedBy: "timeout" });
+    }
+    return res.status(200).json({
+      success: true, chargeId, state,
+      settled: state !== "pending",
+      instruction: tillInstruction(state),
+      billCents: charge.billCents,
+      expiresAtMs: charge.expiresAtMs,
+    });
+  } catch (e) {
+    console.error("pendingChargeStatus failed", e);
+    return badRequest(res, 500, "Could not read the charge.");
   }
 });

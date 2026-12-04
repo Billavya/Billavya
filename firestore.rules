@@ -151,6 +151,18 @@ service cloud.firestore {
     // receiveInvoice's runTransaction and read only via lookupLoyalty, both
     // Admin SDK (bypasses these rules). No client (mobile app, Flex scan
     // app, merchant-portal) ever touches this collection directly.
+
+    // Pending charges — the till-to-phone handshake. The customer's app
+    // SUBSCRIBES to its own charge so the screen flips the instant the
+    // merchant scans; that needs a read. It must never write: the state
+    // machine lives in resolvePendingCharge (Admin SDK), which is the only
+    // thing that can guarantee exactly one transition out of `pending` wins.
+    // A client that could write its own state could pay and dismiss at once.
+    match /pendingCharges/{chargeId} {
+      allow read: if request.auth != null && resource.data.avyayaId == myAvyayaId();
+      allow create, update, delete: if false;
+    }
+
     match /loyaltyPoints/{balanceId} {
       allow read, write: if false;
       match /entries/{entryId} {
