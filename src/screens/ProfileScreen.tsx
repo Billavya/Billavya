@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, UIManager, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
-import QRCode from "react-native-qrcode-svg";
 import Svg, { Circle, Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
@@ -79,7 +78,7 @@ function EyeIcon({ off }: { off: boolean }) {
 export function ProfileScreen() {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
-  const { id, qrValue } = useProfileId();
+  const { id } = useProfileId();
   const { account, setCountry, setDynamicQr, logout } = useAccount();
   const [showId, setShowId] = useState(false);
   // Per-field reveals for the identity block. Deliberately component state,
@@ -136,16 +135,16 @@ export function ProfileScreen() {
 
         {showId && (
           <View style={styles.idCard}>
-            <View style={styles.qrWrap}>
-              {id ? (
-                <QRCode value={qrValue} size={148} color={colors.navy} backgroundColor={colors.card} />
-              ) : (
-                <View style={[styles.qrWrap, { width: 148, height: 148 }]} />
-              )}
-            </View>
+            {/* No QR here any more. A QR image exists only to be scanned, and a
+                scannable PERMANENT code defeats the rotating one entirely — a
+                cashier scanning this screen gets the durable ID and keeps it.
+                That is exactly what happened on 4 Dec: the Flex read
+                AVY-2ZK4-HNRP and logged "static_id" while the app was minting
+                valid aliases. The ID is still here to read; it is simply no
+                longer machine-readable. */}
             <Text style={styles.idLabel}>YOUR AVYAYA ID</Text>
             <Text style={styles.idValue}>{id ?? "Generating…"}</Text>
-            <Text style={styles.idCaption}>Your permanent profile code. For checkouts, use the QR tab — that one rotates per transaction.</Text>
+            <Text style={styles.idCaption}>Your account number, for support. Never needed at a checkout — use the QR tab, which issues a fresh code for each transaction.</Text>
           </View>
         )}
 
@@ -338,13 +337,6 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     alignItems: "center",
     maxWidth: 340,
-  },
-  qrWrap: {
-    padding: 12,
-    backgroundColor: colors.card,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.line,
   },
   idLabel: {
     marginTop: 14,

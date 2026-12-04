@@ -32,7 +32,15 @@ export function QuickQrModal({ visible, onClose }: Props) {
     return () => clearInterval(tick);
   }, [dynamic]);
 
-  const shownValue = dynamic?.qrValue ?? qrValue;
+  // An account opted into rotating codes must NEVER silently fall back to the
+  // permanent one. That fallback is how a Flex came to scan AVY-2ZK4-HNRP on
+  // 4 Dec and log "dynamic QR not matched (static_id)" while the app was
+  // minting valid aliases at the same moment — the privacy property was off
+  // and nothing said so. Accounts not opted in still get the static code,
+  // which is the only one they have.
+  const wantsDynamic = !!account?.dynamicQr;
+  const shownValue = wantsDynamic ? dynamic?.qrValue ?? null : qrValue;
+  const minting = wantsDynamic && !dynamic;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -43,10 +51,14 @@ export function QuickQrModal({ visible, onClose }: Props) {
           <Text style={styles.subtitle}>Show this at any partner checkout to receive the digital invoice.</Text>
 
           <View style={styles.qrWrap}>
-            {id ? (
+            {id && shownValue ? (
               <QRCode value={shownValue} size={176} color={colors.navy} backgroundColor={colors.card} />
             ) : (
-              <View style={{ width: 176, height: 176 }} />
+              <View style={[styles.qrPlaceholder, { width: 176, height: 176 }]}>
+                <Text style={styles.qrPlaceholderText}>
+                  {minting ? "Preparing your code…" : "Can't reach Billavya.\nCheck your connection."}
+                </Text>
+              </View>
             )}
           </View>
 
@@ -101,6 +113,14 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   dynamicNote: { marginTop: 10, fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.tealDark },
+  qrPlaceholder: { alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  qrPlaceholderText: {
+    fontFamily: fonts.bodyRegular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.muted,
+    textAlign: "center",
+  },
   button: {
     marginTop: 20,
     width: "100%",
