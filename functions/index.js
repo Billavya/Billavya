@@ -78,6 +78,7 @@ const { encodeToken, decodeToken, ATTESTATION_TTL_MS } = require("./bookingAttes
 const { issueTransactionToken, verifyTransactionToken, findTransactionToken, isAlias } = require("./transactionQr");
 const { selectOfferToRedeem } = require("./offerEligibility");
 const { hashPassword: hashMerchantPassword, verifyPassword: verifyMerchantPassword } = require("./merchantAuth");
+const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
 
 // One HMAC key for every short-lived token this backend signs (per-transaction
 // QR codes, booking attestations). Lives in Secret Manager only — see
@@ -2194,5 +2195,128 @@ exports.merchantSignUp = onRequest({ cors: true, invoker: "public" }, async (req
   } catch (e) {
     console.error("merchantSignUp failed", e);
     return badRequest(res, 500, "Couldn't register — try again.");
+  }
+});
+
+// =============================================================================
+// Loyalty redemption — the spend half of the balance receiveInvoice accrues.
+//
+// Until now loyaltyPoints was accrual only; the header comment at the top of
+// this file said as much. A POS calls this BEFORE taking payment, gets a
+// discount back, and shows the customer a revised total.
+//
+// POST { avyayaId, billCents, points? }   Authorization: Bearer <merchant apiKey>
+//
+// The arithmetic and the rules live in loyaltyRedemption.js so they can be
+// tested without a network. What has to happen HERE is the part no pure
+// function can do: re-read the balance inside a transaction. planRedemption()
+// works from a balance read a moment ago, and two tills at the same shop can
+// scan the same customer at the same instant. The transaction is the only
+// thing standing between that and a negative balance.
+//
+// Idempotency: a POS that retries on a dropped response must not spend twice.
+// Pass `idempotencyKey` and a repeat returns the original result rather than
+// redeeming again.
+// =============================================================================
+exports.redeemPoints = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+
+  const body = req.body || {};
+  const scannedId = normalizeAvyayaId(body.avyayaId);
+  if (!scannedId) return badRequest(res, 422, "avyayaId is required and must look like AVY-XXXX-XXXX.");
+  const avyayaId = (await resolveAlias(scannedId)).avyayaId;
+
+  const billCents = Number(body.billCents);
+  if (!Number.isFinite(billCents) || billCents <= 0) {
+    return badRequest(res, 422, "billCents is required and must be a positive whole number of cents.");
+  }
+  const requestedPoints = Number(body.points) || 0;
+  const idemKey = typeof body.idempotencyKey === "string" && body.idempotencyKey.trim()
+    ? body.idempotencyKey.trim().slice(0, 120) : null;
+
+  const merchantName = merchantDoc.businessName || "";
+  const balanceRef = db.collection("loyaltyPoints").doc(loyaltyDocId(avyayaId, merchantName));
+
+  try {
+    const result = await db.runTransaction(async (tx) => {
+      const snap = await tx.get(balanceRef);
+      const data = snap.exists ? snap.data() : null;
+      const balance = data ? Number(data.points) || 0 : 0;
+
+      // A retried request returns what it returned the first time.
+      if (idemKey && data && data.lastRedemptionKey === idemKey) {
+        return { replay: true, ...(data.lastRedemption || {}) };
+      }
+
+      const plan = planRedemption({
+        balancePoints: balance,
+        requestedPoints,
+        billCents: Math.trunc(billCents),
+        // A merchant may tighten the share of a bill points can cover.
+        maxBillFraction: typeof merchantDoc.loyaltyMaxBillFraction === "number"
+          ? merchantDoc.loyaltyMaxBillFraction : undefined,
+        centsPerPoint: typeof merchantDoc.loyaltyCentsPerPoint === "number"
+          ? merchantDoc.loyaltyCentsPerPoint : undefined,
+      });
+      if (!plan.ok) return { refused: true, ...plan };
+
+      // Re-check against the balance this transaction actually read. The plan
+      // was computed from the same read, but a merchant-level rate change or a
+      // concurrent write can still land here first.
+      if (plan.points > balance) {
+        return { refused: true, reason: "insufficient", points: 0, discountCents: 0 };
+      }
+
+      const entryRef = balanceRef.collection("entries").doc();
+      const record = {
+        points: plan.points,
+        discountCents: plan.discountCents,
+        payableCents: plan.payableCents,
+        remainingPoints: plan.remainingPoints,
+        entryId: entryRef.id,
+      };
+
+      tx.set(balanceRef, {
+        avyayaId,
+        merchant: merchantName,
+        points: plan.remainingPoints,
+        updatedAtMs: Date.now(),
+        ...(idemKey ? { lastRedemptionKey: idemKey, lastRedemption: record } : {}),
+      }, { merge: true });
+
+      // Negative points: the ledger reads as accrual and spend in one place.
+      tx.create(entryRef, {
+        points: -plan.points,
+        kind: "redemption",
+        discountCents: plan.discountCents,
+        billCents: Math.trunc(billCents),
+        createdAtMs: Date.now(),
+      });
+
+      return record;
+    });
+
+    if (result.refused) {
+      return res.status(200).json({
+        success: true, redeemed: false,
+        reason: result.reason,
+        message: explainRedemption(result.reason, result),
+        points: 0, discountCents: 0,
+        payableCents: Math.trunc(billCents),
+      });
+    }
+    return res.status(200).json({
+      success: true, redeemed: true, replay: !!result.replay,
+      points: result.points,
+      discountCents: result.discountCents,
+      payableCents: result.payableCents,
+      remainingPoints: result.remainingPoints,
+      entryId: result.entryId || null,
+    });
+  } catch (e) {
+    console.error("redeemPoints failed", e);
+    return badRequest(res, 500, "Could not redeem points — try again.");
   }
 });
