@@ -50,7 +50,6 @@ export function QuickQrModal({ visible, onClose }: Props) {
   const charge = usePendingCharge(visible, id);
   const [declining, setDeclining] = useState(false);
   const [declined, setDeclined] = useState(false);
-  const [walletNote, setWalletNote] = useState(false);
 
   // Which wallet this device could use. Apple requires the Apple Pay button be
   // hidden outright where it cannot be used, so this is a real check, not
@@ -59,7 +58,7 @@ export function QuickQrModal({ visible, onClose }: Props) {
   const wallet: "apple" | "google" | null =
     Platform.OS === "ios" ? "apple" : Platform.OS === "android" ? "google" : null;
   useEffect(() => {
-    if (!visible) { setDeclined(false); setDeclining(false); setWalletNote(false); }
+    if (!visible) { setDeclined(false); setDeclining(false); }
   }, [visible]);
 
   const chargeLeft = charge ? Math.max(0, Math.ceil((charge.expiresAtMs - now) / 1000)) : 0;
@@ -106,32 +105,32 @@ export function QuickQrModal({ visible, onClose }: Props) {
                 {chargeLeft > 0 ? `Expires in 0:${String(chargeLeft).padStart(2, "0")}` : "Expired"}
               </Text>
 
+              {/* Inert until there is a processor behind them. No onPress at
+                  all rather than a handler that does nothing: a tap must not
+                  register as an action, and assistive tech is told the
+                  control is unavailable instead of silently failing. The ✕
+                  below stays fully live — it is the working way to pay. */}
               {wallet === "apple" && (
-                <Pressable
+                <View
                   style={[styles.walletBtn, styles.walletApple]}
-                  onPress={() => setWalletNote(true)}
+                  accessible
                   accessibilityRole="button"
-                  accessibilityLabel="Pay with Apple Pay"
+                  accessibilityState={{ disabled: true }}
+                  accessibilityLabel="Apple Pay, not available yet"
                 >
                   <Text style={styles.walletAppleText}>&#63743;  Pay</Text>
-                </Pressable>
+                </View>
               )}
               {wallet === "google" && (
-                <Pressable
+                <View
                   style={[styles.walletBtn, styles.walletGoogle]}
-                  onPress={() => setWalletNote(true)}
+                  accessible
                   accessibilityRole="button"
-                  accessibilityLabel="Pay with Google Pay"
+                  accessibilityState={{ disabled: true }}
+                  accessibilityLabel="Google Pay, not available yet"
                 >
                   <Text style={styles.walletGoogleText}>G Pay</Text>
-                </Pressable>
-              )}
-
-              {walletNote && (
-                <Text style={styles.walletNote}>
-                  Card payment isn&apos;t switched on yet — please pay at the counter. Your
-                  offer and points are already applied to the total.
-                </Text>
+                </View>
               )}
 
               <Pressable
@@ -266,14 +265,6 @@ const styles = StyleSheet.create({
   walletAppleText: { fontFamily: fonts.bodySemibold, fontSize: 16, color: "#FFFFFF" },
   walletGoogle: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#DADCE0" },
   walletGoogleText: { fontFamily: fonts.bodySemibold, fontSize: 16, color: "#3C4043" },
-  walletNote: {
-    marginTop: 10,
-    fontFamily: fonts.bodyRegular,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: colors.muted,
-    textAlign: "center",
-  },
   declineBtn: {
     marginTop: 16,
     width: "100%",
