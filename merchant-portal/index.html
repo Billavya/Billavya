@@ -999,7 +999,39 @@
   // criterion's amounts (currency-aware) and the city list vary by country;
   // only the wording and a couple of category-specific criteria vary by
   // category. See CRITERIA_DATA below.
-  var AMOUNT_MAGNITUDES = [500, 1000, 2500, 5000, 10000];
+  // Amount presets, per country. A grocery basket is a different number in
+  // Bengaluru and in Toronto, and the old shared rupee array meant a Canadian
+  // merchant opening "spent more than ___ last month" was offered $500 as the
+  // starting point for a monthly grocery spend. Amount criteria render a free
+  // numeric field, so only the FIRST entry is load-bearing — but a wrong
+  // default is still the number most merchants will leave in place.
+  var AMOUNT_MAGNITUDES = {
+    India: [500, 1000, 2500, 5000, 10000],
+    Canada: [50, 100, 250, 500, 1000],
+  };
+  var TOP_SPENDER_3M_AMOUNTS = {
+    India: [100, 200, 300, 500, 1000, 2000, 5000],
+    Canada: [100, 250, 500, 1000, 1500, 2500],
+  };
+  // Grocery playbook amounts. Canadian figures are per-trip basket sizes:
+  // a top-up run is well under a weekly shop, which runs $100+.
+  var TOPUP_BASKET_AMOUNTS = {
+    India: [200, 300, 500, 750, 1000],
+    Canada: [15, 25, 40, 60, 100],
+  };
+  var BIG_BASKET_AMOUNTS = {
+    India: [1500, 2500, 5000, 7500, 10000],
+    Canada: [100, 150, 250, 400, 600],
+  };
+  /** Resolves an `amounts` entry, which may be a plain array (identical
+   *  everywhere) or a per-country map. Falls back to India so an unknown
+   *  country renders real numbers rather than undefined. */
+  function critAmounts(c, country) {
+    var a = c && c.amounts;
+    if (!a) return null;
+    if (Array.isArray(a)) return a;
+    return a[country || (ctx && ctx.country)] || a.India;
+  }
   var DURATION_LABEL_OPTIONS = ["24 hours", "3 days", "7 days", "14 days"];
 
   // Groups criteria by what a merchant is actually trying to accomplish,
@@ -1173,6 +1205,152 @@
     return ratio > threshold;
   }
 
+  // ---- Grocery campaign playbooks (Dec 2026) --------------------------
+  // Behavioural targeting built only from data this merchant already
+  // receives: visit timestamps, basket totals, per-item amounts/categories,
+  // and the discountCode/discountPct that receiveInvoice stamps on an
+  // invoice when an offer is genuinely redeemed. No new collection, and
+  // nothing inferred about health, religion, caste or any proxy for them.
+  //
+  // Every threshold below also carries a minimum-history guard. A rule that
+  // fires on one or two invoices isn't measuring a habit, and on a small
+  // store it can single out one identifiable shopper — which is the thing
+  // the rotating-alias model exists to prevent.
+
+  /** First number in an option label. Two traps this exists to avoid:
+   *  parseInt("Last 30 days") is NaN (it stops at the "L"), and amount values
+   *  arrive already localised — "₹1,500" — so the separator must be stripped
+   *  before matching or the value silently reads as 1. */
+  function pbNum(v) {
+    const m = String(v).replace(/,/g, "").match(/\d+(\.\d+)?/);
+    return m ? Number(m[0]) : NaN;
+  }
+  /** An offer was actually redeemed on this sale, not merely sent. */
+  function pbUsedOffer(inv) { return !!(inv.discountCode || Number(inv.discountPct) > 0); }
+  function pbOfferRate(invs) { return invs.length ? invs.filter(pbUsedOffer).length / invs.length : 0; }
+  function pbIsWeekend(inv) { const d = new Date(inv.createdAtMs).getDay(); return d === 0 || d === 6; }
+  function pbBetween(invs, fromMs, toMs) { return invs.filter((i) => i.createdAtMs >= fromMs && i.createdAtMs < toMs); }
+  /** Invoices containing at least one item from this aisle. */
+  function pbAisleInvoices(invs, aisle) {
+    const kw = GROCERY_AISLE_KEYWORDS[aisle] || [];
+    return invs.filter((i) => hasKeywordMatch([i], kw, aisle));
+  }
+  /** Share of money spent in one aisle, from real per-item amounts. Null when
+   *  no item on any invoice carries an amount — a 0 would read as "spends
+   *  nothing on produce" and wrongly sweep the customer into a gap campaign. */
+  function pbAisleSpendShare(invs, aisle) {
+    const kw = GROCERY_AISLE_KEYWORDS[aisle] || [];
+    let aisleAmt = 0, totalAmt = 0;
+    invs.forEach((inv) => invoiceItems(inv).forEach((it) => {
+      const amt = Number(it && it.amount) || 0;
+      if (!amt) return;
+      totalAmt += amt;
+      const hit = it && it.category
+        ? String(it.category).toLowerCase() === String(aisle).toLowerCase()
+        : kw.some((k) => String((it && it.name) || "").toLowerCase().indexOf(k) !== -1);
+      if (hit) aisleAmt += amt;
+    }));
+    return totalAmt > 0 ? aisleAmt / totalAmt : null;
+  }
+
+  function topUpShopperEvaluate(value, scope) {
+    const recent = scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(1));
+    if (recent.length < 4) return false; // "comes often" is the whole premise
+    const avg = recent.reduce((s, i) => s + (i.total || 0), 0) / recent.length;
+    return avg < pbNum(value);
+  }
+  function bigBasketEvaluate(value, scope) {
+    if (scope.mine.length < 3) return false; // need history, not one big first shop
+    const recent = scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(1));
+    if (recent.length < 1 || recent.length > 2) return false;
+    return recent.every((i) => (i.total || 0) >= pbNum(value));
+  }
+  function weekendOnlyEvaluate(value, scope) {
+    const win = scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(pbNum(value)));
+    if (win.length < 3) return false;
+    return win.every(pbIsWeekend);
+  }
+  function eveningShopperEvaluate(value, scope) {
+    const mine = scope.mine;
+    if (mine.length < 3) return false;
+    let hour = pbNum(value);
+    if (/p\.?m/i.test(value) && hour < 12) hour += 12;
+    return mine.filter((i) => new Date(i.createdAtMs).getHours() >= hour).length / mine.length > 0.6;
+  }
+  function fullPriceEvaluate(value, scope) {
+    if (scope.mine.length < 3) return false;
+    const rate = pbOfferRate(scope.mine);
+    return /never/i.test(value) ? rate === 0 : rate < pbNum(value) / 100;
+  }
+  function dealDependentEvaluate(value, scope) {
+    if (scope.mine.length < 3) return false;
+    return pbOfferRate(scope.mine) > pbNum(value) / 100;
+  }
+  function offerResponsiveEvaluate(value, scope) {
+    const nums = String(value).match(/\d+/g) || [];
+    const need = Number(nums[0]), window = Number(nums[1]);
+    if (!need || !window) return false;
+    const recent = scope.mine.slice(-window);
+    if (recent.length < window) return false;
+    return recent.filter(pbUsedOffer).length >= need;
+  }
+  function offerFatiguedEvaluate(value, scope) {
+    const n = pbNum(value);
+    const recent = scope.mine.slice(-n);
+    if (recent.length < n) return false;
+    return recent.every((i) => !pbUsedOffer(i));
+  }
+  function slowStartEvaluate(value, scope) {
+    const nums = String(value).match(/\d+/g) || [];
+    const maxVisits = Number(nums[0]), weeks = Number(nums[1]);
+    if (!maxVisits || !weeks) return false;
+    const first = earliest(scope.mine);
+    // Only while they're still INSIDE their first weeks — after that the
+    // habit either formed or didn't, and this is the wrong campaign.
+    if (first === null || Date.now() - first > weeks * 7 * DAY_MS) return false;
+    return scope.mine.length <= maxVisits;
+  }
+  function newSingleAisleEvaluate(value, scope) {
+    const first = earliest(scope.mine);
+    if (first === null || first < daysAgoMs(90)) return false;
+    if (!pbAisleInvoices(scope.mine, value).length) return false;
+    return Object.keys(GROCERY_AISLE_KEYWORDS).every(function (a) {
+      return a === value || pbAisleInvoices(scope.mine, a).length === 0;
+    });
+  }
+  function aisleRestockDueEvaluate(value, scope) {
+    const hits = pbAisleInvoices(scope.mine, value);
+    if (hits.length < 3) return false; // three purchases before a rhythm exists
+    const gap = avgGap(hits), last = mostRecent(hits);
+    if (gap === null || last === null) return false;
+    return (Date.now() - last) > gap * 1.25;
+  }
+  function visitDeclineEvaluate(value, scope) {
+    const recent = scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(3)).length;
+    const prior = pbBetween(scope.mine, monthsAgoMs(6), monthsAgoMs(3)).length;
+    if (prior < 2) return false; // no baseline to have fallen from
+    return ((prior - recent) / prior) * 100 >= pbNum(value);
+  }
+  function risingSpenderEvaluate(value, scope) {
+    const recent = totalSpend(scope.mine, monthsAgoMs(3));
+    const prior = pbBetween(scope.mine, monthsAgoMs(6), monthsAgoMs(3)).reduce((s, i) => s + (i.total || 0), 0);
+    if (prior <= 0) return false;
+    return ((recent - prior) / prior) * 100 >= pbNum(value);
+  }
+  function produceShareGapEvaluate(value, scope) {
+    const mine = scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(3));
+    if (mine.length < 3) return false;
+    const share = pbAisleSpendShare(mine, "Fresh Produce");
+    if (share === null) return false; // untagged baskets — can't claim a gap
+    return share * 100 < pbNum(value);
+  }
+  function aisleSpendFallEvaluate(value, scope) {
+    const recent = pbAisleInvoices(scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(3)), value).length;
+    const prior = pbAisleInvoices(pbBetween(scope.mine, monthsAgoMs(6), monthsAgoMs(3)), value).length;
+    if (prior < 2) return false;
+    return recent < prior * 0.7;
+  }
+
   var CRITERIA_DATA = {
     Food: {
       basic: [
@@ -1208,7 +1386,7 @@
       ],
       premium: [
         { label: "Reach your top spenders by lifetime value", icon: "trophy", options: ["Top 5%", "Top 10%", "Top 20%", "Top 25%"], objective: "growth", evaluate: topSpendersLtvEvaluate, code: "LTV", isGlobalRanking: true },
-        { label: "Reach your top spenders with amount > ____ by 3 months value", icon: "trophy", amounts: [100, 200, 300, 500, 1000, 2000, 5000], objective: "growth", evaluate: spentMoreThan3MonthsEvaluate, code: "TS3" },
+        { label: "Reach your top spenders with amount > ____ by 3 months value", icon: "trophy", amounts: TOP_SPENDER_3M_AMOUNTS, objective: "growth", evaluate: spentMoreThan3MonthsEvaluate, code: "TS3" },
         { label: "Reach customers who referred a friend", icon: "share", options: ["Ever", "Last 3 months", "Last 6 months"], objective: "growth", evaluate: notYetTrackedEvaluate, code: "REF" },
         { label: "Reach customers by preferred order type", icon: "bag", options: ["Dine-in", "Takeaway", "Delivery", "Any"], objective: "occasion", evaluate: preferredOrderTypeEvaluate, code: "PRF" },
         { label: "Reach customers overdue for their usual visit", icon: "refresh", options: ["7 days overdue", "14 days overdue", "30 days overdue"], objective: "retention", evaluate: overdueUsualEvaluate, code: "OVR" },
@@ -1237,16 +1415,51 @@
         { label: "Reach customers with buy 1 get the second free on aisle of same price", icon: "tag", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], objective: "growth", evaluate: notYetTrackedEvaluate, code: "BG2" },
         { label: "Habitual-day nudge — target their usual shopping day", icon: "calendar", options: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"], isNew: true, objective: "growth", evaluate: habitualDayEvaluate, code: "DAY" },
         { label: "Reach customers who shopped at my store for ___ times in the last 3 months", icon: "refresh", options: ["2", "3", "4", "5", "6", "7", "8", "9", "10"], objective: "retention", evaluate: visitFrequencyEvaluate, code: "FRQ" },
+        // ---- Campaign playbooks, Dec 2026 ----
+        { label: "Top-up shoppers — 4+ visits a month but average basket under", icon: "bag", amounts: TOPUP_BASKET_AMOUNTS, isNew: true, objective: "growth", featured: true, evaluate: topUpShopperEvaluate, code: "TUP" },
+        { label: "Weekend-only shoppers — never shopped on a weekday in the last", icon: "calendar", options: ["1 month", "3 months", "6 months"], isNew: true, objective: "growth", evaluate: weekendOnlyEvaluate, code: "WKD" },
+        { label: "Evening shoppers — usually shop after", icon: "calendar", options: ["5 p.m.", "6 p.m.", "7 p.m.", "8 p.m."], isNew: true, objective: "growth", evaluate: eveningShopperEvaluate, code: "EVE" },
+        { label: "Full-price shoppers — rarely redeem an offer", icon: "wallet", options: ["Never redeemed", "Under 10% of visits", "Under 25% of visits"], isNew: true, objective: "growth", evaluate: fullPriceEvaluate, code: "FUL" },
+        { label: "Slow-start new customers — still in their first weeks and not back yet", icon: "refresh", options: ["1 visit in 4 weeks", "2 visits in 6 weeks", "2 visits in 8 weeks"], isNew: true, objective: "retention", evaluate: slowStartEvaluate, code: "SLO" },
+        { label: "New customers buying from one aisle only", icon: "tag", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], isNew: true, objective: "growth", evaluate: newSingleAisleEvaluate, code: "NSA" },
+        { label: "Restock due — overdue on their own buying rhythm for", icon: "refresh", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], isNew: true, objective: "retention", featured: true, evaluate: aisleRestockDueEvaluate, code: "RST" },
       ],
       premium: [
         { label: "Reach your top spenders by lifetime value", icon: "trophy", options: ["Top 5%", "Top 10%", "Top 20%", "Top 25%"], objective: "growth", evaluate: topSpendersLtvEvaluate, code: "LTV", isGlobalRanking: true },
-        { label: "Reach your top spenders with amount > ____ by 3 months value", icon: "trophy", amounts: [100, 200, 300, 500, 1000, 2000, 5000], objective: "growth", evaluate: spentMoreThan3MonthsEvaluate, code: "TS3" },
+        { label: "Reach your top spenders with amount > ____ by 3 months value", icon: "trophy", amounts: TOP_SPENDER_3M_AMOUNTS, objective: "growth", evaluate: spentMoreThan3MonthsEvaluate, code: "TS3" },
         { label: "Reach customers who referred a friend", icon: "share", options: ["Ever", "Last 3 months", "Last 6 months"], objective: "growth", evaluate: notYetTrackedEvaluate, code: "REF" },
         { label: "Reach customers by preferred fulfillment", icon: "bag", options: ["Pickup", "Home Delivery", "Any"], objective: "occasion", evaluate: preferredOrderTypeEvaluate, code: "PRF" },
         { label: "Reach customers overdue for their usual restock", icon: "refresh", options: ["7 days overdue", "14 days overdue", "30 days overdue"], objective: "retention", evaluate: overdueUsualEvaluate, code: "OVR" },
         { label: "Shrinking-basket alert", icon: "refresh", options: ["10%+ decline", "25%+ decline", "40%+ decline"], isNew: true, objective: "retention", featured: true, evaluate: shrinkingBasketEvaluate, code: "SHR" },
         { label: "Reach customers who did not visit any merchant of the same merchant category in the past ___ number of days", icon: "pinSlash", options: ["5 days", "7 days", "15 days", "30 days"], objective: "retention", evaluate: categoryWideLapsedEvaluate, code: "CWL" },
         { label: "New-to-neighborhood acquisition", icon: "pin", options: ["Last 30 days", "Last 60 days", "Last 90 days"], isNew: true, objective: "acquisition", evaluate: newToNeighborhoodEvaluate, code: "NEW" },
+        // ---- Campaign playbooks, Dec 2026 ----
+        // Visit-count decline, as distinct from SHR above: a shopper can keep
+        // coming while the basket shrinks, or keep the basket while the visits
+        // thin out. They are different problems and need different offers.
+        { label: "Visit-frequency decline against their own baseline", icon: "refresh", options: ["20%+ fewer visits", "30%+ fewer visits", "50%+ fewer visits"], isNew: true, objective: "retention", featured: true, evaluate: visitDeclineEvaluate, code: "VDC" },
+        { label: "Big weekly shoppers — 2 visits a month or fewer, each over", icon: "trophy", amounts: BIG_BASKET_AMOUNTS, isNew: true, objective: "growth", evaluate: bigBasketEvaluate, code: "BWK" },
+        { label: "Fresh-produce share gap — regular shopper spending under", icon: "tag", options: ["5% on produce", "10% on produce", "20% on produce"], isNew: true, objective: "growth", featured: true, evaluate: produceShareGapEvaluate, code: "PRO" },
+        { label: "Rising spenders — spend growing against their own baseline", icon: "trophy", options: ["10%+ growth", "25%+ growth", "50%+ growth"], isNew: true, objective: "growth", evaluate: risingSpenderEvaluate, code: "GRW" },
+        { label: "Aisle spend falling — bought it regularly, now tailing off", icon: "cartSlash", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], isNew: true, objective: "retention", evaluate: aisleSpendFallEvaluate, code: "CFL" },
+        { label: "Deal-dependent shoppers — buy mostly when there's an offer on", icon: "tag", options: ["Over 40% of visits", "Over 60% of visits", "Over 80% of visits"], isNew: true, objective: "growth", evaluate: dealDependentEvaluate, code: "DEA" },
+        { label: "Offer-responsive — redeemed on", icon: "share", options: ["2 of last 3 visits", "3 of last 5 visits", "4 of last 6 visits"], isNew: true, objective: "growth", evaluate: offerResponsiveEvaluate, code: "RSP" },
+        { label: "Offer-fatigued — paid full price on their last", icon: "wallet", options: ["3 visits", "5 visits", "8 visits"], isNew: true, objective: "retention", evaluate: offerFatiguedEvaluate, code: "FTG" },
+        // The next three are deliberately not auto-matched — same pattern as
+        // the BOGO criteria above: real, selectable, priceable parameters that
+        // are flagged "skipped" at launch rather than quietly matching nobody.
+        //
+        // STK: the audience IS computable (monthly buyers of an aisle), but the
+        // redemption engine applies one flat % to a bill — multi-month pack
+        // pricing is a different mechanic that doesn't exist yet.
+        { label: "Stock-up multi-month pack for monthly buyers of", icon: "cart", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], objective: "growth", evaluate: notYetTrackedEvaluate, code: "STK" },
+        // SBR / BLY: blocked on DATA, not on redemption. Invoice lines carry an
+        // item name and an optional category — there is no brand attribute. A
+        // keyword guess at the brand inside "Amul Butter" would be driving a
+        // margin decision off a string match, so these stay unmatched until a
+        // real product catalogue exists.
+        { label: "Store-brand switch — regular national-brand buyers in", icon: "tag", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], objective: "growth", evaluate: notYetTrackedEvaluate, code: "SBR" },
+        { label: "Brand-loyal shoppers — new product from a brand they already buy", icon: "trophy", options: ["Staples", "Fresh Produce", "Dairy & Eggs", "Snacks & Beverages", "Household", "Personal Care"], objective: "growth", evaluate: notYetTrackedEvaluate, code: "BLY" },
       ],
       manualPlaceholder: "e.g. Reach customers who buy organic produce…",
     },
@@ -1302,7 +1515,7 @@
         // dollar value directly — a merchant needs to be able to target
         // exactly $50, not just the nearest preset magnitude. Option-based
         // criteria keep storing an index into c.options, same as before.
-        state[t.key].param[i] = c.amounts ? c.amounts[0] : 0;
+        state[t.key].param[i] = c.amounts ? critAmounts(c)[0] : 0;
         state[t.key].discountPct[i] = 10;
         state[t.key].capAmt[i] = 100;
       });
@@ -1382,10 +1595,10 @@
     return c.options[s.param[i]];
   }
   function optionCount(c) {
-    return c.amounts ? c.amounts.length : c.options.length;
+    return c.amounts ? critAmounts(c).length : c.options.length;
   }
   function optionText(c, oi) {
-    return c.amounts ? ctx.symbol + c.amounts[oi].toLocaleString() : c.options[oi];
+    return c.amounts ? ctx.symbol + critAmounts(c)[oi].toLocaleString() : c.options[oi];
   }
 
   function renderOneRow(t, s, c, i, displayNum, obj) {
@@ -2629,7 +2842,7 @@
   function sobCurrentValue(demoId) {
     var rc = sobRealCriterion(demoId);
     var meta = sobMeta(demoId);
-    if (meta.isAmount) return sob.amountVal[demoId] != null ? sob.amountVal[demoId] : (rc.amounts ? rc.amounts[0] : 50);
+    if (meta.isAmount) return sob.amountVal[demoId] != null ? sob.amountVal[demoId] : (rc.amounts ? critAmounts(rc)[0] : 50);
     var idx = sob.valueIdx[demoId] || 0;
     return rc.options[idx];
   }
