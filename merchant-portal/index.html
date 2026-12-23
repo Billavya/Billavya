@@ -243,6 +243,7 @@
   .pb-card h3 { font-family: "Sora", sans-serif; font-size: 17px; margin: 3px 0 0; }
   .pb-offer { display: flex; gap: 14px; align-items: center; background: var(--teal-tint); border-radius: 12px; padding: 13px 15px; }
   .pb-pct { font: 800 19px/1.05 "Sora", sans-serif; color: var(--navy); flex: none; width: 58px; }
+  .pb-offer b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--navy); }
   .pb-offer p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--navy); }
   .pb-facts { margin: 0; display: grid; gap: 9px; font-size: 13px; line-height: 1.5; }
   .pb-facts dt { font-weight: 700; color: var(--navy); }
@@ -3305,8 +3306,8 @@
       var goal = PB_GOALS.find(function (g) { return g[0] === p.goal; })[1];
       return '<article class="pb-card" id="pb-' + p.id + '">' +
         '<div><span class="pb-goal">' + goal + "</span><h3>" + p.name + "</h3></div>" +
-        '<div class="pb-offer"><span class="pb-pct"><span data-pb-pct></span>% OFF</span><p data-pb-say></p></div>' +
-        '<dl class="pb-facts"><div><dt>Who gets it</dt><dd data-pb-who></dd></div>' +
+        '<div class="pb-offer"><span class="pb-pct"><span data-pb-pct></span>% OFF</span><div><b>Who gets it</b><p data-pb-who></p></div></div>' +
+        '<dl class="pb-facts">' +
           "<div><dt>Why it works</dt><dd>" + p.why + "</dd></div></dl>" +
         '<div class="pb-set">' +
           p.use.map(function (u) {
@@ -3343,9 +3344,7 @@
     }).replace("last 1 month", "last month");
   }
   function pbRefresh(p, card) {
-    var min = Number(pbGet(card, "min")) || 0;
     card.querySelector("[data-pb-pct]").textContent = Number(pbGet(card, "pct")) || 0;
-    card.querySelector("[data-pb-say]").textContent = offerDesc({ offerText: pbText(p, card, p.say) }, min, currencySymbol(pbCountry));
     card.querySelector("[data-pb-who]").textContent = pbText(p, card, p.who);
     card.querySelector("[data-pb-cost]").textContent = pbMoney(pbRate() * p.use.length * Number(pbGet(card, "weeks")));
   }
