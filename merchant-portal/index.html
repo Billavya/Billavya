@@ -466,6 +466,13 @@
     .sob-deal-grid { grid-template-columns: 1fr; }
     .sob-price-row { flex-direction: column; align-items: flex-start; }
   }
+  /* Until reset emails can be sent, "Forgot password?" opens a note to email us. */
+  .forgot { margin-top: 12px; text-align: center; font-size: 13px; }
+  .forgot summary { display: inline-block; padding: 6px 10px; list-style: none; cursor: pointer; font-weight: 600; color: var(--teal-dark); text-decoration: underline; text-underline-offset: 3px; }
+  .forgot summary::-webkit-details-marker { display: none; }
+  .forgot summary:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 6px; }
+  .forgot p { margin: 8px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--teal-tint); color: #4A1620; line-height: 1.55; text-align: left; }
+  .forgot a { color: var(--teal-dark); font-weight: 700; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -499,6 +506,10 @@
       <div class="field"><label>Password</label><input id="si-pass" type="password" placeholder="••••••••" autocomplete="current-password" /></div>
       <button class="btn" id="signin-btn">Sign In</button>
       <div class="msg" id="si-msg"></div>
+      <details class="forgot">
+        <summary>Forgot password?</summary>
+        <p>Email us at <a href="mailto:avyayasolutionscorporation@gmail.com?subject=GiN%20password%20reset&amp;body=Business%20name%3A%20">avyayasolutionscorporation@gmail.com</a> with your business name, from the email address on your account. We'll help you reset it. Never send us a password.</p>
+      </details>
     </div>
 
     <!-- SIGN UP -->
