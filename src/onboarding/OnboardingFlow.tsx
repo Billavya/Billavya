@@ -437,7 +437,7 @@ export function OnboardingFlow({ onComplete }: Props) {
                     <Path d="M18.2 6h2v2" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
                   </Svg>
                 </View>
-                <Text style={styles.brandName}>Avyaya</Text>
+                <Text style={styles.brandName}>GiN</Text>
               </View>
 
               <View style={styles.head}>
@@ -504,12 +504,12 @@ export function OnboardingFlow({ onComplete }: Props) {
                     <Path d="M18.2 6h2v2" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
                   </Svg>
                 </View>
-                <Text style={styles.brandName}>Avyaya</Text>
+                <Text style={styles.brandName}>GiN</Text>
               </View>
 
               <View style={styles.head}>
                 <Text style={styles.title}>Welcome{"\n"}back!</Text>
-                <Text style={styles.subtitle}>Log in with your Avyaya account</Text>
+                <Text style={styles.subtitle}>Log in with your GiN account</Text>
               </View>
 
               <View style={styles.form}>

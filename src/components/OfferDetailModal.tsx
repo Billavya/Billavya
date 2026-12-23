@@ -23,7 +23,7 @@ async function shareOffer(offer: LiveOffer, code: string) {
     offer.exp,
     "",
     `Activation code: ${code}`,
-    "Sent via Avyaya",
+    "Sent via GiN",
   ];
   try {
     await Share.share({ message: lines.join("\n"), title: `${offer.pct} — ${offer.merchant}` });

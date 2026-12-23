@@ -128,7 +128,7 @@ export function ProfileScreen() {
           style={({ pressed }) => [styles.avatar, pressed && styles.avatarPressed]}
           onPress={toggleId}
           accessibilityRole="button"
-          accessibilityLabel={showId ? "Hide your Avyaya ID" : "Show your Avyaya ID"}
+          accessibilityLabel={showId ? "Hide your GiN ID" : "Show your GiN ID"}
         >
           <Text style={styles.avatarText}>{initial}</Text>
         </Pressable>
@@ -143,7 +143,7 @@ export function ProfileScreen() {
                 <View style={[styles.qrWrap, { width: 148, height: 148 }]} />
               )}
             </View>
-            <Text style={styles.idLabel}>YOUR AVYAYA ID</Text>
+            <Text style={styles.idLabel}>YOUR GiN ID</Text>
             <Text style={styles.idValue}>{id ?? "Generating…"}</Text>
             <Text style={styles.idCaption}>Your permanent profile code. For checkouts, use the QR tab — that one rotates per transaction.</Text>
           </View>
@@ -176,7 +176,7 @@ export function ProfileScreen() {
               style={styles.secretRow}
               onPress={() => setShowIdText((v) => !v)}
               accessibilityRole="button"
-              accessibilityLabel={showIdText ? "Hide your Avyaya ID" : "Show your Avyaya ID"}
+              accessibilityLabel={showIdText ? "Hide your GiN ID" : "Show your GiN ID"}
             >
               <Text style={styles.idInline}>{showIdText ? id : maskAvyayaId(id)}</Text>
               <EyeIcon off={showIdText} />

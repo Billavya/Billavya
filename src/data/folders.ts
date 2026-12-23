@@ -152,14 +152,14 @@ export const OFFERS_BY_FOLDER: Record<string, Offer[]> = {
   Groceries: [
     { pct: "10% OFF", merchant: "BigBasket", desc: "On orders above ₹999", exp: "Ends Sep 18" },
     { pct: "₹150 OFF", merchant: "DMart", desc: "Min order ₹1,200", exp: "Ends Sep 22" },
-    { pct: "5% CASHBACK", merchant: "More Supermarket", desc: "Via Avyaya wallet", exp: "Ends Sep 30" },
+    { pct: "5% CASHBACK", merchant: "More Supermarket", desc: "Via GiN wallet", exp: "Ends Sep 30" },
   ],
   Food: [
     { pct: "20% OFF", merchant: "Barbeque Nation", desc: "On dine-in bills above ₹1,000", exp: "Ends Sep 15" },
     { pct: "BUY 1 GET 1", merchant: "Domino's Pizza", desc: "Medium pizzas · Tue & Wed only", exp: "Ends Sep 10" },
     { pct: "₹100 OFF", merchant: "Swaad Family Restaurant", desc: "Min order ₹500 · dine-in only", exp: "Ends Sep 20" },
     { pct: "15% OFF", merchant: "Cafe Coffee Day", desc: "Beverages · before 11 AM", exp: "Ends Sep 12" },
-    { pct: "10% OFF", merchant: "Starbucks", desc: "Avyaya app users only", exp: "Ends Sep 25" },
+    { pct: "10% OFF", merchant: "Starbucks", desc: "GiN app users only", exp: "Ends Sep 25" },
   ],
   Healthcare: [
     { pct: "18% OFF", merchant: "1mg", desc: "Medicine orders above ₹500", exp: "Ends Sep 16" },
@@ -184,7 +184,7 @@ export const OFFERS_BY_FOLDER: Record<string, Offer[]> = {
   Apparels: [
     { pct: "30% OFF", merchant: "Zara", desc: "End of season sale", exp: "Ends Sep 20" },
     { pct: "FLAT ₹200 OFF", merchant: "Myntra", desc: "Orders above ₹1,500", exp: "Ends Sep 15" },
-    { pct: "10% OFF", merchant: "H&M", desc: "First purchase via Avyaya", exp: "Ends Sep 30" },
+    { pct: "10% OFF", merchant: "H&M", desc: "First purchase via GiN", exp: "Ends Sep 30" },
   ],
   Stationery: [
     { pct: "10% OFF", merchant: "Office Depot", desc: "Bulk orders above ₹500", exp: "Ends Sep 20" },
@@ -192,7 +192,7 @@ export const OFFERS_BY_FOLDER: Record<string, Offer[]> = {
   ],
   Religion: [{ pct: "FREE PRASAD", merchant: "Temple Donation", desc: "On donations above ₹500", exp: "Ends Sep 30" }],
   Automobile: [
-    { pct: "5% CASHBACK", merchant: "Indian Oil", desc: "Fuel payments via Avyaya", exp: "Ends Sep 30" },
+    { pct: "5% CASHBACK", merchant: "Indian Oil", desc: "Fuel payments via GiN", exp: "Ends Sep 30" },
     { pct: "10% OFF", merchant: "Maruti Service Center", desc: "Annual maintenance package", exp: "Ends Sep 15" },
     { pct: "₹300 OFF", merchant: "Local Tyre Shop", desc: "Set of 4 tyres", exp: "Ends Sep 20" },
   ],
@@ -211,7 +211,7 @@ export const OFFERS_BY_FOLDER: Record<string, Offer[]> = {
     { pct: "₹500 OFF", merchant: "Pepperfry", desc: "Orders above ₹3,000", exp: "Ends Sep 25" },
   ],
   Gas: [
-    { pct: "5% CASHBACK", merchant: "Indane Gas Agency", desc: "Via Avyaya wallet", exp: "Ends Sep 30" },
+    { pct: "5% CASHBACK", merchant: "Indane Gas Agency", desc: "Via GiN wallet", exp: "Ends Sep 30" },
     { pct: "FREE DELIVERY", merchant: "HP Gas", desc: "Cylinder booking via app", exp: "Ends Sep 28" },
   ],
 };

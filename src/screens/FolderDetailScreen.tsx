@@ -139,7 +139,7 @@ export function FolderDetailScreen() {
       ...chosen.map((inv) => `• ${inv.store} — ${inv.date} — ${formatINR(inv.amount)}`),
       "",
       `Total: ${formatINR(total)}`,
-      "Sent via Avyaya",
+      "Sent via GiN",
     ];
     try {
       await Share.share({ message: lines.join("\n"), title: `${folderName} invoices` });

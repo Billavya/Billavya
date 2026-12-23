@@ -39,7 +39,7 @@ export function QuickQrModal({ visible, onClose }: Props) {
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={[styles.sheet, { paddingBottom: 22 + insets.bottom }]} onPress={() => {}}>
           <View style={styles.handle} />
-          <Text style={styles.title}>Your Avyaya QR</Text>
+          <Text style={styles.title}>Your GiN QR</Text>
           <Text style={styles.subtitle}>Show this at any partner checkout to receive the digital invoice.</Text>
 
           <View style={styles.qrWrap}>
