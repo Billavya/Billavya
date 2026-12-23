@@ -268,6 +268,29 @@
   .pb-use { min-height: 44px; border: 0; border-radius: 11px; background: var(--navy); color: #fff; font: 700 13.5px "Inter", sans-serif; padding: 11px 18px; cursor: pointer; }
   .pb-use:hover { background: #5E2130; }
   .pb-msg { color: var(--red); font-size: 13px; }
+  .pb-use[aria-pressed="true"] { background: var(--card); color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); }
+  .pb-card.in-cart { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+  .pb-bar { position: sticky; bottom: 12px; z-index: 5; margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 12px 14px 12px 20px; border-radius: 14px; background: var(--navy); color: #fff; box-shadow: 0 8px 24px rgba(74, 22, 32, .28); font-size: 14px; }
+  .pb-bar b { font-size: 16px; }
+  @media (max-width: 480px) { .pb-bar { padding-left: 16px; } .pb-bar span span { display: none; } }
+  .pb-bar .pb-msg { flex-basis: 100%; color: #FFC08F; }
+  .pb-bar button { min-height: 44px; border: 0; border-radius: 11px; padding: 10px 18px; background: var(--teal); color: var(--navy); font: 700 14px "Inter", sans-serif; cursor: pointer; }
+  .pb-cart { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 18px; background: var(--card); color: var(--navy); }
+  .pb-cart[open] { display: flex; flex-direction: column; }
+  .pb-cart::backdrop { background: rgba(43, 18, 24, .55); }
+  .pb-cart h2 { margin: 0; padding: 20px 22px 14px; font: 700 19px "Sora", sans-serif; }
+  .pb-cart ul { margin: 0; padding: 0 22px; list-style: none; overflow-y: auto; }
+  .pb-cart li { padding: 14px 0; border-top: 1px solid var(--line); font-size: 13.5px; line-height: 1.5; }
+  .pb-cart li > div:first-child { display: flex; justify-content: space-between; gap: 14px; font-size: 15px; }
+  .pb-cart li p { margin: 4px 0 0; color: var(--muted); }
+  .pb-cart li button { margin: 4px 16px 0 0; min-height: 36px; padding: 0; border: 0; background: none; color: var(--teal-dark); font: 700 13px "Inter", sans-serif; text-decoration: underline; cursor: pointer; }
+  .pb-cart-foot { padding: 16px 22px 20px; border-top: 1px solid var(--line); }
+  .pb-cart-foot p { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+  .pb-cart-total { display: flex; justify-content: space-between; margin-bottom: 12px; font: 700 17px "Sora", sans-serif; }
+  .pb-cart-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .pb-cart-actions button { flex: 1 1 120px; min-height: 48px; border-radius: 11px; border: 1.5px solid var(--navy); background: var(--card); color: var(--navy); font: 700 14px "Inter", sans-serif; cursor: pointer; }
+  .pb-cart-actions .pay { background: var(--navy); color: #fff; }
+  .pb-cart :focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
   .pb-msg:empty { display: none; }
   .pb-rules { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 20px; }
   .pb-rules h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 10px; }
@@ -597,6 +620,20 @@
       <li><b>The discount applies to the whole bill.</b> <span id="pb-till"></span></li>
     </ul>
   </section>
+  <div class="pb-bar" id="pb-bar" hidden>
+    <span role="status" id="pb-bar-text"></span>
+    <button type="button" id="pb-bar-open">View cart</button>
+    <div class="pb-msg" id="pb-bar-msg" role="alert"></div>
+  </div>
+  <dialog class="pb-cart" id="pb-cart" aria-labelledby="pb-cart-title">
+    <h2 id="pb-cart-title">Your cart</h2>
+    <ul id="pb-cart-list"></ul>
+    <div class="pb-cart-foot">
+      <div class="pb-cart-total"><span>Total</span><span id="pb-cart-total"></span></div>
+      <p id="pb-cart-note">Each campaign goes out as its own offer. A customer who fits more than one gets each of them.</p>
+      <div class="pb-cart-actions"><button type="button" id="pb-cart-more">Keep choosing</button><button type="button" class="pay" id="pb-cart-pay"></button></div>
+    </div>
+  </dialog>
 </main>
 
 <!-- ===== DEMO 1, STEP 1: OVERVIEW — parameter names only, no options, so a
@@ -995,8 +1032,9 @@
       $("builder-wrap-simple").hidden = true;
       $("playbook-wrap").hidden = true;
       $("pb-choose-title").textContent = "Ready-made " + (m.category === "Food" ? "restaurant" : "grocery") + " campaigns";
-      $("pb-choose-desc").textContent = (m.category === "Food" ? "19 campaigns with the guests" : "18 campaigns with the shoppers") + ", message and discount already chosen. Fill in the boxes and launch.";
+      $("pb-choose-desc").textContent = (m.category === "Food" ? "19 campaigns with the guests" : "18 campaigns with the shoppers") + ", message and discount already chosen. Add the ones you want to your cart and pay once.";
       $("chooser-wrap").hidden = false;
+      if (pbResume) { pbResume = false; openPlaybook(m, pbCat); pbOpenCart(); } // signed in from the cart
     } else {
       $("builder-wrap").hidden = true;
       $("noc-category").textContent = m.category;
@@ -1045,6 +1083,7 @@
   });
 
   $("signout-btn").addEventListener("click", () => {
+    pbForgetCart();
     merchant = null;
     try { sessionStorage.removeItem(MERCHANT_SESSION_KEY); } catch (e) {}
     $("header-signed-in").hidden = true;
@@ -2386,8 +2425,7 @@
       : ctx.symbol + priced.amount.toLocaleString() + "/" + priced.cadence;
     $("preview-summary").innerHTML =
       "<div><b>" + t.label + "</b> tier — " + DURATION_OPTIONS[s.duration] + "</div>" +
-      "<div>Price: <span class=\"mono\">" + priceText + "</span></div>" +
-      (t.offerText ? "<div>Customers will see: " + selectedCriteria[0].discountPct + "% OFF. " + escapeHtml(offerDesc(t, extractMinSpend(selectedCriteria, t), ctx.symbol, selectedCriteria[0].capAmount, new Date(s.validUntil + "T23:59:59").getTime())) + "</div>" : "");
+      "<div>Price: <span class=\"mono\">" + priceText + "</span></div>";
     $("preview-criteria").innerHTML = selectedCriteria.map((c) =>
       '<div class="qb-sample-row"><b>' + c.label + '</b> — ' + c.value +
         ' · ' + c.discountPct + '% off' +
@@ -2465,7 +2503,9 @@
       // mode gives each criterion its own code or its own position; "dense"
       // mode still shares one code for the whole AND'd combination, so it's
       // always parameter 1.
-      const codes = mode === "simple"
+      const codes = mode === "cart"
+        ? pendingLaunch.lines.map((l, i) => generateDiscountCode(merchant, campaignNumber, i + 1, now))
+        : mode === "simple"
         ? selectedCriteria.map((c, i) => generateDiscountCode(merchant, campaignNumber, i + 1, now))
         : [generateDiscountCode(merchant, campaignNumber, 1, now)];
       const discountCode = codes[0];
@@ -2473,7 +2513,27 @@
       let tierForOffers, validUntil, campaignDoc, pricing, priceDisplay;
       const country = merchant.country || "India";
       const symbol = currencySymbol(country);
-      if (mode === "simple") {
+      if (mode === "cart") {
+        // One payment, several independent campaigns. Priced as parameter-weeks,
+        // because each campaign can run for a different number of weeks.
+        const { lines } = pendingLaunch;
+        const uniq = (list) => list.filter((x, i) => list.indexOf(x) === i);
+        const units = lines.reduce((n, l) => n + l.selectedCriteria.length * l.weeks, 0);
+        const dates = uniq(lines.map((l) => l.validUntil));
+        validUntil = dates.length === 1 ? dates[0] : "See each campaign";
+        tierForOffers = { key: "custom", label: lines.length === 1 ? "Ready-made campaign" : lines.length + " ready-made campaigns" };
+        campaignDoc = {
+          tier: "custom",
+          criteria: selectedCriteria,
+          discountCodes: codes,
+          manualCriteria: lines.map((l, i) => l.name + ": " + l.t.offerText + " " + l.selectedCriteria[0].discountPct + "% OFF. " + l.terms + " Runs for " + DURATION_OPTIONS[l.weeks - 1] + ". Code " + codes[i] + "."),
+          filters: null,
+          duration: uniq(lines.map((l) => DURATION_OPTIONS[l.weeks - 1])).join(" / "),
+          validUntil,
+        };
+        pricing = { mode: "dense", country, tierKey: "custom", isPerCriterion: true, weeks: 1, selectedCount: units };
+        priceDisplay = symbol + (units * (CUSTOM_PER_CRITERION_WEEKLY[country] || CUSTOM_PER_CRITERION_WEEKLY.India)).toLocaleString();
+      } else if (mode === "simple") {
         validUntil = sob.durMode === "date" ? sob.untilDate : "";
         tierForOffers = { key: "simple", label: "Simple" };
         campaignDoc = {
@@ -2525,7 +2585,7 @@
       }, campaignDoc);
 
       sessionStorage.setItem(PENDING_EXEC_KEY, JSON.stringify({
-        mode, selectedCriteria, tierForOffers, discountCode, codes, validUntil,
+        mode, selectedCriteria, tierForOffers, discountCode, codes, validUntil, lines: pendingLaunch.lines,
         duration: campaignDoc.duration, priceDisplay,
         merchant: { email: merchant.email, businessName: merchant.businessName, category: merchant.category, country, address: merchant.address || null },
       }));
@@ -2543,7 +2603,7 @@
         method: "POST",
         headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({
-          mode,
+          mode: mode === "cart" ? "dense" : mode,
           tier: campaignDoc.tier,
           tierLabel: tierForOffers.label,
           duration: campaignDoc.duration,
@@ -2554,8 +2614,8 @@
           priceDisplay,
           pricing,
           criteria: selectedCriteria.map((c, i) => ({
-            label: c.label, value: c.value, discountPct: c.discountPct,
-            capAmount: c.capAmount, code: mode === "simple" ? codes[i] : discountCode,
+            label: (c.campaign ? c.campaign + ": " : "") + c.label, value: c.value, discountPct: c.discountPct,
+            capAmount: c.capAmount, code: mode === "cart" ? codes[c.line] : mode === "simple" ? codes[i] : discountCode,
           })),
         }),
       });
@@ -2583,7 +2643,7 @@
     const sym = currencySymbol(campaign.country || "India");
     const rows = (campaign.criteria || []).map((c, i) =>
       '<tr><td class="sr-n">' + (i + 1) + '</td>' +
-        '<td><b>' + escapeHtml(c.label) + '</b></td>' +
+        '<td>' + (c.campaign ? escapeHtml(c.campaign) + '<br>' : "") + '<b>' + escapeHtml(c.label) + '</b></td>' +
         '<td>' + escapeHtml(String(c.value == null ? "—" : c.value)) + '</td>' +
         '<td class="sr-num">' + (c.discountPct != null ? c.discountPct + "%" : "—") + '</td>' +
         '<td class="sr-num">' + (c.capAmount ? sym + Number(c.capAmount).toLocaleString() : "—") + '</td>' +
@@ -2613,7 +2673,7 @@
         ? '<table class="sr-table"><thead><tr><th>#</th><th>Parameter</th><th>Value</th><th class="sr-num">Disc</th><th class="sr-num">Cap</th></tr></thead><tbody>' + rows + '</tbody></table>'
         : '<p class="sr-empty">No parameters recorded.</p>') +
       ((campaign.manualCriteria || []).length
-        ? '<div class="sr-manual"><b>Custom requests</b>' + campaign.manualCriteria.map((m) => '<div>' + escapeHtml(m) + '</div>').join("") + '</div>'
+        ? '<div class="sr-manual"><b>' + (campaign.criteria[0] && campaign.criteria[0].campaign ? "Your campaigns" : "Custom requests") + '</b>' + campaign.manualCriteria.map((m) => '<div>' + escapeHtml(m) + '</div>').join("") + '</div>'
         : "");
 
     const download = (format) => {
@@ -2688,7 +2748,7 @@
    * stripeWebhook has already written the paid campaign doc server-side.
    */
   async function runCampaignExecution(execCtx) {
-    const { mode, selectedCriteria, tierForOffers, discountCode, codes, validUntil, merchant: m, duration, priceDisplay } = execCtx;
+    const { mode, selectedCriteria, tierForOffers, discountCode, codes, validUntil, lines, merchant: m, duration, priceDisplay } = execCtx;
     $("pm-body-results").hidden = true;
     $("pm-body-processing").hidden = false;
     $("pm-overlay").hidden = false;
@@ -2698,7 +2758,19 @@
       let unsupported = [];
       let totalOffersPushed = 0;
       const perCriterionResults = [];
-      if (mode === "simple") {
+      if (mode === "cart") {
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i];
+          $("pm-processing-label").textContent = "Finding customers for “" + l.name + "”…";
+          const r = await runQueryBuilder(m, l.selectedCriteria);
+          totalCustomers = r.totalCustomers;
+          r.unsupported.forEach((u) => { if (unsupported.indexOf(u) === -1) unsupported.push(u); });
+          $("pm-processing-label").textContent = "Sending " + r.matched.length + " offers for “" + l.name + "”…";
+          await pushOffers(r.matched, l.selectedCriteria, m, l.t, codes[i], l.validUntil);
+          totalOffersPushed += r.matched.length;
+          perCriterionResults.push({ criterion: Object.assign({}, l.selectedCriteria[0], { label: l.name }), code: codes[i], matched: r.matched });
+        }
+      } else if (mode === "simple") {
         for (let i = 0; i < selectedCriteria.length; i++) {
           const c = selectedCriteria[i];
           $("pm-processing-label").textContent = "Querying customers for “" + c.label + "”…";
@@ -2724,7 +2796,7 @@
       $("pm-body-processing").hidden = true;
       $("pm-body-results").hidden = false;
 
-      if (mode === "simple" && selectedCriteria.length > 1) {
+      if (mode === "cart" || (mode === "simple" && selectedCriteria.length > 1)) {
         $("qb-stats").innerHTML =
           "<div><b>" + totalCustomers.toLocaleString() + "</b> customers evaluated (" + m.category + " · " + (m.country || "India") + ")</div>" +
           perCriterionResults.map((r) =>
@@ -2776,7 +2848,7 @@
               duration: duration || "",
               priceDisplay: priceDisplay || "",
               discountCode,
-              criteria: selectedCriteria.map((c) => ({ label: c.label, value: c.value, discountPct: c.discountPct, capAmount: c.capAmount })),
+              criteria: selectedCriteria.map((c) => ({ label: (c.campaign ? c.campaign + ": " : "") + c.label, value: c.value, discountPct: c.discountPct, capAmount: c.capAmount })),
               totalCustomers,
               totalOffersPushed,
             }),
@@ -2801,6 +2873,8 @@
     } catch (e) {
       $("pm-body-processing").hidden = true;
       $("pm-overlay").hidden = true;
+      console.error("Campaign run failed:", e);
+      if (mode === "cart") { alert("Payment succeeded, but not every campaign went out. Contact support with code " + discountCode + "."); return; }
       const msgEl = mode === "simple" ? $("launch-msg-simple") : $("launch-msg");
       msgEl.textContent = "Payment succeeded, but something went wrong running the campaign — contact support with code " + discountCode + ".";
       msgEl.className = "launch-msg";
@@ -2820,6 +2894,7 @@
     } catch (e) {}
   })();
 
+  var pbCancelled = false;
   // Landed back here from Stripe. A successful payment means stripeWebhook
   // has already (or is about to) write the paid campaign doc — this page
   // still owns running the audience query/offer push itself (unchanged
@@ -2841,11 +2916,14 @@
         return;
       }
       try {
-        runCampaignExecution(JSON.parse(raw));
+        const exec = JSON.parse(raw);
+        if (exec.mode === "cart") sessionStorage.removeItem("gin_cart_" + exec.merchant.category); // paid for
+        runCampaignExecution(exec);
       } catch (e) {
         alert("Payment succeeded, but couldn't resume the campaign automatically. Contact support with your Stripe receipt.");
       }
     } else if (stripeStatus === "cancel") {
+      pbCancelled = true;
       const banner = document.createElement("div");
       banner.style.cssText = "max-width:1200px;margin:16px auto;padding:13px 18px;border-radius:12px;background:var(--amber-tint,#FEF3C7);color:var(--amber-dark,#92400E);font:600 13.5px 'Inter',sans-serif;";
       banner.textContent = "Payment canceled — your campaign wasn't started.";
@@ -3380,7 +3458,7 @@
     if (pbViewOnly()) $("pb-viewonly").textContent = "You're signed in to a " + kind(merchant.category) + " account, so these " + kind(category) + " campaigns are view only. To launch one, sign out and use a " + kind(category) + " account.";
     var set = PB_SETS[category];
     $("pb-title").textContent = set.title;
-    $("pb-lead").textContent = "Each one picks the right " + set.shoppers + " from their past receipts, says one thing to them, and caps the discount on every bill. Fill in the boxes to suit your " + (category === "Food" ? "restaurant." : "store.");
+    $("pb-lead").textContent = "Each one picks the right " + set.shoppers + " from their past receipts, says one thing to them, and caps the discount on every bill. Fill in the boxes to suit your " + (category === "Food" ? "restaurant" : "store") + ", add the ones you want to your cart, and pay once.";
     $("pb-later-note").textContent = set.laterNote;
     $("pb-till").textContent = set.till;
     pbCountry = m && m.country === "India" ? "India" : m ? (m.country || "India") : "Canada";
@@ -3425,11 +3503,13 @@
           '<label>Runs for<select data-pb="weeks">' + DURATION_OPTIONS.map(function (o, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === p.weeks ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>" +
         "</div>" +
         '<div class="pb-foot"><span class="pb-cost"><b data-pb-cost></b> to run</span>' +
-          '<button type="button" class="pb-use" data-pb-use="' + p.id + '"' + (pbViewOnly() ? " disabled" : "") + ">" + (pbViewOnly() ? "View only" : merchant ? "Review and launch" : "Sign in to use") + "</button></div>" +
+          '<button type="button" class="pb-use" data-pb-use="' + p.id + '"' + (pbViewOnly() ? " disabled" : "") + ">" + (pbViewOnly() ? "View only" : "Add to cart") + "</button></div>" +
         '<div class="pb-msg" role="alert"></div>' +
       "</article>";
     }).join("");
+    pbLoadCart();
     PLAYBOOK.forEach(function (p) { pbRefresh(p, $("pb-" + p.id)); });
+    pbShowCart();
     $("pb-later").innerHTML = PB_LATER.map(function (g) {
       return "<div><h3>" + g[0] + "</h3><dl>" + g[1].map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + r[1] + "</dd></div>"; }).join("") + "</dl></div>";
     }).join("");
@@ -3453,16 +3533,108 @@
     card.querySelector("[data-pb-pct]").textContent = Number(pbGet(card, "pct")) || 0;
     card.querySelector("[data-pb-terms]").textContent = offerTerms(Number(pbGet(card, "min")) || 0, currencySymbol(pbCountry), Number(pbGet(card, "cap")) || 0, pbEnd(Number(pbGet(card, "weeks"))).getTime());
     card.querySelector("[data-pb-who]").textContent = pbText(p, card, p.who);
-    card.querySelector("[data-pb-cost]").textContent = pbMoney(pbRate() * pbUses(p).length * Number(pbGet(card, "weeks")));
+    card.querySelector("[data-pb-cost]").textContent = pbMoney(pbCost(p, card));
   }
-  function pbLaunch(p, card) {
+  /** What a campaign costs to run, from its card's current values. */
+  function pbCost(p, card) { return pbRate() * pbUses(p).length * Number(pbGet(card, "weeks")); }
+
+  // ---- Cart. The cards stay the only copy of the numbers: the cart holds
+  // which campaigns are in it, so editing a card updates its cart line. The
+  // values are saved for this tab only, to survive sign-in and checkout.
+  var pbCart = [];
+  var pbResume = false;
+  function pbInCart() { return PLAYBOOK.filter(function (p) { return pbCart.indexOf(p.id) !== -1; }); }
+  function pbSaveCart() {
+    var items = {};
+    pbInCart().forEach(function (p) {
+      items[p.id] = {};
+      $("pb-" + p.id).querySelectorAll("[data-pb]").forEach(function (el) { items[p.id][el.dataset.pb] = el.value; });
+    });
+    try { sessionStorage.setItem("gin_cart_" + pbCat, JSON.stringify({ country: pbCountry, items: items })); } catch (e) {}
+  }
+  function pbLoadCart() {
+    pbCart = [];
+    if (pbViewOnly()) return;
+    var saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem("gin_cart_" + pbCat)); } catch (e) {}
+    if (!saved || !saved.items) return;
+    PLAYBOOK.forEach(function (p) {
+      var v = saved.items[p.id];
+      if (!v) return;
+      pbCart.push(p.id);
+      $("pb-" + p.id).querySelectorAll("[data-pb]").forEach(function (el) {
+        var key = el.dataset.pb, isMoney = el.type === "number" && key !== "pct";
+        if (v[key] !== undefined && !(isMoney && saved.country !== pbCountry)) el.value = v[key]; // dollars are not rupees
+      });
+    });
+  }
+  function pbForgetCart() {
+    pbCart = [];
+    try { ["Food", "Groceries"].forEach(function (c) { sessionStorage.removeItem("gin_cart_" + c); }); } catch (e) {}
+  }
+  function pbShowCart() {
+    var list = pbInCart(), total = 0;
+    PLAYBOOK.forEach(function (p) {
+      var on = list.indexOf(p) !== -1, card = $("pb-" + p.id), btn = card.querySelector(".pb-use");
+      card.classList.toggle("in-cart", on);
+      if (pbViewOnly()) return;
+      btn.setAttribute("aria-pressed", String(on));
+      btn.textContent = on ? "Remove from cart" : "Add to cart";
+    });
+    $("pb-cart-list").innerHTML = list.map(function (p) {
+      var card = $("pb-" + p.id), n = pbUses(p).length, weeks = Number(pbGet(card, "weeks")), cost = pbCost(p, card);
+      total += cost;
+      return "<li><div><b>" + p.name + "</b><b>" + pbMoney(cost) + "</b></div>" +
+        "<p>" + escapeHtml(pbText(p, card, p.who)) + "</p>" +
+        "<p>" + escapeHtml(pbGet(card, "pct") + "% OFF. " + card.querySelector("[data-pb-terms]").textContent) + "</p>" +
+        "<p>" + n + (n === 1 ? " parameter" : " parameters") + " × " + DURATION_OPTIONS[weeks - 1] + " × " + pbMoney(pbRate()) + "</p>" +
+        '<button type="button" data-pb-edit="' + p.id + '">Edit</button><button type="button" data-pb-remove="' + p.id + '">Remove</button></li>';
+    }).join("");
+    $("pb-cart-total").textContent = pbMoney(total);
+    $("pb-cart-note").hidden = list.length < 2;
+    $("pb-cart-pay").textContent = merchant ? "Review and pay" : "Sign in to pay";
+    $("pb-bar").hidden = !list.length;
+    $("pb-bar-text").innerHTML = "<b>" + list.length + (list.length === 1 ? " campaign" : " campaigns") + " · " + pbMoney(total) + "</b><span><br>Add more, or go to your cart.</span>";
+    $("pb-bar-msg").textContent = "";
+    if (!list.length && $("pb-cart").open) $("pb-cart").close();
+  }
+  function pbOpenCart() { if (pbInCart().length) $("pb-cart").showModal(); }
+  function pbToggleCart(id) {
+    var i = pbCart.indexOf(id), p = PLAYBOOK.find(function (x) { return x.id === id; });
+    if (i !== -1) pbCart.splice(i, 1);
+    else if (!pbBuild(p, $("pb-" + id))) return;
+    else pbCart.push(id);
+    pbSaveCart();
+    pbShowCart();
+  }
+  function pbCheckout() {
+    $("pb-cart").close();
+    if (!merchant) { pbResume = true; $("playbook-wrap").hidden = true; $("auth-wrap").hidden = false; window.scrollTo(0, 0); return; }
+    var lines = [];
+    var list = pbInCart();
+    for (var i = 0; i < list.length; i++) {
+      var card = $("pb-" + list[i].id), line = pbBuild(list[i], card);
+      if (!line) { // a box was emptied after the campaign was added
+        if (pbGoal !== "all") document.querySelector('[data-pb-goal="all"]').click();
+        card.scrollIntoView();
+        return;
+      }
+      lines.push(line);
+    }
+    var flat = [];
+    lines.forEach(function (l, n) { l.selectedCriteria.forEach(function (c) { flat.push(Object.assign({}, c, { campaign: l.name, line: n })); }); });
+    pendingLaunch = { mode: "cart", lines: lines, selectedCriteria: flat };
+    startStripeCheckout($("pb-bar-msg"));
+  }
+  /** Checks a card and returns the campaign it describes, or null with the reason shown on the card. */
+  function pbBuild(p, card) {
     var msg = card.querySelector(".pb-msg");
     msg.textContent = "";
     var pct = Number(pbGet(card, "pct")), cap = Number(pbGet(card, "cap")), min = Number(pbGet(card, "min")), weeks = Number(pbGet(card, "weeks"));
     var whole = "in whole " + (pbCountry === "India" ? "rupees." : "dollars.");
-    if (!(Number.isInteger(pct) && pct >= 1 && pct <= 50)) { msg.textContent = "Enter a whole-number discount from 1 to 50."; return; }
-    if (!(Number.isInteger(cap) && cap >= 1)) { msg.textContent = "Enter the most to take off one bill, " + whole; return; }
-    if (!(Number.isInteger(min) && min >= 0)) { msg.textContent = "Enter the minimum bill, " + whole + " Use 0 for no minimum."; return; }
+    if (!(Number.isInteger(pct) && pct >= 1 && pct <= 50)) { msg.textContent = "Enter a whole-number discount from 1 to 50."; return null; }
+    if (!(Number.isInteger(cap) && cap >= 1)) { msg.textContent = "Enter the most to take off one bill, " + whole; return null; }
+    if (!(Number.isInteger(min) && min >= 0)) { msg.textContent = "Enter the minimum bill, " + whole + " Use 0 for no minimum."; return null; }
 
     initBuilder(pbCat, pbCountry);
     selectedTierKey = "custom";
@@ -3473,21 +3645,22 @@
       var code = uses[k][0];
       var i = t.criteria.findIndex(function (c) { return c.code === code; });
       var c = t.criteria[i], v = pbGet(card, code);
-      if (c.amounts && !(Number(v) >= 1)) { msg.textContent = "Enter an amount for “" + PB_BLANK[code] + "”, " + whole; return; }
+      if (c.amounts && !(Number(v) >= 1)) { msg.textContent = "Enter an amount for “" + PB_BLANK[code] + "”, " + whole; return null; }
       s.selected[i] = true;
       s.param[i] = c.amounts ? Number(v) : c.options.indexOf(v);
       s.discountPct[i] = pct;
       s.capAmt[i] = cap;
     }
-    s.duration = weeks - 1;
-    if (min) s.manual.push("Minimum bill: " + pbMoney(min));
     var end = pbEnd(weeks);
-    s.validUntil = end.getFullYear() + "-" + String(end.getMonth() + 1).padStart(2, "0") + "-" + String(end.getDate()).padStart(2, "0");
+    var validUntil = end.getFullYear() + "-" + String(end.getMonth() + 1).padStart(2, "0") + "-" + String(end.getDate()).padStart(2, "0");
     var selectedCriteria = t.criteria.map(function (c, i) {
       return { label: c.label, value: optionLabel(c, s, i), active: !!s.selected[i], discountPct: s.discountPct[i], capAmount: s.capAmt[i], criterion: c };
     }).filter(function (c) { return c.active; });
-    pendingLaunch = { mode: "dense", t: Object.assign({}, t, { offerText: pbText(p, card, p.say), minBill: min }), s: s, selectedCriteria: selectedCriteria };
-    openPreview(msg);
+    return {
+      name: p.name, weeks: weeks, validUntil: validUntil, selectedCriteria: selectedCriteria,
+      terms: offerTerms(min, currencySymbol(pbCountry), cap, end.getTime()),
+      t: { key: t.key, label: t.label, offerText: pbText(p, card, p.say), minBill: min },
+    };
   }
   $("choose-playbook").addEventListener("click", function () { openPlaybook(merchant, merchant.category); });
   $("back-to-chooser-pb").addEventListener("click", function () {
@@ -3506,19 +3679,31 @@
       if (pbGoal !== "all") document.querySelector('[data-pb-goal="all"]').click();
       $("pb-" + jump.dataset.pbJump).scrollIntoView();
     } else if (use) {
-      if (!merchant) { $("playbook-wrap").hidden = true; $("auth-wrap").hidden = false; window.scrollTo(0, 0); return; }
-      pbLaunch(PLAYBOOK.find(function (p) { return p.id === use.dataset.pbUse; }), use.closest(".pb-card"));
+      pbToggleCart(use.dataset.pbUse);
+    } else if (e.target.closest("[data-pb-remove]")) {
+      pbToggleCart(e.target.closest("[data-pb-remove]").dataset.pbRemove);
+    } else if (e.target.closest("[data-pb-edit]")) {
+      $("pb-cart").close();
+      if (pbGoal !== "all") document.querySelector('[data-pb-goal="all"]').click();
+      $("pb-" + e.target.closest("[data-pb-edit]").dataset.pbEdit).scrollIntoView();
+    } else if (e.target.id === "pb-cart") {
+      $("pb-cart").close(); // the backdrop
     }
   });
+  $("pb-bar-open").addEventListener("click", pbOpenCart);
+  $("pb-cart-more").addEventListener("click", function () { $("pb-cart").close(); });
+  $("pb-cart-pay").addEventListener("click", pbCheckout);
   $("playbook-wrap").addEventListener("input", function (e) {
     var card = e.target.closest(".pb-card");
     if (!card) return;
     var p = PLAYBOOK.find(function (x) { return "pb-" + x.id === card.id; });
     pbRefresh(p, card);
+    if (pbCart.indexOf(p.id) !== -1) { pbSaveCart(); pbShowCart(); }
   });
   // Shareable view of the campaigns, no sign-in needed to read them.
   var PB_LINKS = { "#grocery-campaigns": "Groceries", "#restaurant-campaigns": "Food" };
   if (PB_LINKS[window.location.hash]) openPlaybook(merchant, PB_LINKS[window.location.hash]);
+  else if (pbCancelled && merchant && sessionStorage.getItem("gin_cart_" + merchant.category)) openPlaybook(merchant, merchant.category); // back from an unpaid checkout, cart intact
   // Following a campaigns link on an already open page changes only the hash.
   window.addEventListener("hashchange", function () { if (PB_LINKS[window.location.hash]) window.location.reload(); });
 </script>
