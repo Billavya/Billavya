@@ -20,11 +20,10 @@
   [hidden] { display: none !important; }
   body { min-height: 100vh; display: flex; flex-direction: column; }
 
-  header { background: var(--card); border-bottom: 1px solid var(--line); }
+  header { background: var(--app-bg); border-bottom: 1px solid var(--line); }
   .header-in { max-width: 640px; margin: 0 auto; padding: 16px 20px; display: flex; align-items: center; gap: 10px; }
-  .brand-mark { width: 34px; height: 34px; border-radius: 9px; display: block; flex: none; }
+  .brand-mark { width: 56px; height: 34px; display: block; flex: none; }
   .brand-name { font-family: "Sora", sans-serif; font-weight: 800; font-size: 16px; color: var(--navy2); }
-  .brand-name span { color: #FF7A1A; }
   .header-link { margin-left: auto; font: 700 12px "Inter", sans-serif; color: var(--teal-dark); background: var(--teal-tint); border: none; padding: 8px 13px; border-radius: 999px; cursor: pointer; }
 
   main { flex: 1; max-width: 640px; margin: 0 auto; width: 100%; padding: 24px 20px 50px; display: flex; flex-direction: column; }
@@ -109,8 +108,8 @@
 
 <header>
   <div class="header-in">
-    <img class="brand-mark" src="../shared/gin-mark.svg" width="34" height="34" alt="GiN logo" />
-    <span class="brand-name">G<span>i</span>N Survey</span>
+    <img class="brand-mark" src="../shared/gin-logo.svg" width="56" height="34" alt="GiN" />
+    <span class="brand-name">Survey</span>
     <button class="header-link" id="toggle-view">View live results</button>
   </div>
 </header>
