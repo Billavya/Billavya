@@ -24,7 +24,6 @@ function TabsNavigator() {
     <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <CustomTabBar {...props} />}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Insights" component={InsightsScreen} />
-      <Tab.Screen name="Search" component={SearchScreen} />
       <Tab.Screen name="Folders" component={FoldersScreen} />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
@@ -36,6 +35,9 @@ export function RootNavigator() {
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Tabs" component={TabsNavigator} />
       <Stack.Screen name="FolderDetail" component={FolderDetailScreen} />
+      {/* Opened from the search box at the top of Home. It used to be a tab
+          of its own; moving it here frees that slot on the bottom bar. */}
+      <Stack.Screen name="Search" component={SearchScreen} />
       <Stack.Screen name="SearchResults" component={SearchResultsScreen} />
       <Stack.Screen name="ExclusiveDetail" component={ExclusiveDetailScreen} />
       <Stack.Screen name="LatestBills" component={LatestBillsScreen} />

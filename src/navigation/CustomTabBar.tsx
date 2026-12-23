@@ -43,7 +43,8 @@ const ICONS: Record<string, (active: boolean) => React.ReactNode> = {
   ),
 };
 
-const LEFT_TABS = ["Home", "Insights", "Search"];
+// Search is no longer a tab: it opens from the search box on Home.
+const LEFT_TABS = ["Home", "Insights"];
 const RIGHT_TABS = ["Folders", "Profile"];
 
 // The "Folders" route/screen is unchanged — only its bottom-bar label reads "Special".

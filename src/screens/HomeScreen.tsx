@@ -8,7 +8,6 @@ import { fonts } from "@/theme/fonts";
 import { AppHeader } from "@/components/AppHeader";
 import { StatStrip } from "@/components/StatStrip";
 import { FolderCard } from "@/components/FolderCard";
-import { SearchField } from "@/components/SearchField";
 import { Folder, formatINR } from "@/data/folders";
 import { useToast } from "@/components/Toast";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
@@ -28,7 +27,6 @@ const SORTS: { key: SortKey; label: string; cmp: ((a: Folder, b: Folder) => numb
 export function HomeScreen() {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
-  const [query, setQuery] = useState("");
   const [sortIndex, setSortIndex] = useState(0);
 
   const { folders: allFolders, currentMonthCount, currentMonthAmount, trendPercent, invoices } = useCombinedInvoices();
@@ -55,8 +53,7 @@ export function HomeScreen() {
   }, [invoices]);
 
   const folders = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    let list = allFolders.filter((f) => f.name.toLowerCase().includes(q));
+    let list = allFolders;
     const cmp = SORTS[sortIndex].cmp;
     if (cmp) list = [...list].sort(cmp);
     // Stable partition on top of whatever order is above: folders used in
@@ -68,7 +65,7 @@ export function HomeScreen() {
       return aRecent - bRecent;
     });
     return list;
-  }, [allFolders, query, sortIndex, recentFolderNames]);
+  }, [allFolders, sortIndex, recentFolderNames]);
 
   // Count for the pinned "Latest Bills" folder tile below — the full list
   // itself lives on its own screen (LatestBillsScreen), which subscribes
@@ -94,7 +91,6 @@ export function HomeScreen() {
         numColumns={2}
         columnWrapperStyle={styles.gridRow}
         contentContainerStyle={styles.gridContent}
-        ListEmptyComponent={<Text style={styles.empty}>No folders match "{query}".</Text>}
         renderItem={({ item }) => {
           const spot = activeSpotlights.find((s) => s.category === item.name);
           return (
@@ -121,7 +117,24 @@ export function HomeScreen() {
             />
 
             <View style={styles.searchRow}>
-              <SearchField value={query} onChangeText={setQuery} placeholder="Search invoices, stores…" />
+              {/* Opens the full search (stores, items, amounts, location,
+                  dates, categories). This box used to filter only the folder
+                  names below, while the real search sat on its own tab —
+                  two searches that did different things. */}
+              <Pressable
+                style={styles.searchBox}
+                onPress={() => navigation.navigate("Search")}
+                accessibilityRole="search"
+                accessibilityLabel="Search invoices, stores, items and amounts"
+              >
+                <Svg width={11.3} height={11.3} viewBox="0 0 24 24" fill="none">
+                  <Circle cx="11" cy="11" r="7" stroke={colors.muted2} strokeWidth={2} />
+                  <Path d="m20 20-3.5-3.5" stroke={colors.muted2} strokeWidth={2} strokeLinecap="round" />
+                </Svg>
+                <Text style={styles.searchBoxText} numberOfLines={1}>
+                  Search invoices, stores…
+                </Text>
+              </Pressable>
               <Pressable
                 style={styles.sortBtn}
                 accessibilityLabel="Change folder sort order"
@@ -164,7 +177,7 @@ export function HomeScreen() {
             <View style={styles.sectionHead}>
               <Text style={styles.sectionTitle}>Your Folders</Text>
               <Text style={styles.sectionCount}>
-                {query ? `${folders.length} of ${allFolders.length}` : `${allFolders.length} folders`}
+                {allFolders.length} folders
               </Text>
             </View>
           </>
@@ -179,6 +192,20 @@ const styles = StyleSheet.create({
   greeting: { paddingHorizontal: 15, paddingTop: 9 },
   greetingTitle: { fontFamily: fonts.displayBold, fontSize: 16.1, color: colors.navy },
   greetingSub: { fontFamily: fonts.bodyRegular, fontSize: 10.1, color: colors.muted, marginTop: 1.5 },
+  // Same size and look as the SearchField it replaced, so Home doesn't shift.
+  searchBox: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    height: 30,
+    paddingHorizontal: 9,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 9.8,
+  },
+  searchBoxText: { flex: 1, fontFamily: fonts.bodyRegular, fontSize: 10.1, color: colors.muted2 },
   searchRow: { flexDirection: "row", gap: 6, paddingHorizontal: 15, marginTop: 9 },
   sortBtn: {
     width: 30,
@@ -231,5 +258,4 @@ const styles = StyleSheet.create({
   // no gap above the first row it collided with "Your Folders" above it.
   gridContent: { paddingHorizontal: 15, paddingTop: 8, paddingBottom: 12, gap: 6 },
   gridRow: { gap: 6 },
-  empty: { textAlign: "center", marginTop: 18, fontFamily: fonts.bodyMedium, fontSize: 9.8, color: colors.muted2 },
 });

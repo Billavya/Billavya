@@ -11,6 +11,7 @@ import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
 import { parseDateLabel } from "@/utils/dateLabel";
+import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
 
 export function SearchResultsScreen() {
   const navigation = useNavigation();
@@ -25,7 +26,6 @@ export function SearchResultsScreen() {
   const [open, setOpen] = useState<LiveInvoice | null>(null);
 
   const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return invoices.filter((inv) => {
       if (categories.length && !categories.includes(inv.folder)) return false;
       if (city && inv.location !== city) return false;
@@ -36,8 +36,7 @@ export function SearchResultsScreen() {
           if (toMs != null && ts > toMs) return false;
         }
       }
-      if (!q) return true;
-      return inv.store.toLowerCase().includes(q) || inv.folder.toLowerCase().includes(q);
+      return invoiceMatchesQuery(inv, query);
     });
   }, [invoices, query, categories, city, fromMs, toMs]);
 

@@ -1,17 +1,20 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
-import { FOLDERS } from "@/data/folders";
+import { FOLDERS, formatINR } from "@/data/folders";
 import { FolderIcon } from "@/components/FolderIcon";
 import { useToast } from "@/components/Toast";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { DatePickerModal } from "@/components/DatePickerModal";
 import { formatDDMonYYYY, parseDateLabel, startOfDay, endOfDay } from "@/utils/dateLabel";
 import { LOCALE, useLocaleCountry } from "@/config/locale";
+import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
+import { LiveInvoice } from "@/services/invoices";
+import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
 
 /** Earliest date either field can be set to — nothing before Avyaya's own launch month. */
 const EARLIEST_SEARCH_DATE = new Date(2026, 0, 1);
@@ -35,7 +38,9 @@ function laterOf(a: Date, b: Date): Date {
 export function SearchScreen() {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
-  const { invoices } = useCombinedInvoices();
+  const { invoices, markSeen } = useCombinedInvoices();
+  const insets = useSafeAreaInsets();
+  const [open, setOpen] = useState<LiveInvoice | null>(null);
   const country = useLocaleCountry();
   // Only towns the customer has an actual transaction in show up here — not
   // a fixed per-country list. Every invoice already carries a `location`
@@ -70,18 +75,21 @@ export function SearchScreen() {
   const rangeStartMs = startOfDay(fromDate).getTime();
   const rangeEndMs = endOfDay(toDate).getTime();
 
-  const matchCount = useMemo(() => {
-    const q = query.trim().toLowerCase();
+  // The invoices the current query and filters select. Shown live under the
+  // filters, and its length is the number on Apply Filters.
+  const matches = useMemo(() => {
     return invoices.filter((inv) => {
       if (inv.transferredTo) return false; // transferred invoices aren't counted anywhere
       if (selectedCount && !selected[inv.folder]) return false;
       if (selectedCity && inv.location !== selectedCity) return false;
       const ts = parseDateLabel(inv.date);
       if (ts != null && (ts < rangeStartMs || ts > rangeEndMs)) return false;
-      if (!q) return true;
-      return inv.store.toLowerCase().includes(q) || inv.folder.toLowerCase().includes(q);
-    }).length;
+      return invoiceMatchesQuery(inv, query);
+    });
   }, [invoices, query, selected, selectedCount, selectedCity, rangeStartMs, rangeEndMs]);
+  const matchCount = matches.length;
+  // Enough to see you're on the right track; the full list is one tap away.
+  const PREVIEW_LIMIT = 20;
 
   function toggleCategory(name: string) {
     setSelected((prev) => {
@@ -102,9 +110,26 @@ export function SearchScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <View style={styles.titleBlock}>
-        <Text style={styles.title}>Search</Text>
-        <Text style={styles.subtitle}>Find any invoice in seconds.</Text>
+      <View style={styles.header}>
+        {/* Search opens from the search box on Home now, not from a tab, so
+            it needs its own way back. */}
+        {navigation.canGoBack() && (
+          <Pressable
+            style={styles.backBtn}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Back to Home"
+            hitSlop={6}
+          >
+            <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+              <Path d="M15 5 8 12l7 7" stroke={colors.navy} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
+          </Pressable>
+        )}
+        <View style={styles.titleBlock}>
+          <Text style={styles.title}>Search</Text>
+          <Text style={styles.subtitle}>Find any invoice in seconds.</Text>
+        </View>
       </View>
 
       <View style={styles.searchActive}>
@@ -119,6 +144,9 @@ export function SearchScreen() {
           placeholder="Search invoices, stores…"
           placeholderTextColor={colors.muted2}
           autoCorrect={false}
+          autoFocus
+          returnKeyType="search"
+          accessibilityLabel="Search stores, items and amounts"
         />
         {query.length > 0 && (
           <Pressable style={styles.clearBtn} onPress={() => setQuery("")} accessibilityLabel="Clear search">
@@ -201,9 +229,59 @@ export function SearchScreen() {
             })}
           </View>
         </View>
+
+        <View style={styles.filterGroup}>
+          <View style={styles.flabel}>
+            <Text style={styles.flabelName}>Matching invoices</Text>
+            <Text style={styles.flabelHint}>{matchCount}</Text>
+          </View>
+          {matches.length === 0 ? (
+            <Text style={styles.noMatch}>No invoices match. Try another word or widen the dates.</Text>
+          ) : (
+            <View style={styles.matchList}>
+              {matches.slice(0, PREVIEW_LIMIT).map((inv) => {
+                const hasCopy = !!inv.live && !!inv.detail;
+                const row = (
+                  <View style={styles.matchRow}>
+                    <View style={styles.matchIcon}>
+                      <FolderIcon name={inv.folder} size={16} color={colors.gold} />
+                    </View>
+                    <View style={styles.matchMeta}>
+                      <Text style={styles.matchStore} numberOfLines={1}>{inv.store}</Text>
+                      <Text style={styles.matchSub} numberOfLines={1}>
+                        {inv.folder} · {inv.location} · {inv.date}
+                      </Text>
+                    </View>
+                    <Text style={styles.matchAmt}>{formatINR(inv.amount)}</Text>
+                  </View>
+                );
+                return hasCopy ? (
+                  <Pressable
+                    key={inv.key}
+                    onPress={() => {
+                      markSeen(inv.key);
+                      setOpen(inv.detail!);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${inv.store} invoice, ${formatINR(inv.amount)}`}
+                  >
+                    {row}
+                  </Pressable>
+                ) : (
+                  <View key={inv.key}>{row}</View>
+                );
+              })}
+              {matches.length > PREVIEW_LIMIT && (
+                <Text style={styles.moreHint}>
+                  {matches.length - PREVIEW_LIMIT} more — tap Apply Filters to see them all.
+                </Text>
+              )}
+            </View>
+          )}
+        </View>
       </ScrollView>
 
-      <View style={styles.applyBar}>
+      <View style={[styles.applyBar, { marginBottom: 16 + insets.bottom }]}>
         <Pressable onPress={clearAll}>
           <Text style={styles.clearAll}>Clear all</Text>
         </Pressable>
@@ -225,6 +303,8 @@ export function SearchScreen() {
           </View>
         </Pressable>
       </View>
+
+      <InvoiceDetailModal invoice={open} onClose={() => setOpen(null)} />
 
       <DatePickerModal
         visible={pickerOpen === "from"}
@@ -272,7 +352,18 @@ function CalendarIcon() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
-  titleBlock: { paddingHorizontal: 20, paddingTop: 12 },
+  header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 20, paddingTop: 12 },
+  backBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  titleBlock: { flex: 1 },
   title: { fontFamily: fonts.displayBold, fontSize: 21.5, color: colors.navy },
   subtitle: { fontFamily: fonts.bodyRegular, fontSize: 13.5, color: colors.muted, marginTop: 2 },
   searchActive: {
@@ -349,6 +440,31 @@ const styles = StyleSheet.create({
   chipIconOn: { backgroundColor: "rgba(255,255,255,0.16)" },
   chipText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.navy2 },
   chipTextOn: { color: "#fff" },
+  noMatch: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, paddingVertical: 8 },
+  matchList: { gap: 8 },
+  matchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 11,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 14,
+    padding: 11,
+  },
+  matchIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.navy,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  matchMeta: { flex: 1, minWidth: 0 },
+  matchStore: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.navy },
+  matchSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
+  matchAmt: { fontFamily: fonts.displaySemibold, fontSize: 14, color: colors.navy },
+  moreHint: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted, textAlign: "center", paddingVertical: 6 },
   applyBar: { flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 20, marginTop: 14, marginBottom: 16 },
   clearAll: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted },
   applyBtn: {
