@@ -77,7 +77,12 @@ const { buildCampaignInvoicePdfBuffer } = require("./campaignInvoicePdf");
 const { encodeToken, decodeToken, ATTESTATION_TTL_MS } = require("./bookingAttestation");
 const { issueTransactionToken, verifyTransactionToken, findTransactionToken, isAlias } = require("./transactionQr");
 const { selectOfferToRedeem } = require("./offerEligibility");
-const { hashPassword: hashMerchantPassword, verifyPassword: verifyMerchantPassword } = require("./merchantAuth");
+const {
+  hashPassword: hashMerchantPassword,
+  verifyPassword: verifyMerchantPassword,
+  passwordProblem: merchantPasswordProblem,
+} = require("./merchantAuth");
+const { planAttempt: planSignInAttempt, waitMessage: signInWaitMessage } = require("./signInThrottle");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
 const { newCharge: newPendingCharge, applyEvent: applyChargeEvent,
         effectiveState: effectiveChargeState, tillInstruction } = require("./pendingCharge");
@@ -2072,13 +2077,42 @@ exports.merchantSignIn = onRequest({ cors: true, invoker: "public" }, async (req
     const snap = byEmail.empty
       ? await db.collection("merchants").where("userId", "==", identifier).limit(1).get()
       : byEmail;
-    if (snap.empty) return badRequest(res, 401, DENY);
+    const doc = snap.empty ? null : snap.docs[0];
 
-    const doc = snap.docs[0];
+    // Count the attempt before checking the password (see signInThrottle.js).
+    // Keyed by account, so switching between email and User ID doesn't earn
+    // extra guesses. Unknown accounts are counted too: if only real ones were
+    // ever throttled, being throttled would reveal which accounts exist. The
+    // key is hashed so the collection never stores what people typed.
+    const throttleKey = crypto
+      .createHash("sha256")
+      .update(doc ? `id:${doc.id}` : `unknown:${identifier.toLowerCase()}`)
+      .digest("hex");
+    const throttleRef = db.collection("signInAttempts").doc(throttleKey);
+    const attempt = await db.runTransaction(async (tx) => {
+      const plan = planSignInAttempt((await tx.get(throttleRef)).data(), Date.now());
+      if (plan.allowed) tx.set(throttleRef, plan.next);
+      return plan;
+    });
+    if (!attempt.allowed) {
+      res.set("Retry-After", String(Math.ceil(attempt.retryAfterMs / 1000)));
+      return badRequest(res, 429, signInWaitMessage(attempt.retryAfterMs));
+    }
+
+    if (!doc) {
+      // Spend the same effort as a real check, so response time doesn't
+      // reveal which accounts exist either.
+      await hashMerchantPassword(password);
+      return badRequest(res, 401, DENY);
+    }
+
     const data = doc.data();
     const stored = data.passwordHash || data.password;
     const { ok, needsUpgrade } = await verifyMerchantPassword(password, stored);
     if (!ok) return badRequest(res, 401, DENY);
+
+    // Right password: forget the failed attempts. Never blocks the sign-in.
+    await throttleRef.delete().catch((e) => console.error("Could not clear sign-in attempts", e));
 
     // Mint the token BEFORE touching the stored password. Order matters: the
     // upgrade deletes the plaintext the old browser-side sign-in still relies
@@ -2166,8 +2200,9 @@ exports.merchantSignUp = onRequest({ cors: true, invoker: "public" }, async (req
   // merchant-portal still validates its full form client-side before calling.
   const missing = Object.entries({ businessName, email }).filter(([, v]) => !v).map(([k]) => k);
   if (missing.length || !password) return badRequest(res, 422, "Please fill in every field.");
-  if (password.length < 6) return badRequest(res, 422, "Password must be at least 6 characters.");
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return badRequest(res, 422, "That email address doesn't look right.");
+  const weak = merchantPasswordProblem(password, { email, userId });
+  if (weak) return badRequest(res, 422, weak);
 
   try {
     // The old client-side signup only checked email. Sign-in resolves by email

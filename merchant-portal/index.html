@@ -459,13 +459,13 @@
       <div class="field"><label>Email</label><input id="su-email" type="email" placeholder="you@business.com" autocomplete="username" /></div>
       <div class="grid2">
         <div class="field"><label>User ID</label><input id="su-userid" placeholder="e.g. spicejunction_blr" /></div>
-        <div class="field"><label>Password</label><input id="su-pass" type="password" placeholder="At least 6 characters" autocomplete="new-password" /></div>
+        <div class="field"><label>Password</label><input id="su-pass" type="password" placeholder="At least 8 characters" autocomplete="new-password" /></div>
       </div>
       <button class="btn" id="signup-btn">Create Account</button>
       <div class="msg" id="su-msg"></div>
     </div>
 
-    <p class="note">Demo credentials are stored as-is for this preview — not production-grade authentication.</p>
+    <p class="note">Your password is stored in protected form. Nobody at GiN can read it.</p>
   </div>
 </div>
 
@@ -753,8 +753,8 @@
       msg.classList.add("err");
       return;
     }
-    if (password.length < 6) {
-      msg.textContent = "Password must be at least 6 characters.";
+    if (password.length < 8) {
+      msg.textContent = "Password must be at least 8 characters.";
       msg.classList.add("err");
       return;
     }
@@ -819,7 +819,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ identifier: id, password: pass }),
         });
-        if (r.status === 401 || r.status === 422) {
+        if (r.status === 401 || r.status === 422 || r.status === 429) {
           const body = await r.json().catch(() => null);
           msg.textContent = (body && body.error) || "No account matches that User ID/email and password.";
           msg.classList.add("err");

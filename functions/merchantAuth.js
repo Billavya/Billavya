@@ -24,6 +24,31 @@ const KEY_LEN = 32;
 const SALT_LEN = 16;
 const PREFIX = "scrypt";
 
+// Applies to NEW passwords only. Existing merchants with a shorter one can
+// still sign in; verifyPassword never looks at length.
+const MIN_PASSWORD_LENGTH = 8;
+
+// The handful of guesses anyone would try first. Not a full breach list: the
+// sign-in throttle does the heavy lifting, this just stops the free wins.
+const COMMON = new Set([
+  "password", "password1", "passw0rd", "12345678", "123456789", "1234567890",
+  "11111111", "00000000", "qwertyui", "qwerty123", "iloveyou", "abcd1234",
+  "abc12345", "admin123", "welcome1", "welcome123", "merchant", "merchant1", "letmein1",
+]);
+
+/** Returns a message to show the merchant, or null when the password is fine. */
+function passwordProblem(password, { email = "", userId = "" } = {}) {
+  const p = String(password || "");
+  if (p.length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  if (p.length > 200) return "Password must be 200 characters or fewer.";
+  const low = p.toLowerCase();
+  const own = [email, email.split("@")[0], userId].filter(Boolean).map((s) => s.toLowerCase());
+  if (COMMON.has(low) || own.includes(low) || /^(.)\1+$/.test(low)) {
+    return "That password is too easy to guess. Please choose another.";
+  }
+  return null;
+}
+
 /** True for a value produced by hashPassword(); false for legacy plaintext. */
 function isHashed(stored) {
   return typeof stored === "string" && stored.startsWith(`${PREFIX}$`);
@@ -86,4 +111,4 @@ async function verifyPassword(password, stored) {
   return { ok, needsUpgrade: ok && (N < SCRYPT_N || r < SCRYPT_R || p < SCRYPT_P) };
 }
 
-module.exports = { hashPassword, verifyPassword, isHashed };
+module.exports = { hashPassword, verifyPassword, isHashed, passwordProblem, MIN_PASSWORD_LENGTH };

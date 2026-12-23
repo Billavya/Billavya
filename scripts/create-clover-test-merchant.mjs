@@ -24,6 +24,9 @@ function generateKey() {
 }
 
 async function main() {
+  // Never write the password here: this repository is public.
+  const testPassword = process.env.CLOVER_TEST_PASSWORD;
+  if (!testPassword) throw new Error("Set CLOVER_TEST_PASSWORD first.");
   const apiKey = generateKey();
   const businessName = "Avyaya Clover Test";
   const userId = "avyaya-clover-test";
@@ -43,7 +46,7 @@ async function main() {
     category: "Restaurant",
     email: "avyaya-clover-test@example.com",
     userId,
-    password: "clovertest123",
+    password: testPassword,
     apiKey,
     createdAtMs: Date.now(),
   });

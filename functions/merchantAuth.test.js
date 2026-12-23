@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { hashPassword, verifyPassword, isHashed } = require("./merchantAuth");
+const { hashPassword, verifyPassword, isHashed, passwordProblem } = require("./merchantAuth");
 
 test("a hash verifies against its own password", async () => {
   const h = await hashPassword("correct horse battery");
@@ -65,4 +65,23 @@ test("a non-string password is rejected", async () => {
   for (const bad of [null, undefined, 12345, {}, []]) {
     assert.equal((await verifyPassword(bad, h)).ok, false);
   }
+});
+
+test("new passwords must be long enough and not obvious", () => {
+  assert.match(passwordProblem("short77"), /at least 8/);
+  assert.match(passwordProblem("Password1"), /too easy/);
+  assert.match(passwordProblem("zzzzzzzzzz"), /too easy/);
+  assert.match(passwordProblem("a".repeat(150) + "b".repeat(60)), /200/);
+  assert.equal(passwordProblem("blue-mango-42"), null);
+});
+
+test("a password can't just be the merchant's own email or User ID", () => {
+  const who = { email: "cornerstore@example.test", userId: "corner_store_1" };
+  assert.match(passwordProblem("CornerStore", who), /too easy/);
+  assert.match(passwordProblem("corner_store_1", who), /too easy/);
+  assert.equal(passwordProblem("corner_store_1x", who), null);
+});
+
+test("an existing short password still verifies", async () => {
+  assert.equal((await verifyPassword("abc123", await hashPassword("abc123"))).ok, true);
 });

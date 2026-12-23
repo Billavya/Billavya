@@ -165,13 +165,13 @@
         <p class="auth-sub">One-time setup. You'll still need to sign in separately every time you come back to run a campaign.</p>
         <div class="auth-field"><label>Store name</label><input id="rg-name" placeholder="e.g. FreshMart Grocers" /></div>
         <div class="auth-field"><label>Business email</label><input id="rg-email" type="email" placeholder="you@yourstore.com" autocomplete="username" /></div>
-        <div class="auth-field"><label>Password</label><input id="rg-pass" type="password" placeholder="At least 6 characters" autocomplete="new-password" /></div>
+        <div class="auth-field"><label>Password</label><input id="rg-pass" type="password" placeholder="At least 8 characters" autocomplete="new-password" /></div>
         <div class="auth-field"><label>GSTIN (optional)</label><input id="rg-gstin" placeholder="29ABCDE1234F1Z5" /></div>
         <button class="auth-btn" id="register-btn">Register</button>
         <div class="auth-msg" id="rg-msg"></div>
       </div>
 
-      <p class="auth-note">Demo credentials are stored as-is for this preview — not production-grade authentication.</p>
+      <p class="auth-note">Your password is stored in protected form. Nobody at GiN can read it.</p>
     </div>
   </div>
 
@@ -243,7 +243,7 @@
     const msg = $("rg-msg");
     msg.className = "auth-msg";
     if (!name || !email || !pass) { msg.textContent = "Store name, email, and password are required."; msg.classList.add("err"); return; }
-    if (pass.length < 6) { msg.textContent = "Password must be at least 6 characters."; msg.classList.add("err"); return; }
+    if (pass.length < 8) { msg.textContent = "Password must be at least 8 characters."; msg.classList.add("err"); return; }
     if (!db) { msg.textContent = "Firebase isn't configured — check firebase-config.js."; msg.classList.add("err"); return; }
     $("register-btn").disabled = true;
     try {
@@ -292,9 +292,12 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier: email, password: pass }),
       });
-      if (r.ok) {
-        const body = await r.json().catch(() => null);
-        if (body && body.success && body.merchant) match = body.merchant;
+      const body = await r.json().catch(() => null);
+      if (r.ok && body && body.success && body.merchant) match = body.merchant;
+      if (r.status === 429) {
+        msg.textContent = (body && body.error) || "Too many wrong attempts. Try again later.";
+        msg.classList.add("err");
+        return;
       }
       if (!match) {
         msg.textContent = "No account matches that email and password.";
