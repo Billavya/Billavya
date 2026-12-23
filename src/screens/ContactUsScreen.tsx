@@ -26,7 +26,7 @@ export function ContactUsScreen() {
    * folder and can see it actually left.
    */
   async function openMail(presetSubject?: string, body?: string) {
-    const subj = encodeURIComponent(presetSubject ?? "Avyaya support");
+    const subj = encodeURIComponent(presetSubject ?? "GiN support");
     const lines = [
       body ?? "",
       "",
@@ -34,7 +34,7 @@ export function ContactUsScreen() {
       // Identifying the account saves the first round of support questions.
       // The Avyaya ID is the customer's own, and this is their mail client.
       `Account: ${account?.email ?? "(unknown)"}`,
-      `Avyaya ID: ${account?.avyayaId ?? "(unknown)"}`,
+      `GiN ID: ${account?.avyayaId ?? "(unknown)"}`,
     ];
     const url = `mailto:${SUPPORT_EMAIL}?subject=${subj}&body=${encodeURIComponent(lines.join("\n"))}`;
     try {
@@ -92,7 +92,7 @@ export function ContactUsScreen() {
       <Field label="Message" value={message} onChangeText={setMessage} multiline placeholder="Tell us what happened…" />
 
       <SectionNote>
-        This opens your own mail app with the message ready to send, so you keep a copy. Your email and Avyaya ID are
+        This opens your own mail app with the message ready to send, so you keep a copy. Your email and GiN ID are
         added at the bottom so we can find your account.
       </SectionNote>
     </SettingsScreenFrame>

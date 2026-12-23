@@ -34,7 +34,7 @@ export function AppHeader() {
             <Path d="M18.2 6h2v2" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
           </Svg>
         </View>
-        <Text style={styles.brandName}>Avyaya</Text>
+        <Text style={styles.brandName}>GiN</Text>
       </View>
 
       <View style={styles.actions}>

@@ -26,7 +26,7 @@ const EMPTY_COPY: Record<ExclusiveKind, string> = {
   warranty: "Nothing here yet. Open any invoice and tap the Warranty tag to collect it here.",
   split: "Nothing here yet. Split an invoice with friends from its Split button to collect it here.",
   transferred: "Nothing here yet. Invoices you hand off from the Transfer button will show up here.",
-  received: "Nothing here yet. This fills up when another Avyaya user transfers an invoice to you — account-to-account transfers aren't wired up in this preview, only handing one away is.",
+  received: "Nothing here yet. This fills up when another GiN user transfers an invoice to you — account-to-account transfers aren't wired up in this preview, only handing one away is.",
   other: "Nothing here yet. Open any invoice and tap the Other tag to collect it here.",
 };
 

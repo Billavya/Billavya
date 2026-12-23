@@ -102,7 +102,7 @@ async function shareText(title: string, message: string) {
 
 function invoiceShareText(inv: LiveInvoice) {
   const lines = [
-    `Avyaya Invoice ${inv.invoiceNo || ""}`.trim(),
+    `GiN Invoice ${inv.invoiceNo || ""}`.trim(),
     `${inv.merchant}${inv.date ? " — " + inv.date : ""}`,
     ...(inv.merchantAddress ? [inv.merchantAddress] : []),
     ...(inv.gstin ? [formatTaxIdLine(inv.gstin)] : []),
@@ -112,7 +112,7 @@ function invoiceShareText(inv: LiveInvoice) {
     ),
     "",
     `Total paid: ${formatINR(inv.total)}`,
-    "Sent via Avyaya",
+    "Sent via GiN",
   ];
   return lines.join("\n");
 }
@@ -406,7 +406,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
       `• You: ${formatINR(shares[0])}`,
       ...splitPeople.map((p, i) => `• ${p.name}: ${formatINR(shares[i + 1])}`),
       "",
-      "Sent via Avyaya",
+      "Sent via GiN",
     ];
     await shareText(`Split — Invoice ${invoice.invoiceNo || ""}`.trim(), lines.join("\n"));
     // Record the split on the invoice itself — shows as a banner here, and
@@ -709,7 +709,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
               <View style={styles.actionRow}>
                 <Pressable
                   style={styles.actionBtn}
-                  onPress={() => shareText(`Avyaya Invoice ${invoice.invoiceNo || ""}`.trim(), invoiceShareText(invoice))}
+                  onPress={() => shareText(`GiN Invoice ${invoice.invoiceNo || ""}`.trim(), invoiceShareText(invoice))}
                   accessibilityRole="button"
                   accessibilityLabel="Share this invoice"
                 >

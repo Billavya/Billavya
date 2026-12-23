@@ -111,7 +111,7 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
       <Pressable
         key="qr"
         accessibilityRole="button"
-        accessibilityLabel="Show your Avyaya QR code"
+        accessibilityLabel="Show your GiN QR code"
         onPress={() => setQrOpen(true)}
         style={styles.tab}
       >
