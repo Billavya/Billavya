@@ -245,9 +245,6 @@
   .pb-pct { font: 800 19px/1.05 "Sora", sans-serif; color: var(--navy); flex: none; width: 58px; }
   .pb-offer b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--navy); }
   .pb-offer p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--navy); }
-  .pb-facts { margin: 0; display: grid; gap: 9px; font-size: 13px; line-height: 1.5; }
-  .pb-facts dt { font-weight: 700; color: var(--navy); }
-  .pb-facts dd { margin: 0; color: var(--muted); }
   .pb-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-top: auto; }
   .pb-set label:only-child { grid-column: 1 / -1; }
   .pb-set-offer { margin-top: 0; padding-top: 14px; border-top: 1px solid var(--line); }
@@ -3172,76 +3169,58 @@
   var PLAYBOOK = [
     { id: "overdue-regulars", goal: "win", name: "Bring back regulars who've gone quiet", use: [["LAP", "30 days"], ["FRQ", "3"]], pct: 15, cap: pbAmt(15, 150), min: pbAmt(0, 0), weeks: 2,
       say: "We haven't seen you in a while. Come back for your next shop and save on the whole bill.",
-      who: "Shopped {FRQ} or more times in the last 3 months, but not in the last {LAP}.",
-      why: "They already know your store, so one strong offer can restart the habit." },
+      who: "Shopped {FRQ} or more times in the last 3 months, but not in the last {LAP}." },
     { id: "long-lapsed", goal: "win", name: "One last welcome back", use: [["REC", "12 months"], ["LAP", "90 days"]], pct: 20, cap: pbAmt(15, 200), min: pbAmt(40, 500), weeks: 2,
       say: "It's been a while. Here's a one-time welcome back on your next shop.",
-      who: "Last shopped more than {LAP} ago, but within the last {REC}.",
-      why: "Most will need a bigger reason to return. The minimum bill protects your margin." },
+      who: "Last shopped more than {LAP} ago, but within the last {REC}." },
     { id: "slipping", goal: "win", name: "Catch regulars who are slipping away", use: [["REC", "1 month"], ["VDC", "30%+ fewer visits"]], pct: 10, cap: pbAmt(10, 100), min: pbAmt(30, 400), weeks: 2,
       say: "Thanks for shopping with us. Here's a saving on your next visit.",
-      who: "Still came in the last {REC}, but with {VDC} than in the 3 months before.",
-      why: "They haven't left yet, so a smaller discount is enough." },
+      who: "Still came in the last {REC}, but with {VDC} than in the 3 months before." },
     { id: "aisle-drop", goal: "win", name: "Win back an aisle", use: [["CFL", "Fresh Produce"]], pct: 7, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
       say: "Take another look at our {aisle} this week and save on your whole shop.",
-      who: "Used to buy {aisle} from you regularly, and now buy it much less often.",
-      why: "They still visit you but get this somewhere else. It's easier to win back an aisle than a customer." },
+      who: "Used to buy {aisle} from you regularly, and now buy it much less often." },
     { id: "early-days", goal: "new", name: "Turn a first visit into a habit", use: [["SLO", "2 visits in 6 weeks"]], pct: 10, cap: pbAmt(10, 100), min: pbAmt(30, 400), weeks: 2,
       say: "It was good to meet you. Here's a saving on your next shop with us.",
-      who: "New to your store, with no more than {SLO}.",
-      why: "New shoppers decide early whether you become their usual store." },
+      who: "New to your store, with no more than {SLO}." },
     { id: "second-aisle", goal: "new", name: "Show new shoppers a second aisle", use: [["NSA", "Fresh Produce"]], pct: 8, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
       say: "There's more to our store than {aisle}. Have a look around and save on your whole shop.",
-      who: "First came in the last 3 months, and have bought only {aisle}.",
-      why: "Shoppers who use more of the store have more reasons to come back." },
+      who: "First came in the last 3 months, and have bought only {aisle}." },
     { id: "spend-save", goal: "basket", name: "Spend more, save more", use: [["REC", "3 months"]], pct: 5, cap: pbAmt(10, 100), min: pbAmt(100, 1500), weeks: 1,
       say: "Stock up this week and save on the whole bill.",
-      who: "Everyone who shopped with you in the last {REC}.",
-      why: "Set the minimum a little above your average bill, so shoppers add items to reach it." },
+      who: "Everyone who shopped with you in the last {REC}." },
     { id: "top-up", goal: "basket", name: "Turn quick trips into a full shop", use: [["TUP", pbAmt(40, 500)]], pct: 8, cap: pbAmt(10, 100), min: pbAmt(60, 750), weeks: 2,
       say: "Do the full shop in one go and save on the whole bill.",
-      who: "Visit 4 or more times a month, but spend less than {TUP} on average.",
-      why: "They like your store for top-ups and buy the big shop elsewhere." },
+      who: "Visit 4 or more times a month, but spend less than {TUP} on average." },
     { id: "missing-aisle", goal: "basket", name: "Fill the missing aisle", use: [["FRQ", "4"], ["GAP", "Household"]], pct: 5, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
       say: "Did you know we stock {aisle} too? Make it one less stop and save on your whole shop.",
-      who: "Came {FRQ} or more times in 3 months, but have never bought {aisle} from you.",
-      why: "Often they simply don't know you sell it." },
+      who: "Came {FRQ} or more times in 3 months, but have never bought {aisle} from you." },
     { id: "restock", goal: "time", name: "Running-low reminder", use: [["RST", "Dairy & Eggs"]], pct: 5, cap: pbAmt(5, 50), min: pbAmt(0, 0), weeks: 1,
       say: "Running low on {aisle}? Pick them up this week and save on your whole shop.",
-      who: "Buy {aisle} from you on a regular rhythm, and are now overdue.",
-      why: "The timing does the work, so the discount can stay small." },
+      who: "Buy {aisle} from you on a regular rhythm, and are now overdue." },
     { id: "weekday", goal: "time", name: "Move weekend shoppers to a quiet weekday", use: [["WKD", "3 months"]], pct: 8, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
       say: "Skip the weekend queue. Pop in on a weekday and save on your shop.",
-      who: "Shopped only on weekends for the last {WKD}.",
-      why: "It fills hours you already pay staff for. The offer also works at weekends, so the message does the steering." },
+      who: "Shopped only on weekends for the last {WKD}." },
     { id: "evening", goal: "time", name: "Dinner on the way home", use: [["EVE", "6 p.m."]], pct: 8, cap: pbAmt(6, 60), min: pbAmt(0, 0), weeks: 1,
       say: "Dinner on the way home? Pick up something fresh tonight and save on your shop.",
-      who: "Do most of their shopping after {EVE}",
-      why: "It helps sell fresh food that won't keep until tomorrow. The offer works at any hour." },
+      who: "Do most of their shopping after {EVE}" },
     { id: "season", goal: "time", name: "Festival and holiday shop", use: [["REC", "6 months"]], pct: 10, cap: pbAmt(15, 200), min: pbAmt(80, 1200), weeks: 1,
       say: "Getting ready to celebrate? Do your holiday shop with us and save on the whole bill.",
-      who: "Everyone who shopped with you in the last {REC}, whatever they celebrate.",
-      why: "Launch it about 10 days before the day, when the big shop is being planned." },
+      who: "Everyone who shopped with you in the last {REC}, whatever they celebrate." },
     { id: "best", goal: "loyal", name: "Thank your best customers", use: [["REC", "1 month"], ["LTV", "Top 10%"]], pct: 5, cap: pbAmt(20, 300), min: pbAmt(0, 0), weeks: 4,
       say: "You're one of our best customers. This is our thank you.",
-      who: "Your {LTV} by total spend, who came in the last {REC}.",
-      why: "They'd shop with you anyway, so keep the percentage low and the cap high." },
+      who: "Your {LTV} by total spend, who came in the last {REC}." },
     { id: "big-shop", goal: "loyal", name: "Give big weekly shoppers a mid-week reason", use: [["BWK", pbAmt(150, 2500)]], pct: 7, cap: pbAmt(7, 80), min: pbAmt(40, 500), weeks: 2,
       say: "Need a few things before the weekend? Drop in and save on your shop.",
-      who: "Come once or twice a month and spend over {BWK} each time.",
-      why: "Their big shop is already yours. This wins the small trips in between." },
+      who: "Come once or twice a month and spend over {BWK} each time." },
     { id: "loyal-visits", goal: "loyal", name: "Reward frequent visitors", use: [["FRQ", "10"]], pct: 5, cap: pbAmt(8, 80), min: pbAmt(30, 400), weeks: 4,
       say: "Thanks for coming in so often. This one's for you.",
-      who: "Came {FRQ} or more times in the last 3 months.",
-      why: "A small thank-you protects a habit you've already earned." },
+      who: "Came {FRQ} or more times in the last 3 months." },
     { id: "rising", goal: "loyal", name: "Encourage rising spenders", use: [["GRW", "25%+ growth"]], pct: 5, cap: pbAmt(10, 120), min: pbAmt(60, 750), weeks: 2,
       say: "Thanks for choosing us more often. Here's something back.",
-      who: "Spent more in the last 3 months than in the 3 before, with {GRW}.",
-      why: "They're moving their shopping to you. Reward it while it's happening." },
+      who: "Spent more in the last 3 months than in the 3 before, with {GRW}." },
     { id: "aisle-fans", goal: "loyal", name: "Reward an aisle's regulars", use: [["CAT", "Fresh Produce"], ["FRQ", "6"]], pct: 6, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
       say: "Our {aisle} is stocked up and ready for you. Save on your whole shop this week.",
-      who: "Came {FRQ} or more times in 3 months and buy {aisle} from you.",
-      why: "The aisle they like brings them in, and the whole-bill saving fills the rest of the basket." },
+      who: "Came {FRQ} or more times in 3 months and buy {aisle} from you." },
   ];
   // Rules that need something the till or the receipts can't do yet. Listed so
   // merchants can see them, deliberately with no launch button.
@@ -3307,8 +3286,6 @@
       return '<article class="pb-card" id="pb-' + p.id + '">' +
         '<div><span class="pb-goal">' + goal + "</span><h3>" + p.name + "</h3></div>" +
         '<div class="pb-offer"><span class="pb-pct"><span data-pb-pct></span>% OFF</span><div><b>Who gets it</b><p data-pb-who></p></div></div>' +
-        '<dl class="pb-facts">' +
-          "<div><dt>Why it works</dt><dd>" + p.why + "</dd></div></dl>" +
         '<div class="pb-set">' +
           p.use.map(function (u) {
             var c = all.find(function (x) { return x.code === u[0]; });
