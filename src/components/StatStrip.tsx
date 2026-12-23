@@ -5,6 +5,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { useAmountVisibility } from "@/components/AmountVisibility";
+import { CARD_RADIUS, Sheen } from "@/components/Glass";
 
 interface Props {
   invoiceCount: number;
@@ -26,6 +27,7 @@ export function StatStrip({ invoiceCount, totalTracked, totalTrackedMasked, mont
       locations={[0, 0.62, 1]}
       style={styles.strip}
     >
+      <Sheen radius={CARD_RADIUS} />
       <View style={styles.top}>
         <Text style={styles.label}>THIS MONTH</Text>
         <Pressable
@@ -94,7 +96,7 @@ const styles = StyleSheet.create({
   strip: {
     marginHorizontal: 13.5,
     marginTop: 8.1,
-    borderRadius: 12.2,
+    borderRadius: CARD_RADIUS,
     paddingHorizontal: 9.5,
     paddingTop: 5.9,
     paddingBottom: 7.3,

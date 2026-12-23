@@ -13,6 +13,7 @@ import { formatDeviceLabel } from "@/utils/device";
 import { buildLabel, useUpdateCheck } from "@/utils/updateCheck";
 import { CountryPickerModal } from "@/components/CountryPickerModal";
 import { useLocaleCountry } from "@/config/locale";
+import { useTabBarInset } from "@/navigation/CustomTabBar";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -77,6 +78,7 @@ function EyeIcon({ off }: { off: boolean }) {
 }
 
 export function ProfileScreen() {
+  const tabInset = useTabBarInset();
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
   const { id, qrValue } = useProfileId();
@@ -123,7 +125,7 @@ export function ProfileScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + tabInset }]}>
         <Pressable
           style={({ pressed }) => [styles.avatar, pressed && styles.avatarPressed]}
           onPress={toggleId}

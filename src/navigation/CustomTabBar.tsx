@@ -6,30 +6,55 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { QuickQrModal } from "@/components/QuickQrModal";
+import { Glass, IS_IOS, material } from "@/components/Glass";
+
+// Inactive tabs were INACTIVE (#C3B2B7), about 1.9:1 on white — below
+// what most people can read comfortably. muted passes on glass and on the
+// Android surface alike.
+const INACTIVE = colors.muted;
+
+/** Height of the floating glass bar on iPhone. */
+export const IOS_BAR_HEIGHT = 64;
+
+/**
+ * How much room a tab screen's scrolling content should leave at its
+ * bottom. On iPhone the glass bar floats over the content — that is what
+ * lets things scroll visibly underneath it — so the last row needs space to
+ * clear it. On Android the bar sits below the content and takes its own
+ * space, so nothing extra is needed.
+ */
+export function useTabBarInset(): number {
+  const insets = useSafeAreaInsets();
+  return IS_IOS ? IOS_BAR_HEIGHT + iosBarGap(insets.bottom) + 16 : 0;
+}
+function iosBarGap(bottomInset: number) {
+  // Sit just above the home indicator; on phones without one, a little air.
+  return Math.max(bottomInset - 10, 10);
+}
 
 const ICONS: Record<string, (active: boolean) => React.ReactNode> = {
   Home: (active) => (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path d="M4 11 12 4l8 7" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} strokeLinejoin="round" />
+      <Path d="M4 11 12 4l8 7" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+      <Path d="M6 10v9a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-9" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} strokeLinejoin="round" />
     </Svg>
   ),
   Insights: (active) => (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Path d="M4 19V11M10 19V5M16 19v-7M20 19V9" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} strokeLinecap="round" />
+      <Path d="M4 19V11M10 19V5M16 19v-7M20 19V9" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   ),
   Search: (active) => (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx="11" cy="11" r="7" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} />
-      <Path d="m20 20-3.5-3.5" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} strokeLinecap="round" />
+      <Circle cx="11" cy="11" r="7" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} />
+      <Path d="m20 20-3.5-3.5" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   ),
   Folders: (active) => (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
       <Path
         d="M3 8a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8Z"
-        stroke={active ? colors.tealDark : colors.muted2}
+        stroke={active ? colors.tealDark : INACTIVE}
         strokeWidth={2}
         strokeLinejoin="round"
       />
@@ -37,8 +62,8 @@ const ICONS: Record<string, (active: boolean) => React.ReactNode> = {
   ),
   Profile: (active) => (
     <Svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-      <Circle cx="12" cy="8" r="3.4" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} />
-      <Path d="M5 20c1.2-3.4 4-5 7-5s5.8 1.6 7 5" stroke={active ? colors.tealDark : colors.muted2} strokeWidth={2} strokeLinecap="round" />
+      <Circle cx="12" cy="8" r="3.4" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} />
+      <Path d="M5 20c1.2-3.4 4-5 7-5s5.8 1.6 7 5" stroke={active ? colors.tealDark : INACTIVE} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   ),
 };
@@ -69,9 +94,11 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
           const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
           if (!isFocused && !event.defaultPrevented) navigation.navigate(route.name);
         }}
-        style={styles.tab}
+        style={[styles.tab, IS_IOS && isFocused && styles.tabActiveIos]}
       >
-        {ICONS[routeName]?.(isFocused)}
+        {/* Android's Material 3 bar shows the selected tab as a pill behind
+            its icon; on iPhone the whole tab gets a lighter piece of glass. */}
+        <View style={[styles.iconWrap, !IS_IOS && isFocused && styles.indicator]}>{ICONS[routeName]?.(isFocused)}</View>
         <Text style={[styles.tabLabel, isFocused && styles.tabLabelActive]} numberOfLines={1}>
           {TAB_LABELS[routeName] ?? routeName}
         </Text>
@@ -104,44 +131,70 @@ export function CustomTabBar({ state, descriptors, navigation }: BottomTabBarPro
     );
   }
 
-  return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 8) }]}>
-      <View style={styles.bar}>
-        {LEFT_TABS.map(renderTab)}
-        {renderQrTab()}
-        {RIGHT_TABS.map(renderTab)}
-      </View>
+  const tabs = (
+    <>
+      {LEFT_TABS.map(renderTab)}
+      {renderQrTab()}
+      {RIGHT_TABS.map(renderTab)}
+    </>
+  );
 
+  if (IS_IOS) {
+    return (
+      <View pointerEvents="box-none" style={[styles.wrapIos, { paddingBottom: iosBarGap(insets.bottom) }]}>
+        <View style={styles.barShadowIos}>
+          <Glass radius={IOS_BAR_HEIGHT / 2} style={styles.barIos}>
+            {tabs}
+          </Glass>
+        </View>
+        <QuickQrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={[styles.wrapAndroid, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+      <View style={styles.barAndroid}>{tabs}</View>
       <QuickQrModal visible={qrOpen} onClose={() => setQrOpen(false)} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { backgroundColor: colors.appBg, paddingTop: 6 },
-  bar: {
-    marginHorizontal: 14,
-    height: 62,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 22,
+  // iPhone: a floating capsule of glass over the content.
+  wrapIos: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 18 },
+  barShadowIos: {
+    borderRadius: IOS_BAR_HEIGHT / 2,
+    shadowColor: colors.navy,
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+  },
+  barIos: {
+    height: IOS_BAR_HEIGHT,
+    paddingHorizontal: 6,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    shadowColor: colors.navy,
-    shadowOpacity: 0.14,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
   },
-  tab: { alignItems: "center", justifyContent: "center", gap: 3, width: 48, height: "100%" },
-  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.muted2 },
+  tabActiveIos: { backgroundColor: "rgba(255,255,255,0.6)" },
+  // Android: Material 3's full-width navigation bar on a tonal surface.
+  wrapAndroid: { backgroundColor: material.container, paddingTop: 10 },
+  barAndroid: {
+    height: 64,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-around",
+  },
+  tab: { alignItems: "center", justifyContent: "center", gap: 3, minWidth: 60, height: 54, borderRadius: 27, paddingHorizontal: 6 },
+  iconWrap: { width: 56, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  indicator: { backgroundColor: material.indicator },
+  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 11, color: INACTIVE },
   tabLabelActive: { color: colors.tealDark },
   qrBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 34,
+    height: 34,
+    borderRadius: IS_IOS ? 17 : 12,
     backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",

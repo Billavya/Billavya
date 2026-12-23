@@ -15,6 +15,7 @@ import { LOCALE, useLocaleCountry } from "@/config/locale";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
+import { Glass, IS_IOS } from "@/components/Glass";
 
 /** Earliest date either field can be set to — nothing before Avyaya's own launch month. */
 const EARLIEST_SEARCH_DATE = new Date(2026, 0, 1);
@@ -100,6 +101,16 @@ export function SearchScreen() {
     });
   }
 
+  function applyFilters() {
+    navigation.navigate("SearchResults", {
+      query,
+      categories: Object.keys(selected),
+      city: selectedCity,
+      fromMs: rangeStartMs,
+      toMs: rangeEndMs,
+    });
+  }
+
   function clearAll() {
     setQuery("");
     setSelected({});
@@ -132,6 +143,7 @@ export function SearchScreen() {
         </View>
       </View>
 
+      <Glass radius={FIELD_H / 2} style={styles.searchGlass}>
       <View style={styles.searchActive}>
         <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
           <Circle cx="11" cy="11" r="7" stroke={colors.navy2} strokeWidth={2} />
@@ -146,6 +158,9 @@ export function SearchScreen() {
           autoCorrect={false}
           autoFocus
           returnKeyType="search"
+          // The keyboard opens straight away and covers Apply Filters, so the
+          // keyboard's own Search key does the same thing.
+          onSubmitEditing={applyFilters}
           accessibilityLabel="Search stores, items and amounts"
         />
         {query.length > 0 && (
@@ -156,8 +171,14 @@ export function SearchScreen() {
           </Pressable>
         )}
       </View>
+      </Glass>
 
-      <ScrollView style={styles.filters} contentContainerStyle={styles.filtersContent}>
+      <ScrollView
+        style={styles.filters}
+        contentContainerStyle={styles.filtersContent}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
+      >
         <View style={styles.filterGroup}>
           <View style={styles.flabel}>
             <Text style={styles.flabelName}>Location</Text>
@@ -287,15 +308,7 @@ export function SearchScreen() {
         </Pressable>
         <Pressable
           style={styles.applyBtn}
-          onPress={() =>
-            navigation.navigate("SearchResults", {
-              query,
-              categories: Object.keys(selected),
-              city: selectedCity,
-              fromMs: rangeStartMs,
-              toMs: rangeEndMs,
-            })
-          }
+          onPress={applyFilters}
         >
           <Text style={styles.applyBtnText}>Apply Filters</Text>
           <View style={styles.applyCount}>
@@ -350,13 +363,15 @@ function CalendarIcon() {
   );
 }
 
+const FIELD_H = IS_IOS ? 46 : 56;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 20, paddingTop: 12 },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: 36,
+    height: 36,
+    borderRadius: IS_IOS ? 18 : 12,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
@@ -366,22 +381,17 @@ const styles = StyleSheet.create({
   titleBlock: { flex: 1 },
   title: { fontFamily: fonts.displayBold, fontSize: 21.5, color: colors.navy },
   subtitle: { fontFamily: fonts.bodyRegular, fontSize: 13.5, color: colors.muted, marginTop: 2 },
+  // A glass capsule on iPhone (with the orange ring that says "typing
+  // here"), Material's 56pt search bar on Android.
+  searchGlass: { marginHorizontal: 20, marginTop: 12, height: FIELD_H },
   searchActive: {
-    marginHorizontal: 20,
-    marginTop: 12,
-    height: 46,
-    borderRadius: 13,
-    borderWidth: 1.5,
-    borderColor: colors.teal,
-    backgroundColor: colors.card,
-    paddingHorizontal: 12,
+    flex: 1,
+    paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    shadowColor: colors.teal,
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 0 },
+    borderRadius: FIELD_H / 2,
+    ...(IS_IOS ? { borderWidth: 1.5, borderColor: colors.teal } : {}),
   },
   searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14.5, color: colors.navy2, padding: 0 },
   clearBtn: {
@@ -469,8 +479,8 @@ const styles = StyleSheet.create({
   clearAll: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted },
   applyBtn: {
     flex: 1,
-    height: 48,
-    borderRadius: 14,
+    height: IS_IOS ? 50 : 56,
+    borderRadius: IS_IOS ? 25 : 28,
     backgroundColor: colors.tealDark,
     flexDirection: "row",
     alignItems: "center",

@@ -6,8 +6,10 @@ import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { EXCLUSIVE_KINDS, ExclusiveKind } from "@/data/exclusiveKinds";
+import { useTabBarInset } from "@/navigation/CustomTabBar";
 
 export function FoldersScreen() {
+  const tabInset = useTabBarInset();
   const navigation = useNavigation<any>();
   const { invoices } = useCombinedInvoices();
 
@@ -29,7 +31,7 @@ export function FoldersScreen() {
         <Text style={styles.title}>Special</Text>
         <Text style={styles.subtitle}>Gifts, warranties, split bills, and handed-off invoices — from every category.</Text>
       </View>
-      <ScrollView contentContainerStyle={styles.listContent}>
+      <ScrollView contentContainerStyle={[styles.listContent, { paddingBottom: 20 + tabInset }]}>
         {EXCLUSIVE_KINDS.map((k) => (
           <Pressable
             key={k.kind}

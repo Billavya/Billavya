@@ -6,13 +6,15 @@ import { fonts } from "@/theme/fonts";
 import { formatINR } from "@/data/folders";
 import { SpendPieChart } from "@/components/SpendPieChart";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
+import { useTabBarInset } from "@/navigation/CustomTabBar";
 
 export function InsightsScreen() {
+  const tabInset = useTabBarInset();
   const { totalCount, totalAmount, byFolder, invoices } = useCombinedInvoices();
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 24 + tabInset }]} showsVerticalScrollIndicator={false}>
         <View style={styles.titleBlock}>
           <Text style={styles.title}>Insights</Text>
           <Text style={styles.subtitle}>

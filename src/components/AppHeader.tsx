@@ -5,6 +5,7 @@ import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { useNavigation } from "@react-navigation/native";
 import { useAccount } from "@/utils/account";
+import { Glass, IS_IOS, material } from "@/components/Glass";
 
 const NOTIFICATIONS = [
   "A new invoice was filed into your Food folder.",
@@ -37,21 +38,24 @@ export function AppHeader() {
       </View>
 
       <View style={styles.actions}>
+        <Glass radius={BTN_RADIUS} interactive androidColor={material.containerLow} style={styles.iconBtnGlass}>
         <Pressable
           style={styles.iconBtn}
+          accessibilityRole="button"
           accessibilityLabel="Notifications"
           onPress={() => {
             setOpen(true);
             setSeen(true);
           }}
         >
-          <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+          <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
             <Path d="M6 10a6 6 0 1 1 12 0c0 3.2 1 5 2 6H4c1-1 2-2.8 2-6Z" stroke={colors.navy} strokeWidth={1.8} strokeLinejoin="round" />
             <Path d="M10 19a2.2 2.2 0 0 0 4 0" stroke={colors.navy} strokeWidth={1.8} strokeLinecap="round" />
           </Svg>
           {!seen && <View style={styles.dot} />}
         </Pressable>
-        <Pressable style={styles.avatar} accessibilityLabel="Open profile" onPress={() => navigation.navigate("Profile")}>
+        </Glass>
+        <Pressable style={styles.avatar} accessibilityRole="button" accessibilityLabel="Open profile" onPress={() => navigation.navigate("Profile")}>
           <Text style={styles.avatarText}>{account?.firstName?.[0]?.toUpperCase() ?? "?"}</Text>
         </Pressable>
       </View>
@@ -73,6 +77,9 @@ export function AppHeader() {
   );
 }
 
+const BTN = 34;
+const BTN_RADIUS = IS_IOS ? BTN / 2 : 12;
+
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: 15,
@@ -92,22 +99,16 @@ const styles = StyleSheet.create({
   },
   brandName: { fontFamily: fonts.displayBold, fontSize: 13.5, color: colors.navy },
   actions: { flexDirection: "row", alignItems: "center", gap: 7.5 },
-  iconBtn: {
-    width: 25.5,
-    height: 25.5,
-    borderRadius: 8.3,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  // Round glass on iPhone, a Material rounded square on Android; both a
+  // proper 34pt tap target (they were 25.5pt).
+  iconBtnGlass: { width: BTN, height: BTN },
+  iconBtn: { flex: 1, alignItems: "center", justifyContent: "center" },
   // Red, not the brand accent — reads as "needs attention" faster than any
   // on-brand color, which is the whole point of a notification badge.
   dot: {
     position: "absolute",
-    top: 4.5,
-    right: 4.5,
+    top: 7,
+    right: 7,
     width: 4.5,
     height: 4.5,
     borderRadius: 2.3,
@@ -116,14 +117,14 @@ const styles = StyleSheet.create({
     borderColor: colors.card,
   },
   avatar: {
-    width: 25.5,
-    height: 25.5,
-    borderRadius: 8.3,
+    width: BTN,
+    height: BTN,
+    borderRadius: BTN_RADIUS,
     backgroundColor: colors.tealTint,
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontFamily: fonts.displayBold, fontSize: 10.9, color: colors.tealDark },
+  avatarText: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.tealDark },
   overlay: { flex: 1, backgroundColor: "rgba(11,37,69,0.35)" },
   panel: {
     position: "absolute",

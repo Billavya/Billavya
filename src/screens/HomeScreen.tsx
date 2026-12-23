@@ -15,6 +15,8 @@ import { useAccount } from "@/utils/account";
 import { LiveInvoice } from "@/services/invoices";
 import { LOCALE } from "@/config/locale";
 import { useActiveSpotlights } from "@/hooks/useActiveSpotlights";
+import { useTabBarInset } from "@/navigation/CustomTabBar";
+import { CARD_RADIUS, Glass, IS_IOS, Sheen } from "@/components/Glass";
 
 type SortKey = "default" | "amount" | "count" | "az";
 const SORTS: { key: SortKey; label: string; cmp: ((a: Folder, b: Folder) => number) | null }[] = [
@@ -25,6 +27,7 @@ const SORTS: { key: SortKey; label: string; cmp: ((a: Folder, b: Folder) => numb
 ];
 
 export function HomeScreen() {
+  const tabInset = useTabBarInset();
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
   const [sortIndex, setSortIndex] = useState(0);
@@ -90,7 +93,7 @@ export function HomeScreen() {
         keyExtractor={(item) => item.name}
         numColumns={2}
         columnWrapperStyle={styles.gridRow}
-        contentContainerStyle={styles.gridContent}
+        contentContainerStyle={[styles.gridContent, { paddingBottom: 12 + tabInset }]}
         renderItem={({ item }) => {
           const spot = activeSpotlights.find((s) => s.category === item.name);
           return (
@@ -121,22 +124,25 @@ export function HomeScreen() {
                   dates, categories). This box used to filter only the folder
                   names below, while the real search sat on its own tab —
                   two searches that did different things. */}
-              <Pressable
-                style={styles.searchBox}
-                onPress={() => navigation.navigate("Search")}
-                accessibilityRole="search"
-                accessibilityLabel="Search invoices, stores, items and amounts"
-              >
-                <Svg width={11.3} height={11.3} viewBox="0 0 24 24" fill="none">
-                  <Circle cx="11" cy="11" r="7" stroke={colors.muted2} strokeWidth={2} />
-                  <Path d="m20 20-3.5-3.5" stroke={colors.muted2} strokeWidth={2} strokeLinecap="round" />
-                </Svg>
-                <Text style={styles.searchBoxText} numberOfLines={1}>
-                  Search invoices, stores…
-                </Text>
-              </Pressable>
+              <Glass radius={CONTROL / 2} interactive style={styles.searchGlass}>
+                <Pressable
+                  style={styles.searchBox}
+                  onPress={() => navigation.navigate("Search")}
+                  accessibilityRole="search"
+                  accessibilityLabel="Search invoices, stores, items and amounts"
+                >
+                  <Svg width={15} height={15} viewBox="0 0 24 24" fill="none">
+                    <Circle cx="11" cy="11" r="7" stroke={colors.muted} strokeWidth={2} />
+                    <Path d="m20 20-3.5-3.5" stroke={colors.muted} strokeWidth={2} strokeLinecap="round" />
+                  </Svg>
+                  <Text style={styles.searchBoxText} numberOfLines={1}>
+                    Search invoices, stores…
+                  </Text>
+                </Pressable>
+              </Glass>
               <Pressable
                 style={styles.sortBtn}
+                accessibilityRole="button"
                 accessibilityLabel="Change folder sort order"
                 onPress={() => {
                   const next = (sortIndex + 1) % SORTS.length;
@@ -144,7 +150,7 @@ export function HomeScreen() {
                   showToast(SORTS[next].label);
                 }}
               >
-                <Svg width={12} height={12} viewBox="0 0 24 24" fill="none">
+                <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
                   <Path
                     d="M7 4v16M7 4 3.5 7.5M7 4l3.5 3.5M17 20V4M17 20l3.5-3.5M17 20l-3.5-3.5"
                     stroke="#fff"
@@ -157,6 +163,7 @@ export function HomeScreen() {
             </View>
 
             <Pressable style={styles.pinnedCard} onPress={() => navigation.navigate("LatestBills")}>
+              <Sheen radius={CARD_RADIUS} />
               <View style={styles.pinnedIconWrap}>
                 <Svg width={15.73} height={15.73} viewBox="0 0 24 24" fill="none">
                   <Circle cx="12" cy="12" r="9" stroke="#fff" strokeWidth={2} />
@@ -187,30 +194,25 @@ export function HomeScreen() {
   );
 }
 
+/** Height of the search box and sort button: 40 on iPhone, Material's 48 on Android. */
+const CONTROL = IS_IOS ? 40 : 48;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   greeting: { paddingHorizontal: 15, paddingTop: 9 },
   greetingTitle: { fontFamily: fonts.displayBold, fontSize: 16.1, color: colors.navy },
   greetingSub: { fontFamily: fonts.bodyRegular, fontSize: 10.1, color: colors.muted, marginTop: 1.5 },
-  // Same size and look as the SearchField it replaced, so Home doesn't shift.
-  searchBox: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    height: 30,
-    paddingHorizontal: 9,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.line,
-    borderRadius: 9.8,
-  },
-  searchBoxText: { flex: 1, fontFamily: fonts.bodyRegular, fontSize: 10.1, color: colors.muted2 },
-  searchRow: { flexDirection: "row", gap: 6, paddingHorizontal: 15, marginTop: 9 },
+  // A glass capsule on iPhone, a Material search bar on Android. Both are
+  // a comfortable tap target with readable 14pt text (it was 30pt tall
+  // with 10pt text, below Apple's 11pt floor).
+  searchGlass: { flex: 1, height: CONTROL },
+  searchBox: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
+  searchBoxText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.muted },
+  searchRow: { flexDirection: "row", gap: 8, paddingHorizontal: 15, marginTop: 10 },
   sortBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 9.8,
+    width: CONTROL,
+    height: CONTROL,
+    borderRadius: IS_IOS ? CONTROL / 2 : 16,
     backgroundColor: colors.navy,
     alignItems: "center",
     justifyContent: "center",
@@ -235,7 +237,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 11.55,
     backgroundColor: colors.navy,
-    borderRadius: 13.2,
+    borderRadius: CARD_RADIUS,
     shadowColor: colors.navy,
     shadowOpacity: 0.3,
     shadowRadius: 9.9,
@@ -252,10 +254,8 @@ const styles = StyleSheet.create({
   pinnedMeta: { flex: 1, minWidth: 0 },
   pinnedTitle: { fontFamily: fonts.displayBold, fontSize: 12.43, color: "#fff" },
   pinnedSub: { marginTop: 1.65, fontFamily: fonts.bodyMedium, fontSize: 9.46, color: "rgba(255,255,255,0.7)" },
-  // paddingTop clears room for FolderCard's spotlightBadge (top: -7
-  // relative to its card) on the top row — same overlap bug fixed in
-  // FolderDetailScreen's colBody: the badge pokes above the card, and with
-  // no gap above the first row it collided with "Your Folders" above it.
+  // The spotlight badge now sits inside its card (FolderCard nameRow), so
+  // nothing pokes above the first row any more; the top padding is spacing.
   gridContent: { paddingHorizontal: 15, paddingTop: 8, paddingBottom: 12, gap: 6 },
   gridRow: { gap: 6 },
 });

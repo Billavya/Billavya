@@ -5,6 +5,7 @@ import { fonts } from "@/theme/fonts";
 import { Folder, formatINR, maskDigits } from "@/data/folders";
 import { FolderIcon } from "@/components/FolderIcon";
 import { useAmountVisibility } from "@/components/AmountVisibility";
+import { IS_IOS, material } from "@/components/Glass";
 
 function subText(folder: Folder, hidden: boolean): string {
   if (!hidden) return `${folder.count} · ${formatINR(folder.amount)}`;
@@ -56,16 +57,25 @@ export function FolderCard({ folder, onPress, spotlight }: CardProps) {
       <View style={styles.icon}>
         <FolderIcon name={folder.name} size={12.88} color={colors.gold} />
         {spotlight && <PulseRing color={festival ? colors.gold : colors.teal} />}
-        {spotlight && (
-          <View style={[styles.spotlightBadge, festival && styles.spotlightBadgeFestival]}>
-            <Text style={styles.spotlightBadgeText}>{spotlight.badgeLabel}</Text>
-          </View>
-        )}
       </View>
       <View style={styles.meta}>
-        <Text style={styles.name} numberOfLines={1}>
-          {folder.name}
-        </Text>
+        {/* The badge sits in the name's own line, inside the card. It used to
+            float off the icon's corner (top/right −7 on a 24pt icon), and a
+            ~48pt "SPOTLIGHT" label hanging off a 24pt anchor spilled past the
+            card's top and left edges onto whatever was next to it. The name
+            shrinks and truncates first, so the badge always stays whole. */}
+        <View style={styles.nameRow}>
+          <Text style={styles.name} numberOfLines={1}>
+            {folder.name}
+          </Text>
+          {spotlight && (
+            <View style={[styles.spotlightBadge, festival && styles.spotlightBadgeFestival]}>
+              <Text style={styles.spotlightBadgeText} numberOfLines={1}>
+                {spotlight.badgeLabel}
+              </Text>
+            </View>
+          )}
+        </View>
         <Text style={styles.sub} numberOfLines={1}>
           {subText(folder, hidden)}
         </Text>
@@ -101,10 +111,11 @@ const styles = StyleSheet.create({
   // already established here, just larger.
   card: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderWidth: 1,
+    // Material 3 on Android: a tinted surface with no outline.
+    backgroundColor: IS_IOS ? colors.card : material.containerLow,
+    borderWidth: IS_IOS ? 1 : 0,
     borderColor: colors.line,
-    borderRadius: 10.64,
+    borderRadius: IS_IOS ? 14 : 16,
     paddingVertical: 6.83,
     paddingHorizontal: 7.62,
     flexDirection: "row",
@@ -134,19 +145,19 @@ const styles = StyleSheet.create({
   },
   rowIcon: { width: 36, height: 36 },
   pulseRing: { position: "absolute", top: -2, left: -2, right: -2, bottom: -2, borderRadius: 8.8, borderWidth: 2 },
+  nameRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   spotlightBadge: {
-    position: "absolute",
-    top: -7,
-    right: -7,
+    flexShrink: 0,
     backgroundColor: colors.teal,
     paddingHorizontal: 5,
-    paddingVertical: 2,
+    paddingVertical: 1.5,
     borderRadius: 999,
   },
   spotlightBadgeFestival: { backgroundColor: colors.gold },
-  spotlightBadgeText: { fontFamily: fonts.bodyBold, fontSize: 6.5, color: "#fff", letterSpacing: 0.3 },
+  spotlightBadgeText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.3 },
   meta: { flex: 1, minWidth: 0 },
   name: {
+    flexShrink: 1,
     fontFamily: fonts.bodyBold,
     fontSize: 10.98,
     color: colors.navy2,
