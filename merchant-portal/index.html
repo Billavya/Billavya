@@ -241,8 +241,10 @@
   .pb-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
   .pb-goal { font: 700 12px "Inter", sans-serif; color: var(--teal-dark); }
   .pb-card h3 { font-family: "Sora", sans-serif; font-size: 17px; margin: 3px 0 0; }
-  .pb-offer { display: flex; gap: 14px; align-items: center; background: var(--teal-tint); border-radius: 12px; padding: 13px 15px; }
-  .pb-pct { font: 800 19px/1.05 "Sora", sans-serif; color: var(--navy); flex: none; width: 58px; }
+  .pb-offer { display: grid; grid-template-columns: 58px 1fr; gap: 11px 14px; align-items: center; background: var(--teal-tint); border-radius: 12px; padding: 13px 15px; }
+  .pb-pct { font: 800 19px/1.05 "Sora", sans-serif; color: var(--navy); }
+  .pb-offer .pb-terms { font-weight: 700; }
+  .pb-who { grid-column: 1 / -1; border-top: 1px solid #F3D3B8; padding-top: 10px; }
   .pb-offer b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--navy); }
   .pb-offer p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--navy); }
   .pb-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-top: auto; }
@@ -2265,9 +2267,16 @@
 
   /** The line the customer reads on the offer. "over $60" is also read by the
    *  till logic as the minimum bill, so keep that wording. */
-  function offerDesc(t, minSpend, symbol) {
+  function offerDesc(t, minSpend, symbol, cap, untilMs) {
     if (!t.offerText) return "Automated " + t.label + " campaign match";
-    return t.offerText + (minSpend ? " On bills over " + symbol + minSpend + "." : "");
+    return t.offerText + " " + offerTerms(minSpend, symbol, cap, untilMs);
+  }
+  /** The offer statement: shown on the campaign card, in the review step and
+   *  to the customer in the app, next to the "7% OFF" headline. */
+  function offerTerms(minSpend, symbol, cap, untilMs) {
+    return "Up to " + symbol + Number(cap).toLocaleString("en-US") + " off." +
+      (minSpend ? " On bills over " + symbol + Number(minSpend).toLocaleString("en-US") + "." : "") +
+      " Valid until " + new Date(untilMs).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + ".";
   }
 
   async function pushOffers(matchedIds, selectedCriteria, merchantData, t, discountCode, validUntil) {
@@ -2293,7 +2302,7 @@
         folder: merchantData.category,
         pct: pct + "% OFF",
         merchant: merchantData.businessName,
-        desc: offerDesc(t, minSpend, currencySymbol(merchantData.country || "India")),
+        desc: offerDesc(t, minSpend, currencySymbol(merchantData.country || "India"), capAmount, expMs),
         exp: expLabel,
         campaignTier: t.key,
         criterion: criterionSummary,
@@ -2371,7 +2380,7 @@
     $("preview-summary").innerHTML =
       "<div><b>" + t.label + "</b> tier — " + DURATION_OPTIONS[s.duration] + "</div>" +
       "<div>Price: <span class=\"mono\">" + priceText + "</span></div>" +
-      (t.offerText ? "<div>Customers will see: " + escapeHtml(offerDesc(t, extractMinSpend(selectedCriteria, t), ctx.symbol)) + "</div>" : "");
+      (t.offerText ? "<div>Customers will see: " + selectedCriteria[0].discountPct + "% OFF. " + escapeHtml(offerDesc(t, extractMinSpend(selectedCriteria, t), ctx.symbol, selectedCriteria[0].capAmount, new Date(s.validUntil + "T23:59:59").getTime())) + "</div>" : "");
     $("preview-criteria").innerHTML = selectedCriteria.map((c) =>
       '<div class="qb-sample-row"><b>' + c.label + '</b> — ' + c.value +
         ' · ' + c.discountPct + '% off' +
@@ -3177,7 +3186,7 @@
       say: "Thanks for shopping with us. Here's a saving on your next visit.",
       who: "Still came in the last {REC}, but with {VDC} than in the 3 months before." },
     { id: "aisle-drop", goal: "win", name: "Win back an aisle", use: [["CFL", "Fresh Produce"]], pct: 7, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
-      say: "Take another look at our {aisle} this week and save on your whole shop.",
+      say: "Take another look at our {aisle} and save on your whole shop.",
       who: "Used to buy {aisle} from you regularly, and now buy it much less often." },
     { id: "early-days", goal: "new", name: "Turn a first visit into a habit", use: [["SLO", "2 visits in 6 weeks"]], pct: 10, cap: pbAmt(10, 100), min: pbAmt(30, 400), weeks: 2,
       say: "It was good to meet you. Here's a saving on your next shop with us.",
@@ -3186,7 +3195,7 @@
       say: "There's more to our store than {aisle}. Have a look around and save on your whole shop.",
       who: "First came in the last 3 months, and have bought only {aisle}." },
     { id: "spend-save", goal: "basket", name: "Spend more, save more", use: [["REC", "3 months"]], pct: 5, cap: pbAmt(10, 100), min: pbAmt(100, 1500), weeks: 1,
-      say: "Stock up this week and save on the whole bill.",
+      say: "Stock up and save on the whole bill.",
       who: "Everyone who shopped with you in the last {REC}." },
     { id: "top-up", goal: "basket", name: "Turn quick trips into a full shop", use: [["TUP", pbAmt(40, 500)]], pct: 8, cap: pbAmt(10, 100), min: pbAmt(60, 750), weeks: 2,
       say: "Do the full shop in one go and save on the whole bill.",
@@ -3195,13 +3204,13 @@
       say: "Did you know we stock {aisle} too? Make it one less stop and save on your whole shop.",
       who: "Came {FRQ} or more times in 3 months, but have never bought {aisle} from you." },
     { id: "restock", goal: "time", name: "Running-low reminder", use: [["RST", "Dairy & Eggs"]], pct: 5, cap: pbAmt(5, 50), min: pbAmt(0, 0), weeks: 1,
-      say: "Running low on {aisle}? Pick them up this week and save on your whole shop.",
+      say: "Running low on {aisle}? Pick them up and save on your whole shop.",
       who: "Buy {aisle} from you on a regular rhythm, and are now overdue." },
     { id: "weekday", goal: "time", name: "Move weekend shoppers to a quiet weekday", use: [["WKD", "3 months"]], pct: 8, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
       say: "Skip the weekend queue. Pop in on a weekday and save on your shop.",
       who: "Shopped only on weekends for the last {WKD}." },
     { id: "evening", goal: "time", name: "Dinner on the way home", use: [["EVE", "6 p.m."]], pct: 8, cap: pbAmt(6, 60), min: pbAmt(0, 0), weeks: 1,
-      say: "Dinner on the way home? Pick up something fresh tonight and save on your shop.",
+      say: "Dinner on the way home? Pick up something fresh and save on your shop.",
       who: "Do most of their shopping after {EVE}" },
     { id: "season", goal: "time", name: "Festival and holiday shop", use: [["REC", "6 months"]], pct: 10, cap: pbAmt(15, 200), min: pbAmt(80, 1200), weeks: 1,
       say: "Getting ready to celebrate? Do your holiday shop with us and save on the whole bill.",
@@ -3219,7 +3228,7 @@
       say: "Thanks for choosing us more often. Here's something back.",
       who: "Spent more in the last 3 months than in the 3 before, with {GRW}." },
     { id: "aisle-fans", goal: "loyal", name: "Reward an aisle's regulars", use: [["CAT", "Fresh Produce"], ["FRQ", "6"]], pct: 6, cap: pbAmt(8, 80), min: pbAmt(0, 0), weeks: 2,
-      say: "Our {aisle} is stocked up and ready for you. Save on your whole shop this week.",
+      say: "Our {aisle} is stocked up and ready for you. Save on your whole shop.",
       who: "Came {FRQ} or more times in 3 months and buy {aisle} from you." },
   ];
   // Rules that need something the till or the receipts can't do yet. Listed so
@@ -3285,7 +3294,7 @@
       var goal = PB_GOALS.find(function (g) { return g[0] === p.goal; })[1];
       return '<article class="pb-card" id="pb-' + p.id + '">' +
         '<div><span class="pb-goal">' + goal + "</span><h3>" + p.name + "</h3></div>" +
-        '<div class="pb-offer"><span class="pb-pct"><span data-pb-pct></span>% OFF</span><div><b>Who gets it</b><p data-pb-who></p></div></div>' +
+        '<div class="pb-offer"><span class="pb-pct"><span data-pb-pct></span>% OFF</span><p class="pb-terms" data-pb-terms></p><div class="pb-who"><b>Who gets it</b><p data-pb-who></p></div></div>' +
         '<div class="pb-set">' +
           p.use.map(function (u) {
             var c = all.find(function (x) { return x.code === u[0]; });
@@ -3320,8 +3329,11 @@
       return typeof u[1] === "object" ? pbMoney(v) : v.replace(/^Top/, "top");
     }).replace("last 1 month", "last month");
   }
+  /** Last day of an offer launched today. */
+  function pbEnd(weeks) { var d = new Date(); d.setDate(d.getDate() + weeks * 7); return d; }
   function pbRefresh(p, card) {
     card.querySelector("[data-pb-pct]").textContent = Number(pbGet(card, "pct")) || 0;
+    card.querySelector("[data-pb-terms]").textContent = offerTerms(Number(pbGet(card, "min")) || 0, currencySymbol(pbCountry), Number(pbGet(card, "cap")) || 0, pbEnd(Number(pbGet(card, "weeks"))).getTime());
     card.querySelector("[data-pb-who]").textContent = pbText(p, card, p.who);
     card.querySelector("[data-pb-cost]").textContent = pbMoney(pbRate() * p.use.length * Number(pbGet(card, "weeks")));
   }
@@ -3350,8 +3362,7 @@
     }
     s.duration = weeks - 1;
     if (min) s.manual.push("Minimum bill: " + pbMoney(min));
-    var end = new Date();
-    end.setDate(end.getDate() + weeks * 7);
+    var end = pbEnd(weeks);
     s.validUntil = end.getFullYear() + "-" + String(end.getMonth() + 1).padStart(2, "0") + "-" + String(end.getDate()).padStart(2, "0");
     var selectedCriteria = t.criteria.map(function (c, i) {
       return { label: c.label, value: optionLabel(c, s, i), active: !!s.selected[i], discountPct: s.discountPct[i], capAmount: s.capAmt[i], criterion: c };
