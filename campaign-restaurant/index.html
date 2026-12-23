@@ -235,6 +235,8 @@
   // as asked. `merchant` only lives in memory for the current page load.
   // ---------------------------------------------------------------------
   let merchant = null;
+  // Back or Forward can bring this page back still signed in, so start fresh.
+  window.addEventListener("pageshow", (e) => { if (e.persisted && merchant) window.location.reload(); });
 
   function showTab(which) {
     $("tab-signin").classList.toggle("on", which === "signin");

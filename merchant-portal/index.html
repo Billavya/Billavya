@@ -989,6 +989,7 @@
                 const { getAuth, signInWithCustomToken } = await import(
                   "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js"
                 );
+                await authEnding; // a sign-out still finishing must not undo this sign-in
                 await signInWithCustomToken(getAuth(), body.token);
               } catch (e) {
                 console.warn("Custom-token exchange failed; continuing unauthenticated.", e);
@@ -1095,8 +1096,23 @@
     $("chooser-wrap").hidden = false;
   });
 
-  $("signout-btn").addEventListener("click", () => {
-    pbForgetCart();
+  // ---- Ending a session. A merchant stays signed in through a refresh and
+  // the trip to Stripe and back. Leaving the page any other way signs them out,
+  // so pressing Back later, perhaps on a shared computer, shows the sign-in form.
+  const TO_CHECKOUT_KEY = "gin_to_checkout";
+  var authEnding = Promise.resolve();
+  function takeCheckoutTrip() {
+    try {
+      const at = Number(sessionStorage.getItem(TO_CHECKOUT_KEY));
+      sessionStorage.removeItem(TO_CHECKOUT_KEY);
+      return at > 0 && Date.now() - at < 30 * 60 * 1000;
+    } catch (e) { return false; }
+  }
+  $("signout-btn").addEventListener("click", () => { pbForgetCart(); endSession(); });
+  function endSession() {
+    authEnding = import("https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js")
+      .then(async ({ getAuth, signOut }) => { const a = getAuth(); await a.authStateReady(); await signOut(a); })
+      .catch(() => {});
     merchant = null;
     try { sessionStorage.removeItem(MERCHANT_SESSION_KEY); } catch (e) {}
     $("header-signed-in").hidden = true;
@@ -1111,6 +1127,18 @@
     $("si-id").value = ""; $("si-pass").value = "";
     $("si-msg").textContent = ""; $("si-msg").className = "msg";
     showTab("signin");
+  }
+  function endSessionAfterLeaving() {
+    endSession();
+    $("pm-overlay").hidden = $("sr-overlay").hidden = $("preview-overlay").hidden = true;
+    if ($("pb-cart").open) $("pb-cart").close();
+    $("si-msg").textContent = "You were signed out because you left this page. Sign in again to continue.";
+  }
+  // Back or Forward can bring this page back exactly as it was, still signed in.
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted || !merchant) return;
+    if (takeCheckoutTrip()) { $("sr-continue").disabled = false; $("sr-continue").textContent = "Continue to payment"; }
+    else endSessionAfterLeaving();
   });
 
   // ---------------------------------------------------------------------
@@ -2735,6 +2763,7 @@
         });
         const json = await res.json();
         if (!res.ok || !json.url) throw new Error(json.error || "Could not start checkout.");
+        sessionStorage.setItem(TO_CHECKOUT_KEY, String(Date.now()));
         window.location.href = json.url; // on to Stripe's hosted Checkout page
       } catch (e) {
         console.error("Campaign checkout failed:", e);
@@ -2903,7 +2932,10 @@
   (function restoreMerchantSession() {
     try {
       const raw = sessionStorage.getItem(MERCHANT_SESSION_KEY);
-      if (raw) enterPortal(JSON.parse(raw));
+      const nav = performance.getEntriesByType("navigation")[0];
+      const fromCheckout = takeCheckoutTrip();
+      if (raw && (fromCheckout || (nav && nav.type === "reload"))) enterPortal(JSON.parse(raw));
+      else if (raw) endSessionAfterLeaving();
     } catch (e) {}
   })();
 
