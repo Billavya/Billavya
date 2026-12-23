@@ -228,6 +228,9 @@
   /* ---- ready-made grocery campaigns ---- */
   .pb-wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 60px; }
   .pb-wrap h1 { font-family: "Sora", sans-serif; font-size: 26px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+  .pb-viewonly { margin: 0 0 18px; padding: 12px 16px; border: 1px solid #F0C9A6; border-radius: 12px; background: #FFEEDF; color: #4A1620; font-weight: 600; font-size: 14px; line-height: 1.5; }
+  .pb-viewonly[hidden] { display: none; }
+  .pb-use:disabled { background: #EFEAE0; color: #6B5358; cursor: default; }
   .pb-lead { color: var(--muted); font-size: 14.5px; line-height: 1.6; max-width: 62ch; margin: 0 0 22px; }
   .pb-first { background: var(--navy); color: #fff; border-radius: 16px; padding: 20px 22px; margin-bottom: 24px; }
   .pb-first h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 12px; color: #fff; }
@@ -570,6 +573,7 @@
   <div class="back-row"><button class="back-link" id="back-to-chooser-pb" type="button">&larr; <span id="pb-back-label">Build your own instead</span></button></div>
   <h1 id="pb-title"></h1>
   <p class="pb-lead" id="pb-lead"></p>
+  <p class="pb-viewonly" id="pb-viewonly" hidden></p>
   <section class="pb-first" aria-label="Where to start">
     <h2>New to this? Run these three first, in this order</h2>
     <ol id="pb-first"></ol>
@@ -3365,8 +3369,13 @@
   function pbMoney(n) { return currencySymbol(pbCountry) + Number(n).toLocaleString(); }
   function pbRate() { return CUSTOM_PER_CRITERION_WEEKLY[pbCountry]; }
 
+  /** A signed-in merchant can read the other category's campaigns, not launch them. */
+  function pbViewOnly() { return !!merchant && merchant.category !== pbCat; }
   function openPlaybook(m, category) {
     pbUseSet(category);
+    var kind = function (c) { return { Food: "restaurant", Groceries: "grocery" }[c] || c; };
+    $("pb-viewonly").hidden = !pbViewOnly();
+    if (pbViewOnly()) $("pb-viewonly").textContent = "You're signed in to a " + kind(merchant.category) + " account, so these " + kind(category) + " campaigns are view only. To launch one, sign out and use a " + kind(category) + " account.";
     var set = PB_SETS[category];
     $("pb-title").textContent = set.title;
     $("pb-lead").textContent = "Each one picks the right " + set.shoppers + " from their past receipts, says one thing to them, and caps the discount on every bill. Fill in the boxes to suit your " + (category === "Food" ? "restaurant." : "store.");
@@ -3414,7 +3423,7 @@
           '<label>Runs for<select data-pb="weeks">' + DURATION_OPTIONS.map(function (o, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === p.weeks ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>" +
         "</div>" +
         '<div class="pb-foot"><span class="pb-cost"><b data-pb-cost></b> to run</span>' +
-          '<button type="button" class="pb-use" data-pb-use="' + p.id + '">' + (merchant ? "Review and launch" : "Sign in to use") + "</button></div>" +
+          '<button type="button" class="pb-use" data-pb-use="' + p.id + '"' + (pbViewOnly() ? " disabled" : "") + ">" + (pbViewOnly() ? "View only" : merchant ? "Review and launch" : "Sign in to use") + "</button></div>" +
         '<div class="pb-msg" role="alert"></div>' +
       "</article>";
     }).join("");
@@ -3506,10 +3515,10 @@
     pbRefresh(p, card);
   });
   // Shareable view of the campaigns, no sign-in needed to read them.
-  (function () {
-    var category = { "#grocery-campaigns": "Groceries", "#restaurant-campaigns": "Food" }[window.location.hash];
-    if (category && (!merchant || merchant.category === category)) openPlaybook(merchant, category);
-  })();
+  var PB_LINKS = { "#grocery-campaigns": "Groceries", "#restaurant-campaigns": "Food" };
+  if (PB_LINKS[window.location.hash]) openPlaybook(merchant, PB_LINKS[window.location.hash]);
+  // Following a campaigns link on an already open page changes only the hash.
+  window.addEventListener("hashchange", function () { if (PB_LINKS[window.location.hash]) window.location.reload(); });
 </script>
 </body>
 </html>
