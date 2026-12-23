@@ -21,11 +21,11 @@
   body { margin: 0; background: var(--app-bg); color: var(--ink); font-family: "Inter", -apple-system, system-ui, sans-serif; padding: 36px 20px 64px; }
   .wrap { max-width: 1640px; margin: 0 auto; }
 
-  /* --logo is the height of the GiN letters: 40px on desktop, 32px on phones,
-     so the i inside the G stays readable. The words share the baseline. */
+  /* --logo is the height of the GiN letters: 40px on desktop, 28px on phones.
+     The words share the baseline. */
   .brand { --logo: 40px; display: flex; align-items: baseline; gap: 9px; font-size: clamp(15px, 4.9vw, 28px); line-height: 1; }
-  .brand-mark { width: calc(var(--logo) * 1.955); height: var(--logo); position: relative; top: calc(var(--logo) * .02); display: block; flex: none; }
-  @media (max-width: 640px) { .brand { --logo: 32px; } }
+  .brand-mark { width: calc(var(--logo) * 2.257); height: var(--logo); position: relative; top: calc(var(--logo) * .02); display: block; flex: none; }
+  @media (max-width: 640px) { .brand { --logo: 28px; } }
   .brand-name { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 1em; color: #4A1620; white-space: nowrap; }
   /* White band edge to edge; the shadow is clipped, so it can't cause sideways scrolling. */
   .brand { margin: -36px 0 28px; padding: 16px 0; background: #fff; box-shadow: 0 0 0 100vmax #fff, 0 1px 0 100vmax var(--line); clip-path: inset(0 -100vmax -1px); }
@@ -144,7 +144,7 @@
 <body>
 <div class="wrap">
   <div class="brand">
-    <img class="brand-mark" src="../shared/gin-logo-header.svg" width="78" height="40" alt="GiN" />
+    <img class="brand-mark" src="../shared/gin-wordmark.svg" width="90" height="40" alt="GiN" />
     <span class="brand-name">for Merchants · Groceries</span>
   </div>
 
