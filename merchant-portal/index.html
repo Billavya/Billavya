@@ -7,7 +7,7 @@
 <title>GiN for Merchants</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@800&family=Sora:wght@600;700;800&display=swap" />
 <style>
   :root {
     /* GiN brand palette, Dec 2026: same maroon, orange, gold and cream as the
@@ -27,16 +27,17 @@
 
   /* ---- shared header — solid ink bar, not a pale strip, so the richest
      color on the page is the very first thing anyone sees ---- */
-  header.site-header { background: var(--app-bg); border-bottom: 1px solid var(--line); }
+  header.site-header { background: #fff; border-bottom: 1px solid var(--line); }
   .site-header-in { max-width: 1400px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 10px; }
-  .brand { display: flex; align-items: center; gap: 9px; }
-  .brand-mark { width: 56px; height: 34px; display: block; flex: none; }
-  .brand-name { font-family: "Sora", sans-serif; font-weight: 800; font-size: 18px; color: #4A1620; }
+  /* "GiN for Merchants" reads as one line: the logo's letters and the words
+     share a height, a baseline and a rounded face. Sized by font-size alone. */
+  .brand { display: flex; align-items: baseline; gap: .2em; font-size: 30px; line-height: 1; }
+  .brand-mark { width: 1.415em; height: .864em; position: relative; top: .079em; display: block; flex: none; }
+  .brand-name { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .header-right b { color: #4A1620; }
   .cat-badge { font: 800 10px "Inter", sans-serif; text-transform: uppercase; letter-spacing: .04em; padding: 5px 9px; border-radius: 999px; background: var(--teal-tint); color: var(--teal-dark); }
   .signout-btn { border: 1.5px solid var(--line); background: var(--card); color: #4A1620; font: 700 12px "Inter", sans-serif; padding: 8px 14px; border-radius: 9px; cursor: pointer; }
-  .site-header .brand-name { white-space: nowrap; }
   @media (max-width: 640px) {
     .site-header-in { flex-wrap: wrap; }
     .header-right { margin-left: 0; width: 100%; }

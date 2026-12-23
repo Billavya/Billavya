@@ -6,7 +6,7 @@
 <title>GiN Customer Survey</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@800&family=Sora:wght@600;700;800&display=swap" />
 <style>
   :root {
     /* GiN brand palette: matches the app icon and avyayasolutionscorp.com. */
@@ -20,10 +20,13 @@
   [hidden] { display: none !important; }
   body { min-height: 100vh; display: flex; flex-direction: column; }
 
-  header { background: var(--app-bg); border-bottom: 1px solid var(--line); }
+  header { background: #fff; border-bottom: 1px solid var(--line); }
   .header-in { max-width: 640px; margin: 0 auto; padding: 16px 20px; display: flex; align-items: center; gap: 10px; }
-  .brand-mark { width: 56px; height: 34px; display: block; flex: none; }
-  .brand-name { font-family: "Sora", sans-serif; font-weight: 800; font-size: 16px; color: var(--navy2); }
+  /* "GiN for Merchants" reads as one line: the logo's letters and the words
+     share a height, a baseline and a rounded face. Sized by font-size alone. */
+  .brand { display: flex; align-items: baseline; gap: .2em; font-size: 28px; line-height: 1; }
+  .brand-mark { width: 1.415em; height: .864em; position: relative; top: .079em; display: block; flex: none; }
+  .brand-name { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .header-link { margin-left: auto; font: 700 12px "Inter", sans-serif; color: var(--teal-dark); background: var(--teal-tint); border: none; padding: 8px 13px; border-radius: 999px; cursor: pointer; }
 
   main { flex: 1; max-width: 640px; margin: 0 auto; width: 100%; padding: 24px 20px 50px; display: flex; flex-direction: column; }
@@ -108,8 +111,10 @@
 
 <header>
   <div class="header-in">
-    <img class="brand-mark" src="../shared/gin-logo.svg" width="56" height="34" alt="GiN" />
-    <span class="brand-name">Survey</span>
+    <div class="brand">
+      <img class="brand-mark" src="../shared/gin-logo.svg" width="56" height="34" alt="GiN" />
+      <span class="brand-name">Survey</span>
+    </div>
     <button class="header-link" id="toggle-view">View live results</button>
   </div>
 </header>
