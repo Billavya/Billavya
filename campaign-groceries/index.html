@@ -3,43 +3,38 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/svg+xml" href="../shared/gin-mark.svg" />
 <title>Reach Your Grocery Customers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" />
 <style>
   :root {
-    --navy: #0B2545; --navy2: #13293D; --teal: #00C2A8; --teal-dark: #038C7F; --teal-tint: #E3F7F3;
-    --amber: #F59E0B; --amber-dark: #92400E; --amber-tint: #FEF3C7;
+    /* GiN brand palette: matches the app icon and avyayasolutionscorp.com. */
+    --navy: #4A1620; --navy2: #4A1620; --teal: #FF7A1A; --teal-dark: #A8440A; --teal-tint: #FFEEDF;
+    --amber: #8A5F10; --amber-dark: #5E3F08; --amber-tint: #FBF0DC;
     --green: #16A34A; --green-tint: #DCFCE7; --red: #DC2626; --red-tint: #FEF2F2;
-    --app-bg: #F3F6F8; --card: #FFFFFF; --line: #E5EBED; --muted: #5B6B7C; --muted2: #8B98A6;
+    --app-bg: #F7F4EF; --card: #FFFFFF; --line: #DCD5C4; --muted: #6B5358; --muted2: #7D686B;
     --ink: var(--navy2);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --app-bg: #0E1720; --card: #16212C; --line: #263241; --muted: #9AABBB; --muted2: #7A8998; --navy2: #E7EEF4; --ink: #E7EEF4;
-    }
-  }
-  :root[data-theme="dark"] {
-    --app-bg: #0E1720; --card: #16212C; --line: #263241; --muted: #9AABBB; --muted2: #7A8998; --navy2: #E7EEF4; --ink: #E7EEF4;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--app-bg); color: var(--ink); font-family: "Inter", -apple-system, system-ui, sans-serif; padding: 36px 20px 64px; }
   .wrap { max-width: 1640px; margin: 0 auto; }
 
   .brand { display: flex; align-items: center; gap: 8px; margin-bottom: 18px; }
-  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--navy); display: flex; align-items: center; justify-content: center; }
+  .brand-mark { width: 32px; height: 32px; border-radius: 9px; display: block; flex: none; }
   .brand-name { font-family: "Sora", sans-serif; font-weight: 700; font-size: 15px; color: var(--navy2); }
+  .brand-name span { color: #FF7A1A; }
 
   h1 { font-family: "Sora", sans-serif; font-weight: 700; font-size: 25px; color: var(--navy2); margin: 0 0 6px; text-wrap: balance; }
   .sub { font-size: 13px; line-height: 1.6; color: var(--muted); max-width: 62ch; margin: 0 0 18px; }
 
   /* ---- Auth gate ---- */
   .auth-wrap { display: flex; justify-content: center; padding: 24px 0 8px; }
-  .auth-card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: 0 24px 60px -30px rgba(11,37,69,.35); }
+  .auth-card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: 0 24px 60px -30px rgba(74,22,32,.35); }
   .auth-tabs { display: flex; gap: 6px; background: var(--app-bg); border-radius: 11px; padding: 4px; margin-bottom: 18px; }
   .auth-tab { flex: 1; border: none; background: none; padding: 9px 0; border-radius: 8px; font: 700 12px "Inter", sans-serif; color: var(--muted); }
-  .auth-tab.on { background: var(--card); color: var(--navy); box-shadow: 0 2px 6px rgba(11,37,69,.12); }
+  .auth-tab.on { background: var(--card); color: var(--navy); box-shadow: 0 2px 6px rgba(74,22,32,.12); }
   .auth-card h2 { margin: 0 0 4px; font-family: "Sora", sans-serif; font-size: 16px; color: var(--navy2); }
   .auth-sub { margin: 0 0 16px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
   .auth-field { margin-bottom: 12px; }
@@ -54,7 +49,7 @@
   .signed-in-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--teal-tint); border: 1px solid var(--teal); border-radius: 12px; padding: 10px 14px; margin-bottom: 18px; font-size: 12px; color: var(--teal-dark); }
   .signed-in-bar b { color: var(--navy); }
   .signed-in-bar span { color: var(--teal-dark); opacity: .8; }
-  .signed-in-bar button { margin-left: auto; border: none; background: rgba(3,140,127,.14); color: var(--teal-dark); font: 700 11px "Inter", sans-serif; padding: 7px 12px; border-radius: 9px; }
+  .signed-in-bar button { margin-left: auto; border: none; background: rgba(168,68,10,.14); color: var(--teal-dark); font: 700 11px "Inter", sans-serif; padding: 7px 12px; border-radius: 9px; }
 
   /* ---- Campaign builder (same structure as the Food version) ---- */
   #sections { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding-bottom: 10px; margin-top: 22px; }
@@ -145,15 +140,8 @@
 <body>
 <div class="wrap">
   <div class="brand">
-    <div class="brand-mark">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-        <rect x="3" y="3" width="8" height="8" rx="1.5" stroke="#fff" stroke-width="2"/>
-        <rect x="13" y="3" width="8" height="8" rx="1.5" stroke="#fff" stroke-width="2"/>
-        <rect x="3" y="13" width="8" height="8" rx="1.5" stroke="#fff" stroke-width="2"/>
-        <path d="M15 17h6M18 14v6" stroke="#00C2A8" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-    </div>
-    <span class="brand-name">Avyaya for Merchants · Groceries</span>
+    <img class="brand-mark" src="../shared/gin-mark.svg" width="32" height="32" alt="GiN logo" />
+    <span class="brand-name">G<span>i</span>N for Merchants · Groceries</span>
   </div>
 
   <div class="auth-wrap" id="auth-wrap">
@@ -369,7 +357,7 @@
     return '<svg width="11" height="11" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
 
-  var TEAL = "#038C7F";
+  var TEAL = "#A8440A";
 
   var BASIC_CRITERIA = [
     { label: "Reach the shoppers in radius", icon: "pin", options: ["1 km", "2 km", "5 km", "10 km", "25 km", "50 km"] },
@@ -395,9 +383,9 @@
   var DURATION_OPTIONS = ["1 week", "2 weeks", "3 weeks", "4 weeks"];
 
   var TIERS = [
-    { key: "basic", label: "Basic", criteria: BASIC_CRITERIA.slice(), filters: false, accent: "#00C2A8", tint: "#E3F7F3", ink: "#038C7F" },
-    { key: "standard", label: "Standard", criteria: BASIC_CRITERIA.concat(STANDARD_EXTRA), filters: true, accent: "#0B2545", tint: "#EAF1FF", ink: "#0B2545" },
-    { key: "premium", label: "Premium", criteria: BASIC_CRITERIA.concat(STANDARD_EXTRA, PREMIUM_EXTRA), filters: true, accent: "#F59E0B", tint: "#FEF3C7", ink: "#92400E" }
+    { key: "basic", label: "Basic", criteria: BASIC_CRITERIA.slice(), filters: false, accent: "#C2500A", tint: "#FFEEDF", ink: "#A8440A" },
+    { key: "standard", label: "Standard", criteria: BASIC_CRITERIA.concat(STANDARD_EXTRA), filters: true, accent: "#4A1620", tint: "#F5E9EB", ink: "#4A1620" },
+    { key: "premium", label: "Premium", criteria: BASIC_CRITERIA.concat(STANDARD_EXTRA, PREMIUM_EXTRA), filters: true, accent: "#8A5F10", tint: "#FBF0DC", ink: "#5E3F08" }
   ];
 
   var state = {};
@@ -594,7 +582,7 @@
 
   function buildSubmissionEmail(t, s, selectedCriteria) {
     const lines = [
-      "New campaign submission — Avyaya for Merchants",
+      "New campaign submission — GiN for Merchants",
       "",
       "Business: " + merchant.businessName,
       "Category: Groceries",

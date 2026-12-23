@@ -3,42 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="../shared/gin-mark.svg" />
 <title>Food Category Parameters — GiN</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
   :root{
-    --bg:#FAF6EF; --surface:#FFFFFF; --surface-2:#F3ECDF;
-    --ink:#1D1711; --muted:#6E6356; --border:#E7DECE;
-    --accent:#C06A1E; --accent-ink:#5A3613;
-    --teal:#2C6C5E; --teal-ink:#163B32;
+    --bg:#F7F4EF; --surface:#FFFFFF; --surface-2:#F3ECDF;
+    --ink:#4A1620; --muted:#6B5358; --border:#DCD5C4;
+    --accent:#C2500A; --accent-ink:#7A3208;
+    --teal:#4A1620; --teal-ink:#4A1620;
     --good:#2F7A52; --good-bg:#E4F2E9;
     --bad:#AE4B3F; --bad-bg:#F6E7E4;
     --chip-bg:#F0E6D4;
-    --shadow: 0 1px 2px rgba(29,23,17,.06), 0 8px 24px -12px rgba(29,23,17,.18);
+    --shadow: 0 1px 2px rgba(74,22,32,.06), 0 8px 24px -12px rgba(74,22,32,.18);
   }
-  @media (prefers-color-scheme: dark){
-    :root:not([data-theme="light"]){
-      --bg:#15110D; --surface:#1D170F; --surface-2:#241D14;
-      --ink:#F3ECDE; --muted:#AFA390; --border:#39301F;
-      --accent:#E8913F; --accent-ink:#FBD9AE;
-      --teal:#5FA792; --teal-ink:#BFE4D7;
-      --good:#6FBE8F; --good-bg:#1B3327;
-      --bad:#E2897C; --bad-bg:#3A1F1B;
-      --chip-bg:#2B2316;
-      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 28px -14px rgba(0,0,0,.6);
-    }
-  }
-  :root[data-theme="dark"]{
-    --bg:#15110D; --surface:#1D170F; --surface-2:#241D14;
-    --ink:#F3ECDE; --muted:#AFA390; --border:#39301F;
-    --accent:#E8913F; --accent-ink:#FBD9AE;
-    --teal:#5FA792; --teal-ink:#BFE4D7;
-    --good:#6FBE8F; --good-bg:#1B3327;
-    --bad:#E2897C; --bad-bg:#3A1F1B;
-    --chip-bg:#2B2316;
-    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 28px -14px rgba(0,0,0,.6);
-  }
-
   *{box-sizing:border-box;}
   html,body{margin:0; padding:0;}
   body{

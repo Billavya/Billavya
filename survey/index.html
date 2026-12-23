@@ -1,26 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta charset="utf-8" />
+<link rel="icon" type="image/svg+xml" href="../shared/gin-mark.svg" />
 <title>GiN Customer Survey</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" />
 <style>
   :root {
-    --navy: #0B2545; --navy2: #13293D; --teal: #00C2A8; --teal-dark: #038C7F; --teal-tint: #E3F7F3;
-    --gold: #FDB515; --gold-dark: #92670A; --gold-tint: #FFF6E0;
-    --app-bg: #F3F6F8; --card: #FFFFFF; --line: #E5EBED; --muted: #5B6B7C; --muted2: #8B98A6;
+    /* GiN brand palette: matches the app icon and avyayasolutionscorp.com. */
+    --navy: #4A1620; --navy2: #4A1620; --teal: #FF7A1A; --teal-dark: #A8440A; --teal-tint: #FFEEDF;
+    --gold: #FDB515; --gold-dark: #8A5F10; --gold-tint: #FBF0DC;
+    --app-bg: #F7F4EF; --card: #FFFFFF; --line: #DCD5C4; --muted: #6B5358; --muted2: #7D686B;
     --red: #DC2626; --red-tint: #FEF2F2; --green: #16A34A; --green-tint: #DCFCE7;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --app-bg: #0E1720; --card: #16212C; --line: #263241; --muted: #9AABBB; --muted2: #7A8998; --navy2: #E7EEF4;
-      --teal-tint: #0F2B28; --gold-tint: #2B2308; --red-tint: #2B1414; --green-tint: #0F2416;
-    }
-  }
-  :root[data-theme="dark"] {
-    --app-bg: #0E1720; --card: #16212C; --line: #263241; --muted: #9AABBB; --muted2: #7A8998; --navy2: #E7EEF4;
-    --teal-tint: #0F2B28; --gold-tint: #2B2308; --red-tint: #2B1414; --green-tint: #0F2416;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--app-bg); color: var(--navy2); font-family: "Inter", -apple-system, system-ui, sans-serif; }
@@ -29,9 +22,9 @@
 
   header { background: var(--card); border-bottom: 1px solid var(--line); }
   .header-in { max-width: 640px; margin: 0 auto; padding: 16px 20px; display: flex; align-items: center; gap: 10px; }
-  .brand-mark { width: 32px; height: 32px; border-radius: 10px; background: var(--navy); display: flex; align-items: center; justify-content: center; flex: none; }
+  .brand-mark { width: 34px; height: 34px; border-radius: 9px; display: block; flex: none; }
   .brand-name { font-family: "Sora", sans-serif; font-weight: 800; font-size: 16px; color: var(--navy2); }
-  .brand-name span { color: var(--teal-dark); }
+  .brand-name span { color: #FF7A1A; }
   .header-link { margin-left: auto; font: 700 12px "Inter", sans-serif; color: var(--teal-dark); background: var(--teal-tint); border: none; padding: 8px 13px; border-radius: 999px; cursor: pointer; }
 
   main { flex: 1; max-width: 640px; margin: 0 auto; width: 100%; padding: 24px 20px 50px; display: flex; flex-direction: column; }
@@ -43,7 +36,7 @@
   .meta-item { display: flex; align-items: center; gap: 7px; font: 600 12px "Inter", sans-serif; color: var(--muted); }
   .meta-item b { font-family: "Sora", sans-serif; color: var(--navy2); font-size: 14px; }
   .start-btn { height: 50px; border: none; border-radius: 13px; background: var(--navy); color: #fff; font: 700 14px "Inter", sans-serif; cursor: pointer; }
-  .start-btn:active { background: #0E3059; }
+  .start-btn:active { background: #2E0D14; }
 
   /* ---- progress ---- */
   .progress-wrap { margin-bottom: 20px; }
@@ -52,7 +45,7 @@
   .progress-label { margin-top: 8px; font: 700 11px "Inter", sans-serif; color: var(--muted2); letter-spacing: 0.03em; text-transform: uppercase; }
 
   /* ---- question card ---- */
-  .qcard { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: 0 24px 60px -34px rgba(11,37,69,.35); flex: 1; display: flex; flex-direction: column; }
+  .qcard { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 24px; box-shadow: 0 24px 60px -34px rgba(74,22,32,.35); flex: 1; display: flex; flex-direction: column; }
   .qcard h2 { font-family: "Sora", sans-serif; font-size: 18px; line-height: 1.4; color: var(--navy2); margin: 0 0 18px; text-wrap: balance; }
 
   .opt-list { display: flex; flex-direction: column; gap: 9px; margin-bottom: 8px; }
@@ -72,7 +65,7 @@
     border: 1.5px solid var(--line); background: var(--app-bg); border-radius: 999px; padding: 11px 18px;
     font: 700 13px "Inter", sans-serif; color: var(--navy2); cursor: pointer;
   }
-  .chip-btn.sel { border-color: var(--teal); background: var(--teal); color: #06241F; }
+  .chip-btn.sel { border-color: var(--teal); background: var(--teal); color: #2E0D14; }
 
   .text-input {
     width: 100%; font: 500 14px "Inter", sans-serif; color: var(--navy2); background: var(--app-bg);
@@ -116,14 +109,7 @@
 
 <header>
   <div class="header-in">
-    <div class="brand-mark">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-        <rect x="3" y="3" width="8" height="8" rx="1.5" stroke="#fff" stroke-width="2"/>
-        <rect x="13" y="3" width="8" height="8" rx="1.5" stroke="#fff" stroke-width="2"/>
-        <rect x="3" y="13" width="8" height="8" rx="1.5" stroke="#fff" stroke-width="2"/>
-        <path d="M15 17h6M18 14v6" stroke="#FDB515" stroke-width="2" stroke-linecap="round"/>
-      </svg>
-    </div>
+    <img class="brand-mark" src="../shared/gin-mark.svg" width="34" height="34" alt="GiN logo" />
     <span class="brand-name">G<span>i</span>N Survey</span>
     <button class="header-link" id="toggle-view">View live results</button>
   </div>
