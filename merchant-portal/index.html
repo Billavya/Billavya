@@ -247,9 +247,14 @@
   .pb-facts { margin: 0; display: grid; gap: 9px; font-size: 13px; line-height: 1.5; }
   .pb-facts dt { font-weight: 700; color: var(--navy); }
   .pb-facts dd { margin: 0; color: var(--muted); }
-  .pb-set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: auto; align-items: end; }
-  .pb-set label { font: 600 12px "Inter", sans-serif; color: var(--muted); display: grid; gap: 5px; }
-  .pb-set input, .pb-set select { width: 100%; min-height: 42px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--app-bg); color: var(--navy); font: 700 14px "Inter", sans-serif; padding: 8px 10px; }
+  .pb-set { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: auto; }
+  .pb-set label { display: block; min-width: 0; font: 600 12px/16px "Inter", sans-serif; color: var(--muted); white-space: nowrap; }
+  /* Same box for the number fields and the menu: Safari sizes and draws a
+     native select differently, so its own styling is switched off. */
+  .pb-set input, .pb-set select { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 6px 0 0; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--app-bg); color: var(--navy); font: 700 16px/1.2 "Inter", sans-serif; text-align: left; }
+  .pb-set input { -moz-appearance: textfield; }
+  .pb-set input::-webkit-inner-spin-button, .pb-set input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .pb-set select { padding-right: 28px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234A1620' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); }
   .pb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .pb-cost { font-size: 13px; color: var(--muted); }
   .pb-cost b { font-size: 17px; color: var(--navy); }
@@ -263,7 +268,8 @@
   .pb-rules b { color: var(--navy); }
   .pb-wrap :focus-visible, #choose-playbook:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
   #choose-playbook { grid-column: 1 / -1; border-color: var(--navy); }
-  @media (max-width: 480px) { .pb-set { gap: 8px; } .pb-set input, .pb-set select { padding: 8px 6px; font-size: 13px; } }
+  @media (max-width: 480px) { .pb-set { gap: 8px; grid-template-columns: 1fr 1fr 1.25fr; } .pb-set input, .pb-set select { padding-left: 9px; } .pb-set select { padding-right: 20px; background-position: right 7px center; } }
+  @media (max-width: 359px) { .pb-set { grid-template-columns: 1fr 1fr; } .pb-set label:last-child { grid-column: 1 / -1; } }
   @media (max-width: 760px) { .pb-grid, .pb-first ol { grid-template-columns: 1fr; } .pb-wrap h1 { font-size: 22px; } }
   /* ---- post-login builder chooser ---- */
   .chooser-wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 60px; }
@@ -3246,8 +3252,8 @@
           "<div><dt>Why it works</dt><dd>" + pbFill(p, p.why) + "</dd></div>" +
           "<div><dt>Judge it by</dt><dd>" + pbFill(p, p.judge) + "</dd></div></dl>" +
         '<div class="pb-set">' +
-          '<label>Discount %<input type="number" inputmode="numeric" min="1" max="50" value="' + p.pct + '" data-pb="pct"></label>' +
-          "<label>Most off per bill (" + currencySymbol(pbCountry) + ')<input type="number" inputmode="numeric" min="1" value="' + p.cap[pbCountry] + '" data-pb="cap"></label>' +
+          '<label>Discount (%)<input type="number" inputmode="numeric" min="1" max="50" value="' + p.pct + '" data-pb="pct"></label>' +
+          "<label>Max off (" + currencySymbol(pbCountry) + ')<input type="number" inputmode="numeric" min="1" value="' + p.cap[pbCountry] + '" data-pb="cap"></label>' +
           '<label>Runs for<select data-pb="weeks">' + DURATION_OPTIONS.map(function (o, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === p.weeks ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>" +
         "</div>" +
         '<div class="pb-foot"><span class="pb-cost"><b data-pb-cost>' + pbMoney(pbRate() * p.use.length * p.weeks) + "</b> to run</span>" +
