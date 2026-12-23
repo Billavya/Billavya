@@ -21,10 +21,11 @@
   body { margin: 0; background: var(--app-bg); color: var(--ink); font-family: "Inter", -apple-system, system-ui, sans-serif; padding: 36px 20px 64px; }
   .wrap { max-width: 1640px; margin: 0 auto; }
 
-  /* "GiN for Merchants" reads as one line: the logo's letters and the words
-     share a height, a baseline and a rounded face. Sized by font-size alone. */
-  .brand { display: flex; align-items: baseline; gap: .2em; font-size: clamp(20px, 5.6vw, 28px); line-height: 1; }
-  .brand-mark { width: 1.415em; height: .864em; position: relative; top: .079em; display: block; flex: none; }
+  /* --logo is the height of the GiN letters: 32px on desktop, 26px on phones.
+     The SVG has a margin around them, hence the factors; the words share the baseline. */
+  .brand { --logo: 32px; display: flex; align-items: baseline; gap: 6px; font-size: clamp(16px, 5.2vw, 28px); line-height: 1; }
+  .brand-mark { width: calc(var(--logo) * 2.007); height: calc(var(--logo) * 1.224); position: relative; top: calc(var(--logo) * .112); display: block; flex: none; }
+  @media (max-width: 640px) { .brand { --logo: 26px; } }
   .brand-name { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 1em; color: #4A1620; white-space: nowrap; }
   /* White band edge to edge; the shadow is clipped, so it can't cause sideways scrolling. */
   .brand { margin: -36px 0 28px; padding: 16px 0; background: #fff; box-shadow: 0 0 0 100vmax #fff, 0 1px 0 100vmax var(--line); clip-path: inset(0 -100vmax -1px); }

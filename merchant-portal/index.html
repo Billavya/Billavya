@@ -29,10 +29,11 @@
      color on the page is the very first thing anyone sees ---- */
   header.site-header { background: #fff; border-bottom: 1px solid var(--line); }
   .site-header-in { max-width: 1400px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 10px; }
-  /* "GiN for Merchants" reads as one line: the logo's letters and the words
-     share a height, a baseline and a rounded face. Sized by font-size alone. */
-  .brand { display: flex; align-items: baseline; gap: .2em; font-size: 30px; line-height: 1; }
-  .brand-mark { width: 1.415em; height: .864em; position: relative; top: .079em; display: block; flex: none; }
+  /* --logo is the height of the GiN letters: 32px on desktop, 26px on phones.
+     The SVG has a margin around them, hence the factors; the words share the baseline. */
+  .brand { --logo: 32px; display: flex; align-items: baseline; gap: 6px; font-size: 34px; line-height: 1; }
+  .brand-mark { width: calc(var(--logo) * 2.007); height: calc(var(--logo) * 1.224); position: relative; top: calc(var(--logo) * .112); display: block; flex: none; }
+  @media (max-width: 640px) { .brand { --logo: 26px; font-size: 28px; } }
   .brand-name { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .header-right b { color: #4A1620; }
