@@ -22,11 +22,11 @@
 
   header { background: #fff; border-bottom: 1px solid var(--line); }
   .header-in { max-width: 640px; margin: 0 auto; padding: 16px 20px; display: flex; align-items: center; gap: 10px; }
-  /* --logo is the height of the GiN letters: 40px on desktop, 32px on phones.
+  /* --logo is the height of the GiN logo with its arc: 56px on desktop, 46px on phones.
      The words share the baseline. */
-  .brand { --logo: 40px; display: flex; align-items: baseline; gap: 9px; font-size: 34px; line-height: 1; }
-  .brand-mark { width: calc(var(--logo) * 2.332); height: var(--logo); position: relative; top: calc(var(--logo) * .027); display: block; flex: none; }
-  @media (max-width: 640px) { .brand { --logo: 32px; font-size: 28px; } }
+  .brand { --logo: 56px; display: flex; align-items: baseline; gap: 9px; font-size: 34px; line-height: 1; }
+  .brand-mark { width: calc(var(--logo) * 1.891); height: var(--logo); position: relative; top: calc(var(--logo) * .181); display: block; flex: none; }
+  @media (max-width: 640px) { .brand { --logo: min(46px, 12.2vw); font-size: 28px; } }
   .brand-name { font-family: "Nunito", sans-serif; font-weight: 800; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .header-link { margin-left: auto; font: 700 12px "Inter", sans-serif; color: var(--teal-dark); background: var(--teal-tint); border: none; padding: 8px 13px; border-radius: 999px; cursor: pointer; }
 
@@ -113,7 +113,7 @@
 <header>
   <div class="header-in">
     <div class="brand">
-      <img class="brand-mark" src="../shared/gin-wordmark.svg?v=6" width="93" height="40" alt="GiN" />
+      <img class="brand-mark" src="../shared/gin-wordmark.svg?v=7" width="106" height="56" alt="GiN" />
       <span class="brand-name">Survey</span>
     </div>
     <button class="header-link" id="toggle-view">View live results</button>
