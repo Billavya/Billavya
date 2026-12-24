@@ -3,6 +3,7 @@
 const PDFDocument = require("pdfkit");
 const { registerBrandFonts } = require("./pdfFonts");
 const { pricedCount, merchantTimeZone } = require("./campaignAudience");
+const { DAYS } = require("./subscription");
 
 const MAROON = "#4A1620", BURNT = "#A8440A", CREAM = "#F7F4EF", LINE = "#DCD5C4", MUTED = "#6B5358";
 
@@ -14,6 +15,7 @@ function orderLines(plan) {
     discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount, minBill: l.tier.minBill || 0,
     // A cart is priced campaign by campaign. Other plans have one price for everything.
     ...(plan.mode === "cart" && { weeks: l.weeks, share: (l.criteria.length * l.weeks) / total }),
+    ...(l.endsWithSubscription && { endsWithSubscription: true }),
     criteria: l.criteria.map((c) => ({ label: c.short || c.label, value: c.value })),
   }));
 }
@@ -27,13 +29,23 @@ function campaignSummary(order) {
     businessName: order.businessName, paidAtMs: order.createdAtMs, status: order.status,
     amount, currency: order.country === "Canada" ? "CAD" : "INR", symbol: order.country === "Canada" ? "$" : "₹",
     termsVersion: order.terms ? order.terms.version : null,
+    viaSubscription: !!order.viaSubscription,
     totalCustomers: results ? results.totalCustomers : null,
     lines: order.lines.map(({ share, ...l }, i) => ({
       ...l,
-      price: share === undefined ? null : Math.round(amount * share * 100) / 100,
+      price: share === undefined || order.viaSubscription ? null : Math.round(amount * share * 100) / 100,
       sent: results ? results.lines[i].sent : null,
       unsupported: results ? results.lines[i].unsupported : [],
     })),
+  };
+}
+
+/** The same shape for a subscription payment, which has no campaigns of its own. */
+function subscriptionSummary(p) {
+  return {
+    reference: "SUB-" + p.stripeSessionId.slice(-10).toUpperCase(), businessName: p.businessName, paidAtMs: p.createdAtMs, status: "sent",
+    amount: p.amountPaidSmallestUnit / 100, currency: "CAD", symbol: "$", termsVersion: p.terms.version, lines: [],
+    subscription: { days: p.periods * DAYS, startsAtMs: p.startsAtMs, endsAtMs: p.endsAtMs, endsOn: p.endsOn },
   };
 }
 
@@ -58,15 +70,18 @@ function campaignSummaryPdf(s, merchant) {
     doc.rect(0, 0, doc.page.width, 92).fill(MAROON);
     y = 26; write("GiN", L, 200, { size: 22, bold: true, color: "#FFFFFF" });
     y = 56; write("Global Invoice Network", L, 250, { size: 9, color: "#F3E4E7" });
-    y = 34; write("Payment summary", L, W, { size: 14, bold: true, color: "#FFFFFF", align: "right" });
+    y = 34; write(s.viaSubscription ? "Campaign summary" : "Payment summary", L, W, { size: 14, bold: true, color: "#FFFFFF", align: "right" });
     y = 114;
 
+    const day = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
+    const paid = s.viaSubscription ? "Included in your subscription" : `${money(s.amount)} ${s.currency}`;
     const facts = [
       ["Business", s.businessName],
       ["Reference", s.reference],
-      ["Paid on", new Date(s.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: merchantTimeZone(merchant) })],
-      ["Paid by", "Card, through Stripe"],
-      ["Amount paid", `${money(s.amount)} ${s.currency}`],
+      [s.viaSubscription ? "Launched on" : "Paid on", new Date(s.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: merchantTimeZone(merchant) })],
+      ...(s.subscription ? [["Subscription", `${s.subscription.days} days of unlimited campaigns`], ["Runs until", day(s.subscription.endsOn)]] : []),
+      ...(s.viaSubscription ? [] : [["Paid by", "Card, through Stripe"]]),
+      ["Amount paid", paid],
     ];
     for (const [k, v] of facts) {
       const last = k === "Amount paid";
@@ -107,12 +122,12 @@ function campaignSummaryPdf(s, merchant) {
 
     room(60);
     rule(); y += 10;
-    write("Total paid", L + 12, 200, { size: 12, bold: true });
-    y += write(`${money(s.amount)} ${s.currency}`, L, W - 12, { size: 12, bold: true, align: "right" }) + 16;
-    write("This is a summary of your payment, not a tax invoice." + (s.termsVersion ? ` You agreed to the GiN Campaign Terms dated ${s.termsVersion}.` : "") +
+    write(s.viaSubscription ? "Total" : "Total paid", L + 12, 200, { size: 12, bold: true });
+    y += write(paid, L, W - 12, { size: 12, bold: true, align: "right" }) + 16;
+    write((s.viaSubscription ? "This is a summary of your campaign, not a tax invoice." : "This is a summary of your payment, not a tax invoice.") + (s.termsVersion ? ` You agreed to the GiN Campaign Terms dated ${s.termsVersion}.` : "") +
       " Avyaya Solutions Corporation, Whitby, Ontario, Canada. Questions: avyayasolutionscorporation@gmail.com", L, W, { size: 8, color: MUTED });
     doc.end();
   });
 }
 
-module.exports = { orderLines, campaignSummary, campaignSummaryPdf };
+module.exports = { orderLines, campaignSummary, subscriptionSummary, campaignSummaryPdf };

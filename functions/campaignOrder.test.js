@@ -134,3 +134,80 @@ test("the older campaign pages still record an order for us to set up", async ()
   assert.equal(col("campaigns").get(s.id).status, "submitted");
   assert.equal(offers().length, 0);
 });
+
+test("a subscription: paid once, counted once, then campaigns launch free and end with it", async () => {
+  col("offers").clear();
+  const C = { apiKey: "key-c" };
+  col("merchants").set("c", { email: "c@x.com", businessName: "My Store", category: "Groceries", country: "Canada", city: "Toronto", address: "1 St, Toronto", apiKey: "key-c" });
+  const status = async () => (await call(fns.subscriptionStatus, null, { ...C, method: "GET" })).body;
+  let form = 0;
+  const launch = (more) => { const o = order({ merchantEmail: undefined, ...more }); o.campaign = { submissionId: "form" + ++form, ...o.campaign }; return call(fns.launchSubscribedCampaign, o, C); };
+  const buy = (more) => call(fns.createSubscriptionCheckout, { periods: 1, termsVersion: "2026-12-24", returnUrl: "https://ginapp.ca/", ...more }, C);
+
+  assert.deepEqual([(await status()).active, (await status()).price], [false, 200]);
+  assert.equal((await launch()).status, 422);
+  for (const bad of [{ periods: 0 }, { periods: 13 }, { periods: 1.5 }, { periods: "1" }, { termsVersion: "" }]) assert.equal((await buy(bad)).status, 422, JSON.stringify(bad));
+  assert.equal((await buy({ periods: 3 })).status, 200);
+  assert.equal([...stripe.sessions.values()].at(-1).amount_total, 60000);
+  await buy();
+  const s = [...stripe.sessions.values()].at(-1);
+  assert.equal(s.amount_total, 20000);
+
+  // Nothing before it's paid, and nobody else can use it.
+  assert.equal((await call(fns.campaignResult, { sessionId: s.id }, C)).status, 404);
+  assert.equal((await status()).active, false);
+  s.payment_status = "paid";
+  assert.equal((await call(fns.campaignResult, { sessionId: s.id }, { apiKey: "key-b" })).status, 404);
+  const [w, r] = await Promise.all([webhook(s), call(fns.campaignResult, { sessionId: s.id }, C)]);
+  await webhook(s);
+  assert.equal(w.status, 200);
+  assert.deepEqual([r.body.summary.amount, r.body.summary.subscription.days, r.body.summary.subscription.endsOn], [200, 30, day(30)]);
+  assert.deepEqual([(await status()).active, (await status()).endsOn, (await status()).ends[0]], [true, day(30), day(60)]);
+  assert.equal((await call(fns.downloadCampaignSummary, { sessionId: s.id }, C)).body.subarray(0, 4).toString(), "%PDF");
+  assert.equal((await call(fns.downloadCampaignSummary, { sessionId: s.id }, { apiKey: "key-b" })).status, 404);
+
+  // Paying for a campaign that's already covered is refused.
+  assert.match((await call(fns.createCampaignCheckout, order(), C)).body.error, /already covers/);
+
+  // Ten days left: the 14-day campaign is cut short, the 7-day one isn't.
+  const key = encodeURIComponent("c@x.com"), end = Date.parse(day(10) + "T23:59:59-05:00");
+  const sub = col("merchantSubscriptions").get(key);
+  col("merchantSubscriptions").set(key, { ...sub, endsOn: day(10), endsAtMs: end });
+  const l = await launch({ viaSubscription: false });
+  assert.equal(l.status, 200, JSON.stringify(l.body));
+  assert.equal(offers().length, 3);
+  assert.equal(Math.max(...offers().map((o) => o.expiresAtMs)), offers().find((o) => o.avyayaId === "REGULAR").expiresAtMs);
+  assert.ok(offers().every((o) => o.expiresAtMs <= end + 3600000)); // an hour's slack for a clock change
+  const res = await call(fns.campaignResult, { sessionId: l.body.sessionId }, C);
+  assert.deepEqual(res.body.summary.lines.map((x) => [x.validUntil, !!x.endsWithSubscription, x.price, x.sent]), [[day(7), false, null, 2], [day(10), true, null, 1]]);
+  assert.equal(res.body.summary.viaSubscription, true);
+  assert.equal((await call(fns.campaignResult, { sessionId: l.body.sessionId }, { apiKey: "key-b" })).status, 404);
+  assert.equal((await call(fns.campaignResult, { sessionId: "gs_" + "0".repeat(32) }, C)).status, 404);
+  assert.equal((await call(fns.downloadCampaignSummary, { sessionId: l.body.sessionId }, C)).status, 200);
+
+  // Any number of campaigns, and one that fails partway is finished on the next look.
+  hooks.beforeCreate = (c) => { if (c === "offers") throw new Error("network"); };
+  const f = await launch();
+  hooks.beforeCreate = null;
+  assert.equal(col("campaigns").get(f.body.sessionId).status, "failed");
+  assert.equal((await call(fns.campaignResult, { sessionId: f.body.sessionId }, C)).body.status, "sent");
+  assert.equal(offers().length, 6);
+
+  // Pressing Launch again after a lost connection is the same order, not a second one.
+  const first = await launch({ submissionId: "same" }), again = await launch({ submissionId: "same" });
+  assert.equal(first.body.sessionId, again.body.sessionId);
+  assert.equal(offers().length, 9);
+  assert.ok(!col("pendingCampaignCheckouts").has(first.body.sessionId));
+  assert.equal((await launch({ submissionId: "" })).status, 422);
+
+  // Once it's over, they pay per campaign again.
+  col("merchantSubscriptions").set(key, { ...sub, endsAtMs: now - 1 });
+  assert.match((await launch()).body.error, /ended/);
+  assert.equal((await call(fns.createCampaignCheckout, order(), C)).status, 200);
+});
+
+test("subscriptions are only sold where there's a price", async () => {
+  col("merchants").set("d", { email: "d@x.com", businessName: "D", category: "Groceries", country: "India", apiKey: "key-d" });
+  assert.equal((await call(fns.subscriptionStatus, null, { apiKey: "key-d", method: "GET" })).body.price, null);
+  assert.equal((await call(fns.createSubscriptionCheckout, { periods: 1, termsVersion: "2026-12-24", returnUrl: "x" }, { apiKey: "key-d" })).status, 422);
+});

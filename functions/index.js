@@ -84,7 +84,8 @@ const {
 } = require("./merchantAuth");
 const { planAttempt: planSignInAttempt, waitMessage: signInWaitMessage } = require("./signInThrottle");
 const { readPlan, pricedCount, chooseAudience, buildOffer } = require("./campaignAudience");
-const { orderLines, campaignSummary, campaignSummaryPdf } = require("./campaignSummary");
+const { orderLines, campaignSummary, subscriptionSummary, campaignSummaryPdf } = require("./campaignSummary");
+const subscription = require("./subscription");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
 const { newCharge: newPendingCharge, applyEvent: applyChargeEvent,
         effectiveState: effectiveChargeState, tillInstruction } = require("./pendingCharge");
@@ -1452,6 +1453,42 @@ function computeCampaignPrice(campaign) {
   return { amountSmallestUnit: criteria.length * CAMPAIGN_PRICE_PER_CRITERION_PAISE, currency };
 }
 
+const TERMS_VERSION_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Checks a campaign sent by a page. Returns { campaign, plan } or { problem }: a sentence for the merchant. */
+function prepareCampaign(asked, merchantDoc) {
+  if (!asked || typeof asked !== "object") return { problem: "campaign is required." };
+  // Who is paying comes from their account, never from the page.
+  const campaign = { ...asked, merchantEmail: merchantDoc.email, businessName: merchantDoc.businessName };
+  for (const k of ["plan", "terms", "termsVersion", "viaSubscription"]) delete campaign[k];
+  if (campaign.pricingModel !== "merchant_portal_tiered") return { campaign, plan: null };
+  campaign.category = merchantDoc.category;
+  campaign.country = merchantDoc.country || "India";
+  campaign.city = merchantDoc.city || null;
+  campaign.address = merchantDoc.address || null;
+  // Everything needed to send the offers is checked and stored now, so the
+  // server can send them after payment whether or not the page is still open.
+  const { plan, problem } = readPlan(asked.plan, merchantDoc, Date.now());
+  if (problem) return { problem };
+  const p = campaign.pricing || {};
+  campaign.pricing = {
+    mode: plan.mode === "simple" ? "simple" : "dense",
+    tierKey: plan.tierKey,
+    isPerCriterion: plan.tierKey === "custom",
+    weeks: plan.mode === "cart" ? 1 : p.weeks,
+    selectedCount: pricedCount(plan),
+  };
+  return { campaign, plan };
+}
+
+/** What an offer shows about the merchant, and what matching needs. */
+function merchantForOffers(m) {
+  return {
+    businessName: m.businessName, category: m.category, country: m.country || "India",
+    city: m.city || null, province: m.province || null, address: m.address || null,
+  };
+}
+
 // =============================================================================
 // POST /createCampaignCheckout
 // =============================================================================
@@ -1462,37 +1499,17 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
   if (!merchantDoc) return; // response already sent
 
   const { campaign: asked, returnUrl } = req.body || {};
-  if (!asked || typeof asked !== "object") return badRequest(res, 422, "campaign is required.");
-  // Who is paying comes from their account, never from the page.
-  const campaign = { ...asked, merchantEmail: merchantDoc.email, businessName: merchantDoc.businessName };
-  delete campaign.plan;
-  delete campaign.terms;
-  delete campaign.termsVersion;
-  let plan = null;
-  if (campaign.pricingModel === "merchant_portal_tiered") {
-    campaign.category = merchantDoc.category;
-    campaign.country = merchantDoc.country || "India";
-    campaign.city = merchantDoc.city || null;
-    campaign.address = merchantDoc.address || null;
-    // Everything needed to send the offers is checked and stored now, so the
-    // server can send them after payment whether or not the page is still open.
-    const read = readPlan(asked.plan, merchantDoc, Date.now());
-    if (read.problem) return badRequest(res, 422, read.problem);
-    plan = read.plan;
+  const { campaign, plan, problem } = prepareCampaign(asked, merchantDoc);
+  if (problem) return badRequest(res, 422, problem);
+  if (plan) {
+    const sub = await currentSubscription(merchantDoc).catch(() => null);
+    if (sub && sub.endsAtMs > Date.now()) return badRequest(res, 422, "Your subscription already covers this campaign. Please refresh the page to launch it without paying.");
     if (plan.mode === "cart") {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(asked.termsVersion)) {
+      if (!TERMS_VERSION_RE.test(asked.termsVersion)) {
         return badRequest(res, 422, "Please refresh the page, then agree to the GiN Campaign Terms before you pay.");
       }
       campaign.terms = { version: asked.termsVersion, agreedAtMs: Date.now() };
     }
-    const p = campaign.pricing || {};
-    campaign.pricing = {
-      mode: plan.mode === "simple" ? "simple" : "dense",
-      tierKey: plan.tierKey,
-      isPerCriterion: plan.tierKey === "custom",
-      weeks: plan.mode === "cart" ? 1 : p.weeks,
-      selectedCount: pricedCount(plan),
-    };
   }
   if (!campaign.category) return badRequest(res, 422, "campaign.category is required.");
   if (!returnUrl || typeof returnUrl !== "string") {
@@ -1516,11 +1533,7 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
     const pendingRef = await db.collection("pendingCampaignCheckouts").add({
       campaign,
       plan,
-      // What an offer shows about the merchant, and what matching needs.
-      merchant: {
-        businessName: merchantDoc.businessName, category: merchantDoc.category, country: merchantDoc.country || "India",
-        city: merchantDoc.city || null, province: merchantDoc.province || null, address: merchantDoc.address || null,
-      },
+      merchant: merchantForOffers(merchantDoc),
       createdAtMs: Date.now(),
     });
 
@@ -1655,6 +1668,124 @@ async function runPaidCampaign(session) {
   }
 }
 
+// =============================================================================
+// Subscriptions. merchantSubscriptions/{email} holds when a merchant's
+// subscription ends; subscriptions/{Stripe session id} is one payment, and
+// keeps a payment from being counted twice. Date rules: subscription.js.
+// =============================================================================
+const subscriptionRef = (email) => db.collection("merchantSubscriptions").doc(encodeURIComponent(String(email).toLowerCase()));
+
+/** { endsAtMs, endsOn, terms }, which may be over, or null if they never subscribed. */
+async function currentSubscription(merchantDoc) {
+  return (await subscriptionRef(merchantDoc.email).get()).data() || null;
+}
+
+/** `session` must come from Stripe itself. Safe to call more than once. Returns the payment, or null if unpaid. */
+async function activateSubscription(session) {
+  if (session.payment_status !== "paid") return null;
+  const { email, periods, termsVersion, agreedAtMs } = session.metadata;
+  const ref = db.collection("subscriptions").doc(session.id);
+  const merchantDoc = (await db.collection("merchants").where("email", "==", email).limit(1).get()).docs[0].data();
+  return db.runTransaction(async (tx) => {
+    const [paid, state] = [await tx.get(ref), await tx.get(subscriptionRef(email))];
+    if (paid.exists) return paid.data();
+    const now = Date.now(), before = state.data();
+    const when = subscription.period(Number(periods), before ? before.endsAtMs : 0, merchantDoc, now);
+    const terms = { version: termsVersion, agreedAtMs: Number(agreedAtMs) };
+    const payment = {
+      merchantEmail: email, businessName: merchantDoc.businessName, country: merchantDoc.country, periods: Number(periods),
+      ...when, terms, createdAtMs: now, stripeSessionId: session.id, amountPaidSmallestUnit: session.amount_total,
+    };
+    tx.set(ref, payment);
+    tx.set(subscriptionRef(email), { merchantEmail: email, endsAtMs: when.endsAtMs, endsOn: when.endsOn, terms });
+    return payment;
+  });
+}
+
+exports.subscriptionStatus = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  try {
+    const sub = await currentSubscription(merchantDoc);
+    return res.status(200).json({
+      success: true, price: subscription.PRICE[merchantDoc.country] || null, days: subscription.DAYS, maxPeriods: subscription.MAX_PERIODS,
+      // Where 1, 2, 3… periods bought now would end.
+      ends: Array.from({ length: subscription.MAX_PERIODS }, (_, i) => subscription.period(i + 1, sub ? sub.endsAtMs : 0, merchantDoc, Date.now()).endsOn),
+      active: !!sub && sub.endsAtMs > Date.now(), endsAtMs: sub ? sub.endsAtMs : null, endsOn: sub ? sub.endsOn : null,
+    });
+  } catch (e) {
+    console.error("subscriptionStatus failed", e);
+    return badRequest(res, 500, "Couldn't check your subscription.");
+  }
+});
+
+exports.createSubscriptionCheckout = onRequest({ cors: true, invoker: "public", secrets: [STRIPE_SECRET_KEY] }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const { periods, termsVersion, returnUrl } = req.body || {};
+  const price = subscription.PRICE[merchantDoc.country];
+  if (!price || !["Food", "Groceries"].includes(merchantDoc.category)) return badRequest(res, 422, "Subscriptions aren't available for your business yet.");
+  if (!Number.isInteger(periods) || periods < 1 || periods > subscription.MAX_PERIODS) return badRequest(res, 422, "Please choose how long to subscribe for.");
+  if (!TERMS_VERSION_RE.test(termsVersion)) return badRequest(res, 422, "Please agree to the GiN Campaign Terms before you pay.");
+  if (!returnUrl || typeof returnUrl !== "string") return badRequest(res, 422, "returnUrl is required.");
+  try {
+    const session = await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.create({
+      mode: "payment",
+      customer_email: merchantDoc.email,
+      success_url: `${returnUrl}?stripe=success&session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${returnUrl}?stripe=cancel`,
+      line_items: [{
+        price_data: {
+          currency: "cad", unit_amount: price * 100,
+          product_data: { name: `GiN campaign subscription, ${subscription.DAYS} days`, description: `Unlimited campaigns for ${merchantDoc.businessName}. Doesn't renew by itself.` },
+        },
+        quantity: periods,
+      }],
+      metadata: { kind: "subscription", email: merchantDoc.email, periods: String(periods), termsVersion, agreedAtMs: String(Date.now()) },
+    });
+    return res.status(200).json({ success: true, url: session.url });
+  } catch (e) {
+    console.error("createSubscriptionCheckout failed", e);
+    return badRequest(res, 500, "Could not start checkout.");
+  }
+});
+
+// A subscriber's campaign goes through runPaidCampaign like any other. Its
+// order ID starts with "gs_" and doubles as the pending document's ID; only
+// launchSubscribedCampaign creates one, after checking the subscription.
+const subscribedOrder = (id) => ({ id, payment_status: "paid", amount_total: 0, metadata: { pendingCampaignId: id } });
+
+/** Launches a campaign covered by a running subscription. */
+exports.launchSubscribedCampaign = onRequest({ cors: true, invoker: "public", timeoutSeconds: 300, memory: "1GiB" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const { campaign, plan, problem } = prepareCampaign(req.body && req.body.campaign, merchantDoc);
+  if (problem || !plan) return badRequest(res, 422, problem || "Please set up your campaign again.");
+  // One order per saved submission, so trying again after a lost connection can't send the offers twice.
+  const submissionId = String(req.body.campaign.submissionId || "");
+  if (!submissionId) return badRequest(res, 422, "Please set up your campaign again.");
+  const id = "gs_" + crypto.createHash("sha256").update(`${merchantDoc.email}|${submissionId}`).digest("hex").slice(0, 32);
+  try {
+    if ((await db.collection("campaigns").doc(id).get()).exists) return res.status(200).json({ success: true, sessionId: id });
+    const sub = await currentSubscription(merchantDoc), now = Date.now();
+    if (!sub || sub.endsAtMs <= now) return badRequest(res, 422, "Your subscription has ended. Please refresh the page to extend it or pay for this campaign.");
+    await db.collection("pendingCampaignCheckouts").doc(id).set({
+      campaign: { ...campaign, viaSubscription: true, terms: sub.terms },
+      plan: subscription.capPlan(plan, sub, merchantDoc, now),
+      merchant: merchantForOffers(merchantDoc),
+      createdAtMs: now,
+    });
+  } catch (e) {
+    console.error("launchSubscribedCampaign failed", e);
+    return badRequest(res, 500, "Couldn't launch your campaign. Please try again.");
+  }
+  // From here the order exists. If sending fails, the page's next request for the result tries again.
+  await runPaidCampaign(subscribedOrder(id)).catch((e) => console.error("Could not send subscribed campaign", id, e));
+  return res.status(200).json({ success: true, sessionId: id });
+});
+
 /** The merchant's next campaign number, used in its discount codes. */
 exports.nextCampaignNumber = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
   const merchantDoc = await authenticateMerchant(req, res);
@@ -1668,6 +1799,8 @@ exports.nextCampaignNumber = onRequest({ cors: true, invoker: "public" }, async 
   }
 });
 
+const ORDER_ID_RE = /^(cs|gs)_[A-Za-z0-9_]{10,200}$/;
+
 /**
  * What happened to a campaign, for the page the merchant returns to after
  * paying. Also sends it if the webhook hasn't yet. 202 means "still sending,
@@ -1680,7 +1813,7 @@ exports.campaignResult = onRequest(
     const merchantDoc = await authenticateMerchant(req, res);
     if (!merchantDoc) return;
     const sessionId = String((req.body && req.body.sessionId) || "");
-    if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
+    if (!ORDER_ID_RE.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
     const NOT_FOUND = "We couldn't find that payment.";
 
     let record;
@@ -1688,7 +1821,13 @@ exports.campaignResult = onRequest(
       record = (await db.collection("campaigns").doc(sessionId).get()).data();
       if (record && record.merchantEmail !== merchantDoc.email) return badRequest(res, 404, NOT_FOUND);
       if (!record || record.status !== "sent") {
-        const session = await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.retrieve(sessionId);
+        const session = sessionId.startsWith("gs_") ? subscribedOrder(sessionId)
+          : await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.retrieve(sessionId);
+        if (session.metadata && session.metadata.kind === "subscription") {
+          const payment = session.metadata.email === merchantDoc.email && (await activateSubscription(session));
+          if (!payment) return badRequest(res, 404, NOT_FOUND);
+          return res.status(200).json({ success: true, status: "sent", summary: subscriptionSummary(payment) });
+        }
         const pendingId = session.metadata && session.metadata.pendingCampaignId;
         if (!record) {
           const pending = pendingId && (await db.collection("pendingCampaignCheckouts").doc(pendingId).get()).data();
@@ -1721,9 +1860,11 @@ exports.downloadCampaignSummary = onRequest({ cors: true, invoker: "public" }, a
   const merchantDoc = await authenticateMerchant(req, res);
   if (!merchantDoc) return;
   const sessionId = String((req.body && req.body.sessionId) || "");
-  if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
+  if (!ORDER_ID_RE.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
   try {
-    const summary = campaignSummary(await ownOrder(sessionId, merchantDoc));
+    const payment = (await db.collection("subscriptions").doc(sessionId).get()).data();
+    const summary = payment && payment.merchantEmail === merchantDoc.email ? subscriptionSummary(payment)
+      : campaignSummary(await ownOrder(sessionId, merchantDoc));
     if (!summary) return badRequest(res, 404, "We couldn't find that payment.");
     const pdf = await campaignSummaryPdf(summary, merchantDoc);
     res.set("Content-Type", "application/pdf");
@@ -1754,8 +1895,8 @@ exports.stripeWebhook = onRequest({ cors: true, secrets: [STRIPE_SECRET_KEY, STR
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     try {
-      const record = await runPaidCampaign(session);
-      if (!record) console.error("Stripe session", session.id, "has no matching pending campaign");
+      const record = session.metadata && session.metadata.kind === "subscription" ? await activateSubscription(session) : await runPaidCampaign(session);
+      if (!record) console.error("Stripe session", session.id, "has no matching order");
     } catch (e) {
       // Anything but a 2xx makes Stripe try again later, for up to three days.
       console.error("Could not send campaign for Stripe session", session.id, e);

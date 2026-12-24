@@ -289,7 +289,8 @@
   .ct-note { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
   .ct-sent { display: block; margin-top: 6px; font-weight: 700; }
   .ct-table button, .ct-link { min-height: 36px; margin-right: 16px; padding: 0; border: 0; background: none; color: var(--teal-dark); font: 700 13.5px "Inter", sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .ct-total { display: flex; justify-content: space-between; margin: 18px 18px 6px; font: 700 20px "Sora", sans-serif; }
+  .ct-total { display: flex; justify-content: space-between; margin: 18px 18px 6px; font: 700 20px "Sora", sans-serif; gap: 20px; }
+  .ct-total span:last-child { text-align: right; }
   .ct-hint { margin: 0 18px 18px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
   .ct-agree { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 14.5px; line-height: 1.5; }
   .ct-agree[hidden] { display: none; }
@@ -304,6 +305,14 @@
   .ct-facts dt { color: var(--muted); }
   .ct-facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
   .ct-status { margin: 0 0 18px; padding: 13px 16px; border-radius: 12px; background: var(--teal-tint); font-size: 14.5px; line-height: 1.5; font-weight: 600; }
+  .sub-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; margin: 0 0 18px; padding: 15px 18px; border-radius: 14px; background: var(--teal-tint); color: var(--navy); font-size: 14.5px; line-height: 1.5; text-align: left; }
+  .sub-band[hidden] { display: none; }
+  .sub-band b { display: block; font: 700 15.5px "Sora", sans-serif; }
+  .sub-band button { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 11px; background: var(--navy); color: #fff; font: 700 14px "Inter", sans-serif; cursor: pointer; }
+  .sub-band button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  .sub-pick { display: block; margin: 0 0 18px; font: 600 14px "Inter", sans-serif; }
+  .sub-pick select { display: block; width: 100%; height: 50px; margin-top: 7px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--card); color: var(--navy); font: 600 16px "Inter", sans-serif; }
+  .sub-list { margin: 0 0 20px; padding-left: 20px; font-size: 14.5px; line-height: 1.7; }
   .ct-terms { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 18px; background: var(--card); color: var(--navy); }
   .ct-terms[open] { display: flex; flex-direction: column; }
   .ct-terms::backdrop { background: rgba(43, 18, 24, .55); }
@@ -617,6 +626,7 @@
   <div class="chooser-card">
     <h2>Choose your campaign builder</h2>
     <p class="sub">Pick how you'd like to set up your campaign. You can switch any time.</p>
+    <div class="sub-band" id="sub-band" hidden><span id="sub-band-text"></span><button type="button" data-sub-open></button></div>
     <div class="chooser-grid">
       <button class="chooser-btn" id="choose-playbook" type="button">
         <span class="chooser-eyebrow">Recommended</span>
@@ -674,16 +684,39 @@
 <main class="pb-wrap ct-wrap" id="cart-wrap" hidden>
   <button class="ct-back" id="ct-back" type="button">&larr; Go back</button>
   <h1 id="ct-title" tabindex="-1">Review your cart</h1>
-  <p class="pb-lead">Check each parameter before you pay. Offers can't be changed once they've gone out.</p>
+  <p class="pb-lead">Check each parameter first. Offers can't be changed once they've gone out.</p>
   <div id="ct-lines"></div>
   <div class="ct-total"><span>Total</span><span id="ct-total"></span></div>
   <p class="ct-hint" id="ct-hint"></p>
+  <div class="sub-band" id="ct-sub" hidden><span id="ct-sub-text"></span><button type="button" data-sub-open>See subscription</button></div>
   <div class="ct-agree" id="ct-agree">
     <input type="checkbox" id="ct-terms-ok" aria-describedby="ct-msg">
-    <span><label for="ct-terms-ok">I agree to the</label> <button type="button" class="ct-link" id="ct-terms-open">terms and conditions</button></span>
+    <span><label for="ct-terms-ok">I agree to the</label> <button type="button" class="ct-link" data-terms-open>terms and conditions</button></span>
   </div>
   <button class="ct-pay" id="ct-pay" type="button"></button>
   <div class="pb-msg" id="ct-msg" role="alert"></div>
+</main>
+
+<!-- ===== SUBSCRIPTION ===== -->
+<main class="pb-wrap ct-wrap" id="sub-wrap" hidden>
+  <button class="ct-back" id="sub-back" type="button">&larr; Go back</button>
+  <h1 id="sub-title" tabindex="-1"></h1>
+  <p class="pb-lead" id="sub-lead"></p>
+  <label class="sub-pick">How long?<select id="sub-periods"></select></label>
+  <ul class="sub-list">
+    <li id="sub-dates"></li>
+    <li>Run as many campaigns as you want, from any of the campaign builders.</li>
+    <li>A campaign that would run longer stops on the day your subscription ends.</li>
+    <li>It doesn't renew by itself, so you won't be charged again unless you extend it.</li>
+  </ul>
+  <div class="ct-total"><span>Total</span><span id="sub-total"></span></div>
+  <p class="ct-hint" id="sub-hint"></p>
+  <div class="ct-agree" id="sub-agree">
+    <input type="checkbox" id="sub-terms-ok" aria-describedby="sub-msg">
+    <span><label for="sub-terms-ok">I agree to the</label> <button type="button" class="ct-link" data-terms-open>terms and conditions</button></span>
+  </div>
+  <button class="ct-pay" id="sub-pay" type="button">Continue to payment</button>
+  <div class="pb-msg" id="sub-msg" role="alert"></div>
 </main>
 
 <!-- ===== PAYMENT SUMMARY — filled from the paid order on the server ===== -->
@@ -692,7 +725,7 @@
   <p class="ct-status" id="paid-status" role="status"></p>
   <dl class="ct-facts" id="paid-facts"></dl>
   <div id="paid-lines"></div>
-  <div class="ct-total"><span>Total paid</span><span id="paid-total"></span></div>
+  <div class="ct-total"><span id="paid-total-label">Total paid</span><span id="paid-total"></span></div>
   <button class="ct-pay" id="paid-download" type="button">Download summary (PDF)</button>
   <button class="ct-pay ct-second" id="paid-done" type="button">Done</button>
   <div class="pb-msg" id="paid-msg" role="alert"></div>
@@ -710,8 +743,12 @@
     <p>You are responsible for your products, prices, taxes, refunds and any complaint about what you sell.</p>
     <h3>Price and payment</h3>
     <p>The total is shown before you pay. Stripe takes the card payment, and GiN doesn't receive your full card number. Each payment is for one order and doesn't renew. The discount you give shoppers is your own cost, on top of the price of the campaign.</p>
+    <h3>Subscription</h3>
+    <p>A subscription lets you run any number of campaigns for the days you pay for. Each 30 days start on the day you pay, or when your current subscription ends. It doesn't renew by itself.</p>
+    <p>Every campaign stops by the end of the last day of your subscription, even if you chose a later date. If you extend after a campaign has gone out, that campaign keeps its end date, and you can launch it again.</p>
+    <p>You can cancel for a full refund before you launch your first campaign. After that, we don't refund unused days, except where we made an error or the law requires it.</p>
     <h3>Refunds</h3>
-    <p>You can cancel for a full refund if no offers have gone out. If we can't send a campaign, we will refund it. If a campaign reaches nobody, you can choose a refund or a new campaign of the same price.</p>
+    <p>If you paid for a single campaign, you can cancel for a full refund if no offers have gone out. If we can't send a campaign, we will refund it. If a campaign reaches nobody, you can choose a refund or a new campaign of the same price.</p>
     <p>We don't refund a campaign that has gone out, except where we made an error or the law requires it.</p>
     <h3>Results</h3>
     <p>We don't promise how many shoppers will see or use an offer, or how much you will sell.</p>
@@ -867,7 +904,7 @@
       </div>
       <button class="launch-btn" id="sr-continue" type="button">Continue to payment</button>
       <div class="sr-msg" id="sr-msg"></div>
-      <p class="sr-note">Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.</p>
+      <p class="sr-note" id="sr-note">Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.</p>
     </div>
   </div>
 </div>
@@ -1093,6 +1130,94 @@
   let merchant = null;
   const MERCHANT_SESSION_KEY = "avyaya_merchant_session";
 
+  // ---- Subscription. sub is the server's answer, or null until it arrives.
+  var sub = null, subReady = Promise.resolve();
+  function subOn() { return !!sub && sub.active && sub.endsAtMs > Date.now(); }
+  function subDay(iso) { return new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
+  function subLoad() {
+    const who = merchant;
+    subReady = fetch("https://us-central1-letsgetdirty.cloudfunctions.net/subscriptionStatus", { headers: { Authorization: "Bearer " + who.apiKey } })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((s) => { if (merchant === who) { sub = s; subShow(); } });
+  }
+  /** Updates every screen that shows a price or the subscription. */
+  function subShow() {
+    const on = subOn(), sold = !!sub && !!sub.price;
+    $("sub-band").hidden = !sold;
+    if (sold) {
+      $("sub-band-text").innerHTML = on
+        ? "<b>Subscribed until " + subDay(sub.endsOn) + "</b>Run as many campaigns as you want."
+        : "<b>Unlimited campaigns for $" + sub.price + "</b>" + (sub.endsOn ? "Your subscription ended on " + subDay(sub.endsOn) + "." : "Run as many as you want for " + sub.days + " days.");
+      $("sub-band").querySelector("button").textContent = on ? "Extend" : "Subscribe";
+    }
+    $("sr-note").textContent = on ? "No offers go out until you launch. The campaign stops by " + subDay(sub.endsOn) + ", when your subscription ends."
+      : "Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.";
+    $("sr-continue").textContent = srLabel();
+    $("preview-pay-btn").textContent = on ? "Continue" : "Make Payment";
+    if ($("pb-grid").children.length) { PLAYBOOK.forEach((p) => pbRefresh(p, $("pb-" + p.id))); pbShowCart(); }
+    if (sob.merchant) sobRenderPrice();
+    if (ctx && !$("builder-wrap").hidden) renderSummary(selectedTierKey);
+  }
+  function srLabel() { return subOn() ? "Launch campaign" : "Continue to payment"; }
+  let subFrom = "chooser-wrap"; // the screen to go back to
+  function subOpen() {
+    const on = subOn();
+    subFrom = $("cart-wrap").hidden ? "chooser-wrap" : "cart-wrap";
+    $("sub-title").textContent = on ? "Extend your subscription" : "Run unlimited campaigns";
+    $("sub-lead").textContent = "One price for every campaign you run. $" + sub.price + " for each " + sub.days + " days.";
+    $("sub-periods").innerHTML = sub.ends.map((_, i) => '<option value="' + (i + 1) + '">' + sub.days * (i + 1) + " days, $" + (sub.price * (i + 1)).toLocaleString() + "</option>").join("");
+    $("sub-terms-ok").checked = false;
+    subProblem("");
+    subTotal();
+    $(subFrom).hidden = true;
+    $("sub-wrap").hidden = false;
+    $("sub-title").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  function subTotal() {
+    const n = Number($("sub-periods").value), end = subDay(sub.ends[n - 1]);
+    $("sub-dates").textContent = subOn() ? "Adds " + sub.days * n + " days to your subscription, so it runs until " + end + "." : "Starts when you pay and runs until " + end + ".";
+    $("sub-total").textContent = "$" + (sub.price * n).toLocaleString() + " CAD";
+    $("sub-hint").textContent = "One payment for the whole " + sub.days * n + " days.";
+  }
+  function subProblem(text, terms) {
+    $("sub-msg").textContent = text;
+    $("sub-agree").classList.toggle("missing", !!terms);
+  }
+  async function subPay() {
+    if (!$("sub-terms-ok").checked) {
+      subProblem("Tick the box to agree to the terms and conditions first.", true);
+      $("sub-terms-ok").focus();
+      return;
+    }
+    subProblem("");
+    $("sub-pay").disabled = true;
+    $("sub-pay").textContent = "Redirecting…";
+    try {
+      const res = await fetch("https://us-central1-letsgetdirty.cloudfunctions.net/createSubscriptionCheckout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ periods: Number($("sub-periods").value), termsVersion: CAMPAIGN_TERMS_VERSION, returnUrl: window.location.origin + window.location.pathname }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.url) throw Object.assign(new Error(json.error || "Could not start checkout."), { forMerchant: res.status === 422 && json.error });
+      sessionStorage.setItem(PENDING_EXEC_KEY, JSON.stringify({ mode: "subscription" }));
+      sessionStorage.setItem(TO_CHECKOUT_KEY, String(Date.now()));
+      window.location.href = json.url;
+    } catch (e) {
+      console.error("Subscription checkout failed:", e);
+      subProblem(e.forMerchant || "Couldn't start payment. You haven't been charged. Please try again.");
+      subPayReset();
+    }
+  }
+  function subPayReset() { $("sub-pay").disabled = false; $("sub-pay").textContent = "Continue to payment"; }
+  document.querySelectorAll("[data-sub-open]").forEach((b) => b.addEventListener("click", subOpen));
+  $("sub-back").addEventListener("click", () => { $("sub-wrap").hidden = true; $(subFrom).hidden = false; window.scrollTo(0, 0); });
+  $("sub-periods").addEventListener("change", subTotal);
+  $("sub-terms-ok").addEventListener("change", () => subProblem(""));
+  $("sub-pay").addEventListener("click", subPay);
+
   function enterPortal(m) {
     merchant = m;
     // Session is only ever held in this JS variable — a full-page navigation
@@ -1113,8 +1238,9 @@
       $("builder-wrap-simple").hidden = true;
       $("playbook-wrap").hidden = true;
       $("pb-choose-title").textContent = "Ready-made " + (m.category === "Food" ? "restaurant" : "grocery") + " campaigns";
-      $("pb-choose-desc").textContent = (m.category === "Food" ? "19 campaigns with the guests" : "18 campaigns with the shoppers") + ", message and discount already chosen. Add the ones you want to your cart and pay once.";
+      $("pb-choose-desc").textContent = (m.category === "Food" ? "19 campaigns with the guests" : "18 campaigns with the shoppers") + ", message and discount already chosen. Add the ones you want to your cart and run them together.";
       $("chooser-wrap").hidden = false;
+      subLoad();
       if (pbResume) { pbResume = false; openPlaybook(m, pbCat); pbReview(); } // signed in from the cart
     } else {
       $("builder-wrap").hidden = true;
@@ -1184,7 +1310,9 @@
     try { sessionStorage.removeItem(MERCHANT_SESSION_KEY); } catch (e) {}
     $("header-signed-in").hidden = true;
     $("playbook-wrap").hidden = true;
-    $("cart-wrap").hidden = $("paid-wrap").hidden = true;
+    $("cart-wrap").hidden = $("paid-wrap").hidden = $("sub-wrap").hidden = $("sub-band").hidden = true;
+    sub = lastTry = null;
+    subPayReset();
     if ($("ct-terms").open) $("ct-terms").close();
     $("chooser-wrap").hidden = true;
     $("overview-wrap").hidden = true;
@@ -1205,7 +1333,7 @@
   // Back or Forward can bring this page back exactly as it was, still signed in.
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted || !merchant) return;
-    if (takeCheckoutTrip()) { $("pm-overlay").hidden = true; $("sr-continue").disabled = false; $("sr-continue").textContent = "Continue to payment"; }
+    if (takeCheckoutTrip()) { $("pm-overlay").hidden = true; $("sr-continue").disabled = false; $("sr-continue").textContent = srLabel(); subPayReset(); }
     else endSessionAfterLeaving();
   });
 
@@ -1537,7 +1665,7 @@
     $("tierpick-grid").innerHTML = ctx.tiers.map(function (t) {
       var s = state[t.key];
       var priced = tierAmount(t, s, ctx.country);
-      var priceHtml = t.perCriterion
+      var priceHtml = subOn() ? 'Included in your subscription' : t.perCriterion
         ? '<b>' + ctx.symbol + (CUSTOM_PER_CRITERION_WEEKLY[ctx.country] || CUSTOM_PER_CRITERION_WEEKLY.India) + '</b>/parameter/week'
         : '<b>' + ctx.symbol + priced.amount.toLocaleString() + '</b>/' + priced.cadence;
       return '<button class="tierpick-card" style="--tier-b:' + t.accent + ';border-color:' + t.accent + '22;" onclick="selectTierFromPicker(\'' + t.key + '\')">' +
@@ -1837,7 +1965,7 @@
       ? "valid until <b>" + new Date(s.validUntil + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) + "</b>"
       : "";
     var priced = tierAmount(t, s, ctx.country);
-    var priceLabel = ' · <b>' + ctx.symbol + priced.amount.toLocaleString() + '/' + priced.cadence + '</b>' +
+    var priceLabel = subOn() ? ' · <b>Included in your subscription</b>' : ' · <b>' + ctx.symbol + priced.amount.toLocaleString() + '/' + priced.cadence + '</b>' +
       (t.perCriterion ? ' (' + ctx.symbol + (CUSTOM_PER_CRITERION_WEEKLY[ctx.country] || CUSTOM_PER_CRITERION_WEEKLY.India) + '/parameter/week)' : '');
     el.innerHTML = '<b>' + selectedCount + '</b> of ' + t.criteria.length + ' criteria active' +
       (s.manual.length ? ' + <b>' + s.manual.length + '</b> custom' : '') +
@@ -1981,7 +2109,7 @@
   function openPreview(msg) {
     const { t, s, selectedCriteria } = pendingLaunch;
     const priced = tierAmount(t, s, ctx.country);
-    const priceText = t.perCriterion
+    const priceText = subOn() ? "Included in your subscription" : t.perCriterion
       ? ctx.symbol + (CUSTOM_PER_CRITERION_WEEKLY[ctx.country] || CUSTOM_PER_CRITERION_WEEKLY.India) + "/parameter/week × " + selectedCriteria.length + " parameter" + (selectedCriteria.length === 1 ? "" : "s") + " × " + DURATION_OPTIONS[s.duration] + " = " + ctx.symbol + priced.amount.toLocaleString()
       : ctx.symbol + priced.amount.toLocaleString() + "/" + priced.cadence;
     $("preview-summary").innerHTML =
@@ -2033,7 +2161,7 @@
   const CAMPAIGN_RESULT_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/campaignResult";
   const DOWNLOAD_SUMMARY_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/downloadCampaignSummary";
   // Change this whenever the wording in #ct-terms changes. It is saved with each order.
-  const CAMPAIGN_TERMS_VERSION = "2026-12-23";
+  const CAMPAIGN_TERMS_VERSION = "2026-12-24";
   const PENDING_EXEC_KEY = "avyaya_pending_campaign_exec";
 
   // Was a cosmetic setTimeout + immediate addDoc — nothing was ever actually
@@ -2053,10 +2181,16 @@
     const mode = pendingLaunch.mode;
     const { selectedCriteria } = pendingLaunch;
     $("pm-body-processing").hidden = false;
-    $("pm-processing-label").textContent = "Redirecting to secure checkout…";
+    $("pm-processing-label").textContent = "One moment…";
     $("pm-overlay").hidden = false;
 
     try {
+      await subReady; // a subscriber must never be sent to pay
+      // Same cart again after no answer: repeat the same order, so nobody gets the offers twice.
+      if (mode === "cart" && subOn() && lastTry && lastTry.cart === JSON.stringify(pendingLaunch.lines)) {
+        await goToCheckout(lastTry.submission, lastTry.campaign);
+        return;
+      }
       // Counted BEFORE creating this campaign's own doc, so the first-ever
       // campaign for a merchant is correctly numbered 01, not 02.
       const campaignNumber = await nextCampaignNumber();
@@ -2134,6 +2268,7 @@
           : symbol + priced.amount.toLocaleString() + "/" + priced.cadence;
       }
 
+      if (subOn()) priceDisplay = "Included in your subscription";
       const campaign = Object.assign({
         merchantEmail: merchant.email,
         businessName: merchant.businessName,
@@ -2202,7 +2337,6 @@
 
       // A cart was already reviewed on its own page, so go straight on.
       if (mode === "cart") {
-        $("pm-processing-label").textContent = "Redirecting to secure checkout…";
         await goToCheckout(submitJson, campaign);
         return;
       }
@@ -2216,12 +2350,14 @@
       console.error("Campaign submission failed:", e);
       sessionStorage.removeItem(PENDING_EXEC_KEY);
       $("pm-overlay").hidden = true;
-      msg.textContent = e.forMerchant || (mode === "cart" ? "Couldn't start payment. You haven't been charged. Please try again." : "Couldn't record your submission — try again.");
+      msg.textContent = e.forMerchant || (mode === "cart" ? (subOn() ? "Couldn't launch your campaigns. Please try again." : "Couldn't start payment. You haven't been charged. Please try again.") : "Couldn't record your submission — try again.");
     }
   }
 
-  /** Sends the merchant to Stripe. If the server refuses the campaign, the error's forMerchant says why. */
+  /** Sends the merchant to Stripe, or launches straight away for a subscriber. If the server refuses the campaign, the error's forMerchant says why. */
   async function goToCheckout(submission, campaign) {
+    if (subOn()) return launchSubscribed(submission, campaign);
+    $("pm-processing-label").textContent = "Redirecting to secure checkout…";
     const res = await fetch(CREATE_CHECKOUT_URL, {
       method: "POST",
       headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
@@ -2234,6 +2370,37 @@
     if (!res.ok || !json.url) throw Object.assign(new Error(json.error || "Could not start checkout."), { forMerchant: res.status === 422 && json.error });
     sessionStorage.setItem(TO_CHECKOUT_KEY, String(Date.now()));
     window.location.href = json.url; // on to Stripe's hosted Checkout page
+  }
+
+  let lastTry = null; // a cart launch that got no answer: { cart, submission, campaign }
+  async function launchSubscribed(submission, campaign) {
+    if (pendingLaunch.mode === "cart") lastTry = { cart: JSON.stringify(pendingLaunch.lines), submission, campaign };
+    $("sr-overlay").hidden = true;
+    $("pm-processing-label").textContent = "Launching…";
+    $("pm-overlay").hidden = false;
+    let json;
+    try {
+      const res = await fetch("https://us-central1-letsgetdirty.cloudfunctions.net/launchSubscribedCampaign", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ campaign: Object.assign({}, campaign, { submissionId: submission.submissionId, submissionReference: submission.reference }) }),
+      });
+      json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.sessionId) {
+        if (res.status === 422) { lastTry = null; subLoad(); } // the subscription may have just ended
+        throw Object.assign(new Error(json.error || "Could not launch."), { forMerchant: res.status === 422 && json.error });
+      }
+    } catch (e) {
+      $("pm-overlay").hidden = true;
+      if (pendingLaunch.mode !== "cart") $("sr-overlay").hidden = false; // the message shows there
+      throw e;
+    }
+    lastTry = null;
+    // Same address as a paid order, so a refresh shows this campaign's summary.
+    window.history.replaceState({}, "", window.location.pathname + "?stripe=success&session_id=" + json.sessionId);
+    sessionStorage.removeItem(PENDING_EXEC_KEY);
+    if (pendingLaunch.mode === "cart") pbForgetCart();
+    await showPaidOrder(json.sessionId);
   }
 
   /** Step between Submit and payment: the full submitted form, downloadable,
@@ -2266,7 +2433,7 @@
         kv("Targeting area", campaign.filters && campaign.filters.area) +
         kv("Lookback range", campaign.filters && campaign.filters.range) +
         kv("Parameters", (campaign.criteria || []).length) +
-        kv("Amount due", priceDisplay) +
+        kv(subOn() ? "Price" : "Amount due", priceDisplay) +
       '</div>' +
       (rows
         ? '<table class="sr-table"><thead><tr><th>#</th><th>Parameter</th><th>Value</th><th class="sr-num">Disc</th><th class="sr-num">Cap</th></tr></thead><tbody>' + rows + '</tbody></table>'
@@ -2309,18 +2476,20 @@
     $("sr-continue").onclick = async () => {
       $("sr-msg").textContent = "";
       $("sr-continue").disabled = true;
-      $("sr-continue").textContent = "Redirecting…";
+      $("sr-continue").textContent = subOn() ? "Launching…" : "Redirecting…";
       try {
         await goToCheckout(submission, campaign);
       } catch (e) {
         console.error("Campaign checkout failed:", e);
         $("sr-continue").disabled = false;
-        $("sr-continue").textContent = "Continue to payment";
-        $("sr-msg").textContent = e.forMerchant || "Couldn't start payment — try again. Your submission is saved either way.";
+        $("sr-continue").textContent = srLabel();
+        $("sr-msg").textContent = e.forMerchant || (subOn() ? "Couldn't launch your campaign. Please try again." : "Couldn't start payment — try again. Your submission is saved either way.");
       }
     };
 
     $("sr-msg").textContent = "";
+    $("sr-continue").disabled = false;
+    $("sr-continue").textContent = srLabel();
     $("sr-overlay").hidden = false;
   }
 
@@ -2336,7 +2505,7 @@
    * Each answer carries the order's summary, even while offers are going out.
    */
   async function showPaidOrder(sessionId) {
-    $("pm-processing-label").textContent = "Getting your payment summary…";
+    $("pm-processing-label").textContent = sessionId.startsWith("gs_") ? "Sending your offers…" : "Getting your payment summary…";
     $("pm-overlay").hidden = false;
     let shown = false;
     try {
@@ -2359,30 +2528,37 @@
     } catch (e) {
       console.error("Could not get the campaign result:", e);
       $("pm-overlay").hidden = true;
-      const text = "Your offers are still being sent, and you don't need to pay again. If customers haven't received them within a day, email avyayasolutionscorporation@gmail.com.";
+      const free = sessionId.startsWith("gs_");
+      const text = (free ? "Some offers haven't gone out yet. Refresh this page to finish sending them." : "Your offers are still being sent, and you don't need to pay again.") + " If customers haven't received them within a day, email avyayasolutionscorporation@gmail.com.";
       if (shown) $("paid-status").textContent = text;
-      else paymentNote("Payment received. " + text, true);
+      else paymentNote(free ? text : "Payment received. " + text, true);
     }
   }
 
   function renderPaidOrder(order, sessionId, first) {
-    const total = order.symbol + Number(order.amount).toLocaleString() + " " + order.currency;
+    const total = order.viaSubscription ? "Included in your subscription" : order.symbol + Number(order.amount).toLocaleString() + " " + order.currency;
+    const plan = order.subscription;
+    $("paid-title").textContent = plan ? "You're subscribed. Thank you!" : order.viaSubscription ? "Your campaign summary" : "Payment received. Thank you!";
+    $("paid-total-label").textContent = order.viaSubscription ? "Total" : "Total paid";
+    $("paid-done").textContent = plan ? "Start a campaign" : "Done";
     const sent = order.lines.reduce((n, l) => n + (l.sent || 0), 0);
     const unused = order.lines.flatMap((l) => l.unsupported).filter((x, i, all) => all.indexOf(x) === i);
-    $("paid-status").textContent = order.status !== "sent" ? "Sending your offers now. This can take a minute."
+    $("paid-status").textContent = plan ? "Run as many campaigns as you want until " + subDay(plan.endsOn) + "." : order.status !== "sent" ? "Sending your offers now. This can take a minute."
       : (sent ? "Your offers have gone out to " + sent.toLocaleString() + (sent === 1 ? " customer." : order.lines.length > 1 ? " customers in total." : " customers.")
-              : "Nobody matched this time, so no offers went out. Email avyayasolutionscorporation@gmail.com with your reference to choose a refund or a new campaign.") +
+              : "Nobody matched this time, so no offers went out. Email avyayasolutionscorporation@gmail.com with your reference" + (order.viaSubscription ? " if you need help, or try a wider choice of shoppers." : " to choose a refund or a new campaign.")) +
         (unused.length ? " Not used, because GiN has no data for it yet: " + unused.join("; ") + "." : "");
     $("paid-facts").innerHTML = [["Business", order.businessName], ["Reference", order.reference],
-      ["Paid on", new Date(order.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })]]
+      ...(plan ? [["Subscription", plan.days + " days"], ["Runs until", subDay(plan.endsOn)]] : []),
+      [order.viaSubscription ? "Launched on" : "Paid on", new Date(order.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })]]
       .map((x) => "<dt>" + x[0] + "</dt><dd>" + escapeHtml(x[1]) + "</dd>").join("");
-    $("paid-lines").innerHTML = campaignTable(order.lines.map((l) => Object.assign({}, l, {
+    $("paid-lines").innerHTML = plan ? "" : campaignTable(order.lines.map((l) => Object.assign({}, l, {
       result: l.sent == null ? "" : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
     })), order.symbol);
     $("paid-total").textContent = total;
     if (!first) return;
+    if (plan) subLoad(); // prices on every screen change now
 
-    $("chooser-wrap").hidden = $("playbook-wrap").hidden = $("cart-wrap").hidden = true;
+    for (const id of ["chooser-wrap", "playbook-wrap", "cart-wrap", "builder-wrap", "builder-wrap-simple"]) $(id).hidden = true;
     $("paid-wrap").hidden = false;
     $("paid-title").focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -2391,6 +2567,7 @@
       $("paid-wrap").hidden = true;
       $("chooser-wrap").hidden = false;
       window.scrollTo(0, 0);
+      if (plan && sessionStorage.getItem("gin_cart_" + merchant.category)) { openPlaybook(merchant, merchant.category); pbReview(); } // the cart they had before subscribing
     };
     $("paid-download").onclick = async () => {
       const btn = $("paid-download"), was = btn.textContent;
@@ -2407,7 +2584,7 @@
         const url = URL.createObjectURL(await res.blob());
         const a = document.createElement("a");
         a.href = url;
-        a.download = "GiN-payment-summary-" + order.reference + ".pdf";
+        a.download = (order.viaSubscription ? "GiN-campaign-summary-" : "GiN-payment-summary-") + order.reference + ".pdf";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -2431,7 +2608,7 @@
       (priced ? '<th scope="col" class="n">Price</th>' : "") + "</tr></thead>" +
       lines.map((l) => {
         const until = l.validUntil && new Date(l.validUntil + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-        const note = (l.weeks ? "Runs for " + DURATION_OPTIONS[l.weeks - 1] + (until ? ", until " + until : "") + ". " : until ? "Valid until " + until + ". " : "") +
+        const note = (l.endsWithSubscription ? "Runs until " + until + ", when your subscription ends. " : l.weeks ? "Runs for " + DURATION_OPTIONS[l.weeks - 1] + (until ? ", until " + until : "") + ". " : until ? "Valid until " + until + ". " : "") +
           (l.minBill ? "On bills over " + money(l.minBill) + "." : "");
         return '<tbody><tr><th scope="rowgroup" colspan="5"><span class="ct-name">' + escapeHtml(l.name) + '</span><span class="ct-note">' + escapeHtml(note) + "</span>" +
           (l.result ? '<span class="ct-sent">' + escapeHtml(l.result) + "</span>" : "") +
@@ -2487,10 +2664,10 @@
       try { exec = JSON.parse(raw); } catch (e) {}
       if (exec && exec.mode === "cart") sessionStorage.removeItem("gin_cart_" + exec.category); // paid for
       if (showOrder) showPaidOrder(sessionId);
-      else paymentNote("Payment received. Your offers are being sent now.", true);
+      else paymentNote(exec && exec.mode === "subscription" ? "Payment received. Sign in to use your subscription." : "Payment received. Your offers are being sent now.", true);
     } else if (stripeStatus === "cancel") {
       pbCancelled = true;
-      paymentNote("Payment canceled — your campaign wasn't started.");
+      paymentNote(raw && raw.includes('"subscription"') ? "Payment canceled. You haven't been charged." : "Payment canceled — your campaign wasn't started.");
     }
   })();
 
@@ -2698,6 +2875,11 @@
   }
 
   function sobRenderPrice() {
+    if (subOn()) {
+      $("sobPriceAmount").textContent = "Included";
+      $("sobPriceSub").textContent = "Covered by your subscription until " + subDay(sub.endsOn);
+      return;
+    }
     var country = sob.merchant.country || "India";
     var symbol = currencySymbol(country);
     var rate = CUSTOM_PER_CRITERION_WEEKLY[country] || CUSTOM_PER_CRITERION_WEEKLY.India;
@@ -3012,7 +3194,7 @@
     if (pbViewOnly()) $("pb-viewonly").textContent = "You're signed in to a " + kind(merchant.category) + " account, so these " + kind(category) + " campaigns are view only. To launch one, sign out and use a " + kind(category) + " account.";
     var set = PB_SETS[category];
     $("pb-title").textContent = set.title;
-    $("pb-lead").textContent = "Each one picks the right " + set.shoppers + " from their past receipts, says one thing to them, and caps the discount on every bill. Fill in the boxes to suit your " + (category === "Food" ? "restaurant" : "store") + ", add the ones you want to your cart, and pay once.";
+    $("pb-lead").textContent = "Each one picks the right " + set.shoppers + " from their past receipts, says one thing to them, and caps the discount on every bill. Fill in the boxes to suit your " + (category === "Food" ? "restaurant" : "store") + ", add the ones you want to your cart, and run them together.";
     $("pb-later-note").textContent = set.laterNote;
     $("pb-till").textContent = set.till;
     pbCountry = m && m.country === "India" ? "India" : m ? (m.country || "India") : "Canada";
@@ -3056,7 +3238,7 @@
           num("Minimum bill (" + sym + ")", "min", p.min[pbCountry], 0) +
           '<label>Runs for<select data-pb="weeks">' + DURATION_OPTIONS.map(function (o, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === p.weeks ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>" +
         "</div>" +
-        '<div class="pb-foot"><span class="pb-cost"><b data-pb-cost></b> to run</span>' +
+        '<div class="pb-foot"><span class="pb-cost"></span>' +
           '<button type="button" class="pb-use" data-pb-use="' + p.id + '"' + (pbViewOnly() ? " disabled" : "") + ">" + (pbViewOnly() ? "View only" : "Add to cart") + "</button></div>" +
         '<div class="pb-msg" role="alert"></div>' +
       "</article>";
@@ -3082,7 +3264,11 @@
   /** Every parameter a campaign uses, with or without a box on the card. */
   function pbUses(p) { return p.use.concat(p.fix || []); }
   /** Last day of an offer launched today. */
-  function pbEnd(weeks) { var d = new Date(); d.setDate(d.getDate() + weeks * 7); return d; }
+  function pbEnd(weeks) {
+    var d = new Date(); d.setDate(d.getDate() + weeks * 7);
+    var last = subOn() && new Date(sub.endsOn + "T23:59:59");
+    return last && last < d ? last : d; // nothing runs past the subscription
+  }
   function pbDay(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   /** A parameter's short name. RAD and BDAY have no box on their cards. */
   function pbLabel(code) { return PB_BLANK[code] || { RAD: "Within", BDAY: "Birthday" }[code]; }
@@ -3090,7 +3276,7 @@
     card.querySelector("[data-pb-pct]").textContent = Number(pbGet(card, "pct")) || 0;
     card.querySelector("[data-pb-terms]").textContent = offerTerms(Number(pbGet(card, "min")) || 0, currencySymbol(pbCountry), Number(pbGet(card, "cap")) || 0, pbEnd(Number(pbGet(card, "weeks"))).getTime());
     card.querySelector("[data-pb-who]").textContent = pbText(p, card, p.who);
-    card.querySelector("[data-pb-cost]").textContent = pbMoney(pbCost(p, card));
+    card.querySelector(".pb-cost").innerHTML = subOn() ? "<b>Included</b>" : "<b>" + pbMoney(pbCost(p, card)) + "</b> to run";
   }
   /** What a campaign costs to run, from its card's current values. */
   function pbCost(p, card) { return pbRate() * pbUses(p).length * Number(pbGet(card, "weeks")); }
@@ -3139,20 +3325,23 @@
       btn.textContent = on ? "Remove from cart" : "Add to cart";
     });
     $("ct-lines").innerHTML = campaignTable(list.map(function (p) {
-      var card = $("pb-" + p.id), cost = pbCost(p, card), weeks = Number(pbGet(card, "weeks")), end = pbEnd(weeks);
+      var card = $("pb-" + p.id), cost = pbCost(p, card), weeks = Number(pbGet(card, "weeks")), end = pbEnd(weeks), full = new Date();
+      full.setDate(full.getDate() + weeks * 7);
       total += cost;
       return {
-        id: p.id, name: p.name, weeks: weeks, validUntil: pbDay(end), price: cost,
+        id: p.id, name: p.name, weeks: weeks, validUntil: pbDay(end), endsWithSubscription: subOn() && pbDay(end) < pbDay(full), price: subOn() ? null : cost,
         discountPct: Number(pbGet(card, "pct")), capAmount: Number(pbGet(card, "cap")), minBill: Number(pbGet(card, "min")),
         criteria: pbUses(p).map(function (u) { var v = pbGet(card, u[0]); return { label: pbLabel(u[0]), value: typeof u[1] === "object" ? pbMoney(v) : v }; }),
       };
     }), currencySymbol(pbCountry));
-    $("ct-total").textContent = pbMoney(total);
-    $("ct-hint").textContent = "Each parameter costs " + pbMoney(pbRate()) + " a week." + (list.length > 1 ? " Each campaign goes out as its own offer, so a customer who fits more than one gets each of them." : "");
-    $("ct-agree").hidden = !merchant;
-    $("ct-pay").textContent = merchant ? "Continue to payment" : "Sign in to pay";
+    $("ct-total").textContent = subOn() ? "Included in your subscription" : pbMoney(total);
+    $("ct-hint").textContent = (subOn() ? "" : "Each parameter costs " + pbMoney(pbRate()) + " a week.") + (list.length > 1 ? " Each campaign goes out as its own offer, so a customer who fits more than one gets each of them." : "");
+    $("ct-agree").hidden = !merchant || subOn(); // subscribers agreed when they subscribed
+    $("ct-sub").hidden = !merchant || !sub || !sub.price || subOn();
+    if (!$("ct-sub").hidden) $("ct-sub-text").innerHTML = "<b>Running more than one?</b>A subscription covers every campaign for " + sub.days + " days, for $" + sub.price + ".";
+    $("ct-pay").textContent = !merchant ? "Sign in to pay" : !subOn() ? "Continue to payment" : list.length > 1 ? "Launch campaigns" : "Launch campaign";
     $("pb-bar").hidden = !list.length;
-    $("pb-bar-text").innerHTML = "<b>" + list.length + (list.length === 1 ? " campaign" : " campaigns") + " · " + pbMoney(total) + "</b><span><br>Add more, or review your cart.</span>";
+    $("pb-bar-text").innerHTML = "<b>" + list.length + (list.length === 1 ? " campaign" : " campaigns") + (subOn() ? "" : " · " + pbMoney(total)) + "</b><span><br>Add more, or review your cart.</span>";
     if (!list.length && !$("cart-wrap").hidden) pbBack();
   }
   var pbScroll = 0;
@@ -3192,7 +3381,7 @@
   }
   function pbCheckout() {
     if (!merchant) { pbResume = true; $("cart-wrap").hidden = true; $("auth-wrap").hidden = false; window.scrollTo(0, 0); return; }
-    if (!$("ct-terms-ok").checked) {
+    if (!subOn() && !$("ct-terms-ok").checked) {
       pbCartProblem("Tick the box to agree to the terms and conditions first.", true);
       $("ct-terms-ok").focus();
       return;
@@ -3277,7 +3466,7 @@
   });
   $("ct-terms-ok").addEventListener("change", function () { pbCartProblem(""); });
   $("ct-terms-version").textContent = new Date(CAMPAIGN_TERMS_VERSION + "T12:00:00").toLocaleDateString("en-US", { dateStyle: "long" });
-  $("ct-terms-open").addEventListener("click", function () { $("ct-terms").showModal(); });
+  document.querySelectorAll("[data-terms-open]").forEach(function (b) { b.addEventListener("click", function () { $("ct-terms").showModal(); }); });
   $("ct-terms-close").addEventListener("click", function () { $("ct-terms").close(); });
   $("playbook-wrap").addEventListener("input", function (e) {
     var card = e.target.closest(".pb-card");

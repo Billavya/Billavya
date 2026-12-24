@@ -59,7 +59,7 @@ const stripe = { sessions: new Map() };
 stub("stripe", class {
   checkout = { sessions: {
     create: async (o) => {
-      const s = { id: "cs_test_" + String(nextId++).padStart(12, "0"), url: "https://stripe.test", payment_status: "unpaid", metadata: o.metadata, amount_total: o.line_items[0].price_data.unit_amount, currency: o.line_items[0].price_data.currency };
+      const s = { id: "cs_test_" + String(nextId++).padStart(12, "0"), url: "https://stripe.test", payment_status: "unpaid", metadata: o.metadata, amount_total: o.line_items[0].price_data.unit_amount * o.line_items[0].quantity, currency: o.line_items[0].price_data.currency };
       stripe.sessions.set(s.id, s);
       return s;
     },
