@@ -23,6 +23,24 @@ import { auth, isFirebaseConfigured } from "@/config/firebase";
 import { getDeviceInfo } from "@/utils/device";
 import { buildLabel, useUpdateCheck } from "@/utils/updateCheck";
 import { useToast } from "@/components/Toast";
+import { CountryCode, LOCALES } from "@/config/locale";
+
+/** A first guess at the country from the phone's time zone; the person confirms it. */
+function guessCountry(): CountryCode {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (/^Asia\/(Kolkata|Calcutta)$/.test(tz)) return "India";
+    if (/^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Regina|Halifax|St_Johns|Montreal|Moncton|Whitehorse|Yellowknife|Iqaluit)$/.test(tz)) return "Canada";
+    if (tz.startsWith("Canada/")) return "Canada";
+  } catch {
+    /* fall through */
+  }
+  return "India";
+}
+const SIGNUP_COUNTRIES: { code: CountryCode; flag: string }[] = [
+  { code: "India", flag: "🇮🇳" },
+  { code: "Canada", flag: "🇨🇦" },
+];
 
 type Mode = "signup" | "login";
 
@@ -225,6 +243,8 @@ export function OnboardingFlow({ onComplete }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // Home country: set once here, then fixed (Profile shows it read-only).
+  const [signupCountry, setSignupCountry] = useState<CountryCode>(guessCountry);
   const [signupError, setSignupError] = useState("");
   const [signupBusy, setSignupBusy] = useState(false);
   /** Set right after a successful sign-up — swaps the form for a "check your inbox" panel. */
@@ -304,6 +324,7 @@ export function OnboardingFlow({ onComplete }: Props) {
           firstName: firstName.trim(),
           lastName: lastName.trim(),
           avyayaId,
+          country: signupCountry,
           createdAtMs: Date.now(),
           device: getDeviceInfo(),
         };
@@ -442,7 +463,7 @@ export function OnboardingFlow({ onComplete }: Props) {
 
               <View style={styles.head}>
                 <Text style={styles.title}>Create your{"\n"}account</Text>
-                <Text style={styles.subtitle}>Just your name, email & a password</Text>
+                <Text style={styles.subtitle}>Your name, email, a password and your home country</Text>
               </View>
 
               <View style={styles.form}>
@@ -473,6 +494,31 @@ export function OnboardingFlow({ onComplete }: Props) {
                     <Text style={styles.errorRowText}>Passwords don't match</Text>
                   </View>
                 )}
+
+                <View style={styles.countryBlock}>
+                  <Text style={styles.countryLabel}>Home country</Text>
+                  <View style={styles.countryRow} accessibilityRole="radiogroup">
+                    {SIGNUP_COUNTRIES.map((c) => {
+                      const on = c.code === signupCountry;
+                      return (
+                        <Pressable
+                          key={c.code}
+                          style={[styles.countryOpt, on && styles.countryOptOn]}
+                          onPress={() => setSignupCountry(c.code)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: on }}
+                        >
+                          <Text style={[styles.countryOptText, on && styles.countryOptTextOn]}>
+                            {c.flag} {c.code} · {LOCALES[c.code].currencySymbol}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text style={styles.countryHint}>
+                    Sets your currency and tax labels. Bills from other countries still show. This can't be changed later in the app.
+                  </Text>
+                </View>
 
                 {!isFirebaseConfigured && (
                   <Text style={styles.notice}>
@@ -623,6 +669,23 @@ const styles = StyleSheet.create({
 
   notice: { fontFamily: fonts.bodyRegular, fontSize: 11.5, lineHeight: 16.5, color: colors.muted, backgroundColor: colors.appBg, borderRadius: 12, padding: 12 },
   error: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.dangerDark, textAlign: "center" },
+  countryBlock: { gap: 6 },
+  countryLabel: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.navy2 },
+  countryRow: { flexDirection: "row", gap: 8 },
+  countryOpt: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: colors.line,
+    backgroundColor: colors.card,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countryOptOn: { borderColor: colors.tealDark, backgroundColor: colors.tealTint },
+  countryOptText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.navy2 },
+  countryOptTextOn: { color: colors.navy },
+  countryHint: { fontFamily: fonts.bodyRegular, fontSize: 11.5, color: colors.muted },
   success: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: "#15803D", textAlign: "center" },
 
   forgotWrap: { alignSelf: "flex-end" },

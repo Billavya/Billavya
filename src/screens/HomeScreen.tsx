@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -8,12 +8,14 @@ import { fonts } from "@/theme/fonts";
 import { AppHeader } from "@/components/AppHeader";
 import { StatStrip } from "@/components/StatStrip";
 import { FolderCard } from "@/components/FolderCard";
-import { Folder, formatINR } from "@/data/folders";
+import { Folder, formatINR, maskDigits } from "@/data/folders";
+import { useAmountVisibility } from "@/components/AmountVisibility";
 import { useToast } from "@/components/Toast";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
 import { useAccount } from "@/utils/account";
 import { LiveInvoice } from "@/services/invoices";
-import { LOCALE } from "@/config/locale";
+import { CountryCode, LOCALES } from "@/config/locale";
+import { CountryChips, CountryFilter, FLAG, useAboutTotal, useShowCountries } from "@/components/TravelBits";
 import { useActiveSpotlights } from "@/hooks/useActiveSpotlights";
 import { useTabBarInset } from "@/navigation/CustomTabBar";
 import { CARD_RADIUS, Glass, IS_IOS, Sheen } from "@/components/Glass";
@@ -32,7 +34,43 @@ export function HomeScreen() {
   const { showToast } = useToast();
   const [sortIndex, setSortIndex] = useState(0);
 
-  const { folders: allFolders, currentMonthCount, currentMonthAmount, trendPercent, invoices } = useCombinedInvoices();
+  const combined = useCombinedInvoices();
+  const { invoices, homeCountry, byCountry, travel, travelling, currentlyAbroad } = combined;
+  const aboutTotal = useAboutTotal();
+  // The eye button on the stat strip hides amounts; the travel lines follow it.
+  const { hidden } = useAmountVisibility();
+  const money = (n: number, c: CountryCode) => (hidden ? maskDigits(formatINR(n, c)) : formatINR(n, c));
+
+  // Travel view: All / home / each country visited this calendar year. Only
+  // shown while `travelling`; snaps back to All when that country drops out
+  // (e.g. on 1 January).
+  const [chosenFilter, setFilter] = useState<CountryFilter>("All");
+  // The eye beside the chips hides every country detail on this screen.
+  const { show, visible: countriesVisible, toggle: toggleCountries } = useShowCountries(travelling);
+  const filter: CountryFilter = show ? chosenFilter : "All";
+  const travelCountries = useMemo(() => travel.map((t) => t.country), [travel]);
+  useEffect(() => {
+    if (chosenFilter !== "All" && chosenFilter !== homeCountry && !travelCountries.includes(chosenFilter)) setFilter("All");
+  }, [chosenFilter, homeCountry, travelCountries]);
+  // Which country's figures the strip and folder cards show. "All" shows
+  // home, with spending abroad added as separate lines — never summed in.
+  const viewCountry: CountryCode = filter === "All" ? homeCountry : filter;
+  const view = byCountry[viewCountry] ?? combined;
+  const { folders: allFolders, currentMonthCount, currentMonthAmount, trendPercent } = view;
+
+  // Spending abroad per folder, shown as an extra line on each card in "All".
+  const abroadLine = (folderName: string): string | null => {
+    if (filter !== "All" || !show) return null;
+    const parts = travel
+      .map((t) => {
+        const amt = byCountry[t.country]?.byFolder[folderName]?.amount ?? 0;
+        return amt > 0 ? `+ ${formatINR(amt, t.country)} ${t.country}` : null;
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join(" · ") : null;
+  };
+
+  const startOfThisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
   const { account } = useAccount();
   const name = account?.firstName ?? "there";
 
@@ -48,12 +86,13 @@ export function HomeScreen() {
     const cutoff = Date.now() - NINETY_DAYS_MS;
     const set = new Set<string>();
     for (const inv of invoices) {
+      if (filter !== "All" && inv.country !== filter) continue;
       if (inv.live && inv.detail && !inv.transferredTo && inv.detail.createdAtMs >= cutoff) {
         set.add(inv.folder);
       }
     }
     return set;
-  }, [invoices]);
+  }, [invoices, filter]);
 
   const folders = useMemo(() => {
     let list = allFolders;
@@ -99,6 +138,8 @@ export function HomeScreen() {
           return (
             <FolderCard
               folder={item}
+              country={viewCountry}
+              extraLine={abroadLine(item.name)}
               onPress={() => navigation.navigate("FolderDetail", { folderName: item.name })}
               spotlight={spot ? { badgeLabel: spot.badgeLabel } : undefined}
             />
@@ -111,13 +152,95 @@ export function HomeScreen() {
               <Text style={styles.greetingSub}>Here's your spending, organized by folder.</Text>
             </View>
 
+            {travelling && (
+              <View style={styles.chipsRow}>
+                <CountryChips
+                  countries={[homeCountry, ...travelCountries]}
+                  value={filter}
+                  onChange={setFilter}
+                  visible={countriesVisible}
+                  onToggleVisible={toggleCountries}
+                />
+              </View>
+            )}
+
             <StatStrip
               invoiceCount={currentMonthCount}
-              totalTracked={formatINR(currentMonthAmount)}
-              totalTrackedMasked={`${LOCALE.currencySymbol}••,•••`}
+              totalTracked={formatINR(currentMonthAmount, viewCountry)}
+              totalTrackedMasked={`${LOCALES[viewCountry].currencySymbol}••,•••`}
               monthLabel={new Date().toLocaleString("en-US", { month: "short" })}
               trendPercent={trendPercent}
             />
+
+            {/* Spending abroad this month, in its own currency — never added
+                into the home total above. */}
+            {show &&
+              filter === "All" &&
+              travel
+                .filter((t) => t.currentMonth.count > 0)
+                .map((t) => {
+                  const about = aboutTotal(
+                    invoices.filter((i) => i.live && !i.transferredTo && i.country === t.country && (i.paidAtMs ?? 0) >= startOfThisMonth)
+                  );
+                  return (
+                    <Pressable
+                      key={t.country}
+                      style={styles.abroadRow}
+                      onPress={() => setFilter(t.country)}
+                      accessibilityLabel={`Show only bills from ${t.country}`}
+                    >
+                      <Text style={styles.abroadText} numberOfLines={1}>
+                        {FLAG[t.country]} {t.country} this month · {t.currentMonth.count} bill{t.currentMonth.count === 1 ? "" : "s"} ·{" "}
+                        <Text style={styles.abroadAmt}>{money(t.currentMonth.amount, t.country)}</Text>
+                        {about ? ` · ${about}` : ""}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+
+            {/* Back home: each trip this year gets a card that opens just
+                those bills. Not shown while the shopper is still there. */}
+            {show &&
+              filter === "All" &&
+              travel
+                .filter((t) => t.country !== currentlyAbroad)
+                .map((t) => {
+                  const about = aboutTotal(
+                    invoices.filter((i) => i.live && !i.transferredTo && i.country === t.country && (i.paidAtMs ?? 0) >= t.firstMs)
+                  );
+                  const range = `${shortDate(t.firstMs)} to ${shortDate(t.lastMs)}`;
+                  return (
+                    <Pressable
+                      key={`trip-${t.country}`}
+                      style={styles.tripCard}
+                      onPress={() =>
+                        navigation.navigate("SearchResults", {
+                          query: "",
+                          categories: [],
+                          city: null,
+                          country: t.country,
+                          fromMs: startOfDayMs(t.firstMs),
+                          toMs: endOfDayMs(t.lastMs),
+                          title: `${t.country} trip`,
+                        })
+                      }
+                      accessibilityLabel={`${t.country} trip, ${t.thisYear.count} bills, ${range}`}
+                    >
+                      <View style={styles.tripTop}>
+                        <Text style={styles.tripTitle}>
+                          {FLAG[t.country]} {t.country} trip
+                        </Text>
+                        <Text style={styles.tripAmt}>{money(t.thisYear.amount, t.country)}</Text>
+                      </View>
+                      <View style={styles.tripTop}>
+                        <Text style={styles.tripSub} numberOfLines={1}>
+                          {range} · {t.thisYear.count} bill{t.thisYear.count === 1 ? "" : "s"}
+                        </Text>
+                        {!!about && <Text style={styles.tripSub}>{about}</Text>}
+                      </View>
+                    </Pressable>
+                  );
+                })}
 
             <View style={styles.searchRow}>
               {/* Opens the full search (stores, items, amounts, location,
@@ -194,6 +317,17 @@ export function HomeScreen() {
   );
 }
 
+function shortDate(ms: number): string {
+  return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+function startOfDayMs(ms: number): number {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+function endOfDayMs(ms: number): number {
+  return startOfDayMs(ms) + 24 * 60 * 60 * 1000 - 1;
+}
+
 /** Height of the search box and sort button: 40 on iPhone, Material's 48 on Android. */
 const CONTROL = IS_IOS ? 40 : 48;
 
@@ -258,4 +392,20 @@ const styles = StyleSheet.create({
   // nothing pokes above the first row any more; the top padding is spacing.
   gridContent: { paddingHorizontal: 15, paddingTop: 8, paddingBottom: 12, gap: 6 },
   gridRow: { gap: 6 },
+  chipsRow: { marginTop: 10, marginHorizontal: -15 },
+  abroadRow: { marginHorizontal: 15, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.tealTint },
+  abroadText: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.navy2 },
+  abroadAmt: { fontFamily: fonts.bodyBold, color: colors.navy },
+  tripCard: {
+    marginHorizontal: 15,
+    marginTop: 10,
+    padding: 12,
+    borderRadius: CARD_RADIUS,
+    backgroundColor: colors.navy2,
+    gap: 3,
+  },
+  tripTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 10 },
+  tripTitle: { fontFamily: fonts.displayBold, fontSize: 13, color: "#fff" },
+  tripAmt: { fontFamily: fonts.displayBold, fontSize: 13, color: "#fff", fontVariant: ["tabular-nums"] },
+  tripSub: { fontFamily: fonts.bodyMedium, fontSize: 10.5, color: "rgba(255,255,255,0.75)", flexShrink: 1 },
 });

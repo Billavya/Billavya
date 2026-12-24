@@ -6,6 +6,7 @@ import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { formatINR } from "@/data/folders";
 import { SplitParticipant } from "@/services/invoices";
+import { CountryCode } from "@/config/locale";
 
 interface Props {
   visible: boolean;
@@ -13,6 +14,8 @@ interface Props {
   yourShare: number;
   splitCount: number;
   people: SplitParticipant[];
+  /** The bill's country — shares are in its currency. */
+  country?: CountryCode;
   onClose: () => void;
 }
 
@@ -27,7 +30,7 @@ interface Props {
  * View, and tap-to-dismiss is a separate sibling Pressable covering only the
  * space above the sheet, so it never blocks a scroll gesture on the list.
  */
-export function SplitParticipantsModal({ visible, merchant, yourShare, splitCount, people, onClose }: Props) {
+export function SplitParticipantsModal({ visible, merchant, yourShare, splitCount, people, country, onClose }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -57,7 +60,7 @@ export function SplitParticipantsModal({ visible, merchant, yourShare, splitCoun
                 <Text style={styles.name} numberOfLines={1}>
                   You
                 </Text>
-                <Text style={styles.amount}>{formatINR(yourShare)}</Text>
+                <Text style={styles.amount}>{formatINR(yourShare, country)}</Text>
               </View>
 
               {people.map((p, i) => (
@@ -68,7 +71,7 @@ export function SplitParticipantsModal({ visible, merchant, yourShare, splitCoun
                   <Text style={styles.name} numberOfLines={1}>
                     {p.name}
                   </Text>
-                  <Text style={styles.amount}>{formatINR(p.share)}</Text>
+                  <Text style={styles.amount}>{formatINR(p.share, country)}</Text>
                 </View>
               ))}
             </View>

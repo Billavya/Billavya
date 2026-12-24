@@ -234,7 +234,7 @@ export function ExclusiveDetailScreen() {
                   case needed here the way "transferred" needs one. */}
               <Text style={[styles.amount, transferred && styles.amountNegative]}>
                 {transferred ? "−" : ""}
-                {formatINR(item.amount)}
+                {formatINR(item.amount, item.country)}
               </Text>
             </View>
           );

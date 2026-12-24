@@ -1,4 +1,43 @@
 import type { CombinedInvoice } from "@/hooks/useCombinedInvoices";
+import { inferLocation } from "@/utils/location";
+
+/** Canadian receipts print the two-letter code ("Toronto, ON"); people type the name. */
+const PROVINCE_CODES: Record<string, string> = {
+  ontario: "ON",
+  quebec: "QC",
+  québec: "QC",
+  "british columbia": "BC",
+  alberta: "AB",
+  manitoba: "MB",
+  saskatchewan: "SK",
+  "nova scotia": "NS",
+  "new brunswick": "NB",
+  "newfoundland and labrador": "NL",
+  "prince edward island": "PE",
+  yukon: "YT",
+  "northwest territories": "NT",
+  nunavut: "NU",
+};
+
+/** The place on a bill: the shop's full address (area, town, city, state,
+ *  PIN/postal code), its city, and its country — e.g. typing "Bandra",
+ *  "Mumbai", "Maharashtra", "Ontario" or "India" finds bills from there. */
+function placeMatches(inv: CombinedInvoice, q: string): boolean {
+  const address = inv.detail?.merchantAddress ?? "";
+  if (address.toLowerCase().includes(q)) return true;
+  if (inv.location.toLowerCase().includes(q)) return true;
+  if (inv.country.toLowerCase().includes(q)) return true;
+  // Old city names and spellings: "Bangalore" finds Bengaluru, "Bombay" Mumbai.
+  const alias = q.length >= 3 ? inferLocation(q) : null;
+  if (alias && alias === inv.location) return true;
+  // A province typed in full matches its code on the receipt ("Toronto, ON").
+  if (q.length >= 3) {
+    for (const [name, code] of Object.entries(PROVINCE_CODES)) {
+      if (name.startsWith(q) && new RegExp(`(^|[\\s,])${code}([\\s,]|$)`).test(address)) return true;
+    }
+  }
+  return false;
+}
 
 /**
  * Does this invoice match what the customer typed into search?
@@ -13,6 +52,7 @@ import type { CombinedInvoice } from "@/hooks/useCombinedInvoices";
  *   - the folder name ("groc" → every Groceries invoice)
  *   - any item on the bill ("milk"), for invoices pushed from a POS, which
  *     are the only ones that carry line items
+ *   - the place: town, city, state or province, PIN/postal code, country
  *   - the amount, typed the way people read it off a receipt: "8.47",
  *     "101", "12,123.63" or "$12,123.63" all work
  */
@@ -22,6 +62,7 @@ export function invoiceMatchesQuery(inv: CombinedInvoice, rawQuery: string): boo
 
   if (inv.store.toLowerCase().includes(q)) return true;
   if (inv.folder.toLowerCase().includes(q)) return true;
+  if (placeMatches(inv, q)) return true;
 
   const items = inv.detail?.items;
   if (items && items.some((it) => (it?.name ?? "").toLowerCase().includes(q))) return true;

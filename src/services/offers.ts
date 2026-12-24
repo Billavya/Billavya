@@ -47,7 +47,7 @@ export interface LiveOffer {
 }
 
 /** An offer with no `country` tag predates this field — always India. */
-function effectiveCountry(x: { country?: string }): string {
+export function effectiveCountry(x: { country?: string }): string {
   return x.country || "India";
 }
 
@@ -59,7 +59,8 @@ function effectiveCountry(x: { country?: string }): string {
 export function subscribeOffers(
   avyayaId: string,
   folder: string,
-  country: string,
+  /** One country, or several — the travel view adds the countries visited this year. */
+  country: string | string[],
   onChange: (offers: LiveOffer[]) => void
 ): () => void {
   if (!isFirebaseConfigured || !db || !avyayaId) {
@@ -72,7 +73,7 @@ export function subscribeOffers(
     (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<LiveOffer, "id">) }))
-        .filter((x) => x.folder === folder && effectiveCountry(x) === country)
+        .filter((x) => x.folder === folder && (Array.isArray(country) ? country.includes(effectiveCountry(x)) : effectiveCountry(x) === country))
         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
       onChange(list);
     },

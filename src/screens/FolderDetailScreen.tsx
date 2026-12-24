@@ -10,11 +10,12 @@ import { FolderIcon } from "@/components/FolderIcon";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { OfferDetailModal } from "@/components/OfferDetailModal";
 import { LiveInvoice } from "@/services/invoices";
-import { LiveOffer, subscribeOffers } from "@/services/offers";
+import { LiveOffer, subscribeOffers, effectiveCountry as offerCountry } from "@/services/offers";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { useProfileId } from "@/utils/profileId";
 import { useToast } from "@/components/Toast";
-import { useLocaleCountry } from "@/config/locale";
+import { CountryCode, useLocaleCountry } from "@/config/locale";
+import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
 import { useActiveSpotlights } from "@/hooks/useActiveSpotlights";
 
 const CURRENT_MONTH = new Date().toLocaleString("en-US", { month: "short" });
@@ -32,6 +33,8 @@ interface DisplayOffer {
   exp: string;
   expired: boolean;
   live?: boolean;
+  /** Travel view: set on offers that can only be used in another country. */
+  useIn?: string | null;
   detail?: LiveOffer;
 }
 
@@ -43,11 +46,19 @@ export function FolderDetailScreen() {
   const { id: myId } = useProfileId();
   const country = useLocaleCountry();
 
+  const { folders, byFolderMonth, invoices: allInvoices, markSeen, travel, travelling, byCountry, currentlyAbroad } = useCombinedInvoices();
+  const { show: showCountries } = useShowCountries(travelling);
+
+  // Travel view: offers from the countries visited this year show too, and
+  // while the shopper is abroad, that country's offers come first.
+  const offerCountries = useMemo(() => [country, ...travel.map((t) => t.country)], [country, travel]);
+  const offerKey = offerCountries.join("|");
   const [liveOffers, setLiveOffers] = useState<LiveOffer[]>([]);
   useEffect(() => {
     if (!myId) return;
-    return subscribeOffers(myId, folderName, country, setLiveOffers);
-  }, [myId, folderName, country]);
+    return subscribeOffers(myId, folderName, offerCountries, setLiveOffers);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myId, folderName, offerKey]);
 
   // Sponsor Spotlight banner — stays up for the entire active window (Food
   // during its lunch/dinner window, Religion during a festival's 3-day
@@ -57,7 +68,11 @@ export function FolderDetailScreen() {
 
   const offers: DisplayOffer[] = useMemo(() => {
     const now = Date.now();
-    const live: DisplayOffer[] = liveOffers.map((o) => ({
+    const here = currentlyAbroad ?? country;
+    const ordered = [...liveOffers].sort(
+      (a, b) => Number(offerCountry(b) === here) - Number(offerCountry(a) === here)
+    );
+    const live: DisplayOffer[] = ordered.map((o) => ({
       key: o.id,
       pct: o.pct,
       merchant: o.merchant,
@@ -69,6 +84,7 @@ export function FolderDetailScreen() {
       expired: !!o.expiresAtMs && o.expiresAtMs < now,
       live: true,
       detail: o,
+      useIn: showCountries && offerCountry(o) !== country ? offerCountry(o) : null,
     }));
     const expired: DisplayOffer[] = (OFFERS_BY_FOLDER[folderName] || []).map((o, i) => ({
       key: `static-${folderName}-${i}`,
@@ -79,11 +95,15 @@ export function FolderDetailScreen() {
       expired: true,
     }));
     return [...live, ...expired];
-  }, [liveOffers, folderName]);
+  }, [liveOffers, folderName, currentlyAbroad, country, showCountries]);
 
   // Same source the home screen and Insights use, so the count/total shown
   // here always matches what's shown on the folder card and top summary.
-  const { folders, byFolderMonth, invoices: allInvoices, markSeen } = useCombinedInvoices();
+  // Travel view: this folder's spending abroad, one line per country visited
+  // this year, in that country's currency (the header total stays home-only).
+  const abroad = travel
+    .map((t) => ({ c: t.country, b: byCountry[t.country]?.byFolder[folderName] }))
+    .filter((x): x is { c: CountryCode; b: { count: number; amount: number } } => !!x.b && x.b.count > 0);
   const mergedFolder = folders.find((f) => f.name === folderName);
   const invoices = useMemo(() => allInvoices.filter((inv) => inv.folder === folderName), [allInvoices, folderName]);
 
@@ -132,13 +152,16 @@ export function FolderDetailScreen() {
   async function shareSelected() {
     const chosen = invoices.filter((inv) => selected[inv.key]);
     if (chosen.length === 0) return;
-    const total = chosen.reduce((s, inv) => s + inv.amount, 0);
+    // One total per currency — never adds rupees to dollars.
+    const byCur = new Map<CountryCode, number>();
+    for (const inv of chosen) byCur.set(inv.country, (byCur.get(inv.country) ?? 0) + inv.amount);
+    const total = Array.from(byCur.entries()).map(([c, v]) => formatINR(v, c)).join(" + ");
     const lines = [
       `${folderName} — ${chosen.length} invoice${chosen.length === 1 ? "" : "s"}`,
       "",
-      ...chosen.map((inv) => `• ${inv.store} — ${inv.date} — ${formatINR(inv.amount)}`),
+      ...chosen.map((inv) => `• ${inv.store} — ${inv.date} — ${formatINR(inv.amount, inv.country)}`),
       "",
-      `Total: ${formatINR(total)}`,
+      `Total: ${total}`,
       "Sent via GiN",
     ];
     try {
@@ -165,6 +188,11 @@ export function FolderDetailScreen() {
           <Text style={styles.subtitle}>
             {mergedFolder ? `${mergedFolder.count} invoices · ${formatINR(mergedFolder.amount)} total` : ""}
           </Text>
+          {showCountries && abroad.map((x) => (
+            <Text key={x.c} style={styles.abroadLine} numberOfLines={1}>
+              + {FLAG[x.c]} {x.b.count} in {x.c} · {formatINR(x.b.amount, x.c)}
+            </Text>
+          ))}
         </View>
       </View>
 
@@ -291,11 +319,15 @@ export function FolderDetailScreen() {
                   <Text style={styles.invStore} numberOfLines={1}>
                     {inv.store}
                   </Text>
-                  <Text style={styles.invDate}>{inv.date}</Text>
+                  <Text style={styles.invDate}>
+                    {showCountries ? `${FLAG[inv.country]} ` : ""}
+                    {inv.date}
+                  </Text>
                   <Text style={[styles.invAmt, transferred && styles.invAmtNegative]}>
                     {transferred ? "−" : ""}
-                    {formatINR(inv.amount)}
+                    {formatINR(inv.amount, inv.country)}
                   </Text>
+                  {!transferred && travelling && <AboutText amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} />}
                   {transferred ? (
                     <Text style={styles.transferToHint}>To {inv.transferredTo}</Text>
                   ) : (
@@ -356,6 +388,11 @@ export function FolderDetailScreen() {
                     {o.merchant}
                   </Text>
                   <Text style={[styles.offDesc, o.expired && styles.offTextExpired]}>{o.desc}</Text>
+                  {!!o.useIn && (
+                    <Text style={styles.offUseIn}>
+                      Use in {FLAG[o.useIn as CountryCode] ?? ""} {o.useIn}
+                    </Text>
+                  )}
                   <View style={styles.offExpRow}>
                     <Svg width={10} height={10} viewBox="0 0 24 24" fill="none">
                       <Circle cx="12" cy="12" r="9" stroke={o.expired ? colors.muted2 : colors.amberInk2} strokeWidth={2} />
@@ -414,6 +451,8 @@ export function FolderDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  offUseIn: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: 10.5, color: colors.tealDark },
+  abroadLine: { marginTop: 1, fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.tealDark },
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {

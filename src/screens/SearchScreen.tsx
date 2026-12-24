@@ -11,7 +11,8 @@ import { useToast } from "@/components/Toast";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { DatePickerModal } from "@/components/DatePickerModal";
 import { formatDDMonYYYY, parseDateLabel, startOfDay, endOfDay } from "@/utils/dateLabel";
-import { LOCALE, useLocaleCountry } from "@/config/locale";
+import { CountryCode, LOCALE, useLocaleCountry } from "@/config/locale";
+import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
@@ -39,7 +40,20 @@ function laterOf(a: Date, b: Date): Date {
 export function SearchScreen() {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
-  const { invoices, markSeen } = useCombinedInvoices();
+  const { invoices, markSeen, travel, travelling, homeCountry } = useCombinedInvoices();
+  const { show: showCountries } = useShowCountries(travelling);
+  // Travel view: the COUNTRY field cycles All countries / home / each country
+  // visited this year. For everyone else it just names the home country.
+  const COUNTRY_OPTIONS: (CountryCode | null)[] = useMemo(
+    () => (travelling ? [null, homeCountry, ...travel.map((t) => t.country)] : [homeCountry]),
+    [travelling, homeCountry, travel]
+  );
+  const [countryIndex, setCountryIndex] = useState(0);
+  const countryKey = COUNTRY_OPTIONS.join("|");
+  useEffect(() => {
+    setCountryIndex(0);
+  }, [countryKey]);
+  const selectedCountry: CountryCode | null = travelling ? COUNTRY_OPTIONS[countryIndex] ?? null : null;
   const insets = useSafeAreaInsets();
   const [open, setOpen] = useState<LiveInvoice | null>(null);
   const country = useLocaleCountry();
@@ -50,9 +64,11 @@ export function SearchScreen() {
   // selected, so this naturally becomes "the towns you've actually spent in,
   // in the country you're currently viewing."
   const CITY_OPTIONS = useMemo(() => {
-    const present = Array.from(new Set(invoices.map((inv) => inv.location).filter(Boolean))).sort();
+    const present = Array.from(
+      new Set(invoices.filter((inv) => !selectedCountry || inv.country === selectedCountry).map((inv) => inv.location).filter(Boolean))
+    ).sort();
     return ["All Cities", ...present];
-  }, [invoices]);
+  }, [invoices, selectedCountry]);
   const [query, setQuery] = useState("");
   const [cityIndex, setCityIndex] = useState(0);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
@@ -82,12 +98,13 @@ export function SearchScreen() {
     return invoices.filter((inv) => {
       if (inv.transferredTo) return false; // transferred invoices aren't counted anywhere
       if (selectedCount && !selected[inv.folder]) return false;
+      if (selectedCountry && inv.country !== selectedCountry) return false;
       if (selectedCity && inv.location !== selectedCity) return false;
       const ts = parseDateLabel(inv.date);
       if (ts != null && (ts < rangeStartMs || ts > rangeEndMs)) return false;
       return invoiceMatchesQuery(inv, query);
     });
-  }, [invoices, query, selected, selectedCount, selectedCity, rangeStartMs, rangeEndMs]);
+  }, [invoices, query, selected, selectedCount, selectedCity, selectedCountry, rangeStartMs, rangeEndMs]);
   const matchCount = matches.length;
   // Enough to see you're on the right track; the full list is one tap away.
   const PREVIEW_LIMIT = 20;
@@ -106,6 +123,7 @@ export function SearchScreen() {
       query,
       categories: Object.keys(selected),
       city: selectedCity,
+      country: selectedCountry,
       fromMs: rangeStartMs,
       toMs: rangeEndMs,
     });
@@ -115,6 +133,7 @@ export function SearchScreen() {
     setQuery("");
     setSelected({});
     setCityIndex(0);
+    setCountryIndex(0);
     setFromDate(defaultFromDate());
     setToDate(new Date());
   }
@@ -195,14 +214,23 @@ export function SearchScreen() {
               </View>
               <Chevron />
             </Pressable>
-            <Pressable style={styles.field} onPress={() => showToast(`Only ${LOCALE.country} is supported right now.`)}>
+            <Pressable
+              style={styles.field}
+              onPress={() =>
+                travelling
+                  ? setCountryIndex((i) => (i + 1) % COUNTRY_OPTIONS.length)
+                  : showToast(`Only ${LOCALE.country} is supported right now.`)
+              }
+            >
               <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
                 <Circle cx="12" cy="12" r="8.2" stroke={colors.tealDark} strokeWidth={1.8} />
                 <Path d="M3.8 12h16.4M12 3.8c2.4 2.3 3.4 5 3.4 8.2s-1 5.9-3.4 8.2c-2.4-2.3-3.4-5-3.4-8.2s1-5.9 3.4-8.2Z" stroke={colors.tealDark} strokeWidth={1.8} />
               </Svg>
               <View style={styles.ftext}>
                 <Text style={styles.flab}>COUNTRY</Text>
-                <Text style={styles.fval}>{LOCALE.country}</Text>
+                <Text style={styles.fval} numberOfLines={1}>
+                  {travelling ? (selectedCountry ? `${FLAG[selectedCountry]} ${selectedCountry}` : "All countries") : LOCALE.country}
+                </Text>
               </View>
               <Chevron />
             </Pressable>
@@ -270,10 +298,14 @@ export function SearchScreen() {
                     <View style={styles.matchMeta}>
                       <Text style={styles.matchStore} numberOfLines={1}>{inv.store}</Text>
                       <Text style={styles.matchSub} numberOfLines={1}>
-                        {inv.folder} · {inv.location} · {inv.date}
+                        {inv.folder} · {showCountries ? `${FLAG[inv.country]} ` : ""}
+                        {inv.location} · {inv.date}
                       </Text>
                     </View>
-                    <Text style={styles.matchAmt}>{formatINR(inv.amount)}</Text>
+                    <View style={styles.matchAmtCol}>
+                      <Text style={styles.matchAmt}>{formatINR(inv.amount, inv.country)}</Text>
+                      {travelling && <AboutText amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} />}
+                    </View>
                   </View>
                 );
                 return hasCopy ? (
@@ -284,7 +316,7 @@ export function SearchScreen() {
                       setOpen(inv.detail!);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open ${inv.store} invoice, ${formatINR(inv.amount)}`}
+                    accessibilityLabel={`Open ${inv.store} invoice, ${formatINR(inv.amount, inv.country)}`}
                   >
                     {row}
                   </Pressable>
@@ -366,6 +398,7 @@ function CalendarIcon() {
 const FIELD_H = IS_IOS ? 46 : 56;
 
 const styles = StyleSheet.create({
+  matchAmtCol: { alignItems: "flex-end" },
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 20, paddingTop: 12 },
   backBtn: {

@@ -11,8 +11,9 @@ import { useProfileId } from "@/utils/profileId";
 import { useAccount } from "@/utils/account";
 import { formatDeviceLabel } from "@/utils/device";
 import { buildLabel, useUpdateCheck } from "@/utils/updateCheck";
-import { CountryPickerModal } from "@/components/CountryPickerModal";
-import { useLocaleCountry } from "@/config/locale";
+import { LOCALES, useLocaleCountry } from "@/config/locale";
+import { setShowEstimates, useFx } from "@/services/fxRates";
+import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { useTabBarInset } from "@/navigation/CustomTabBar";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -82,15 +83,18 @@ export function ProfileScreen() {
   const navigation = useNavigation<any>();
   const { showToast } = useToast();
   const { id, qrValue } = useProfileId();
-  const { account, setCountry, setDynamicQr, logout } = useAccount();
+  const { account, setDynamicQr, logout } = useAccount();
   const [showId, setShowId] = useState(false);
   // Per-field reveals for the identity block. Deliberately component state,
   // not persisted: a reveal lasts while you're looking at the screen and is
   // gone next time, which is the point of masking them at all.
   const [showEmail, setShowEmail] = useState(false);
   const [showIdText, setShowIdText] = useState(false);
-  const [showCountryPicker, setShowCountryPicker] = useState(false);
   const activeCountry = useLocaleCountry();
+  // Travel view: the estimate switch only appears once there are bills from
+  // another country this calendar year.
+  const { travelling } = useCombinedInvoices();
+  const { showEstimates } = useFx();
   const { checking: checkingUpdate, checkForUpdateNow: runUpdateCheck } = useUpdateCheck();
 
   function checkForUpdateNow() {
@@ -105,12 +109,6 @@ export function ProfileScreen() {
     setShowId((v) => !v);
   }
 
-  function selectCountry(country: Parameters<typeof setCountry>[0]) {
-    setShowCountryPicker(false);
-    if (country === activeCountry) return;
-    setCountry(country);
-    showToast(`Switched to ${country}`);
-  }
 
   function confirmLogout() {
     Alert.alert(
@@ -218,13 +216,36 @@ export function ProfileScreen() {
             </Pressable>
           ))}
 
-          <Pressable style={styles.row} onPress={() => setShowCountryPicker(true)}>
+          {/* Fixed: chosen at sign-up. Bills from other countries still show
+              (the travel view), so there's no need to switch it. */}
+          <View style={styles.row} accessible accessibilityLabel={`Home country ${activeCountry}, set when you signed up`}>
             <View style={styles.rowIcon}>
               <Text style={styles.rowFlag}>{FLAG[activeCountry]}</Text>
             </View>
-            <Text style={styles.rowLabel}>Country / Region</Text>
+            <View style={styles.rowLabelCol}>
+              <Text style={styles.rowLabel}>Home country</Text>
+              <Text style={styles.rowHint}>Set when you signed up. Bills from other countries still show. To change it, contact GiN support.</Text>
+            </View>
             <Text style={styles.rowValue}>{activeCountry}</Text>
-          </Pressable>
+          </View>
+
+          {travelling && (
+            <View style={styles.row}>
+              <View style={styles.rowIcon}>
+                <Text style={styles.rowFlag}>{LOCALES[activeCountry].currencySymbol}</Text>
+              </View>
+              <View style={styles.rowLabelCol}>
+                <Text style={styles.rowLabel}>Show amounts in {LOCALES[activeCountry].currencyCode} too</Text>
+                <Text style={styles.rowHint}>Adds an estimate beside bills from other countries.</Text>
+              </View>
+              <Switch
+                value={showEstimates}
+                onValueChange={setShowEstimates}
+                trackColor={{ true: colors.teal, false: colors.line }}
+                accessibilityLabel={`Show amounts in ${LOCALES[activeCountry].currencyCode} beside bills from other countries`}
+              />
+            </View>
+          )}
 
           {/* Rotating per-transaction QR — off by default. The backend only
               issues codes for accounts with this on (see issueTransactionQr),
@@ -297,12 +318,6 @@ export function ProfileScreen() {
         </Pressable>
       </ScrollView>
 
-      <CountryPickerModal
-        visible={showCountryPicker}
-        current={activeCountry}
-        onClose={() => setShowCountryPicker(false)}
-        onSelect={selectCountry}
-      />
     </SafeAreaView>
   );
 }
@@ -406,6 +421,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   rowLabel: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.navy2 },
+  rowLabelCol: { flex: 1, minWidth: 0 },
+  rowHint: { marginTop: 1, fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.muted },
   rowFlag: { fontSize: 16 },
   rowGlyph: { fontSize: 15 },
   rowChevron: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: 18, color: colors.muted2 },

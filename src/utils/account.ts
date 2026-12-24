@@ -152,7 +152,9 @@ export function useAccount(): UseAccountResult {
   }, []);
 
   const setAccount = useCallback(async (next: Account) => {
-    if (next.country) setLocaleCountry(next.country);
+    // Accounts from before the country choice existed are India. Set it
+    // either way, so a previous account's country never carries over.
+    setLocaleCountry(next.country ?? "India");
     await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setAccountState(next);
     setStatus("ready");

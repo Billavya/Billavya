@@ -14,7 +14,14 @@ import { SplitParticipantsModal } from "@/components/SplitParticipantsModal";
 import { OtherFolderPickerModal } from "@/components/OtherFolderPickerModal";
 import { Contact } from "@/data/contacts";
 import { useToast } from "@/components/Toast";
-import { LOCALE } from "@/config/locale";
+import { CountryCode, LOCALES, useLocaleCountry } from "@/config/locale";
+import { useFx } from "@/services/fxRates";
+
+/** The country a bill was paid in — its amounts are in that country's currency. */
+function billCountry(inv: { country?: string } | null | undefined): CountryCode {
+  const c = inv?.country || "India";
+  return (c in LOCALES ? c : "India") as CountryCode;
+}
 
 interface Props {
   invoice: LiveInvoice | null;
@@ -101,6 +108,7 @@ async function shareText(title: string, message: string) {
 }
 
 function invoiceShareText(inv: LiveInvoice) {
+  const c = billCountry(inv);
   const lines = [
     `GiN Invoice ${inv.invoiceNo || ""}`.trim(),
     `${inv.merchant}${inv.date ? " — " + inv.date : ""}`,
@@ -108,10 +116,10 @@ function invoiceShareText(inv: LiveInvoice) {
     ...(inv.gstin ? [formatTaxIdLine(inv.gstin)] : []),
     "",
     ...(inv.items || []).map(
-      (it) => `• ${it.name}${it.variant ? ` (${it.variant})` : ""} × ${it.qty} — ${formatINR(it.unit * it.qty)}`
+      (it) => `• ${it.name}${it.variant ? ` (${it.variant})` : ""} × ${it.qty} — ${formatINR(it.unit * it.qty, c)}`
     ),
     "",
-    `Total paid: ${formatINR(inv.total)}`,
+    `Total paid: ${formatINR(inv.total, c)}`,
     "Sent via GiN",
   ];
   return lines.join("\n");
@@ -131,7 +139,7 @@ function computeShares(total: number, n: number): number[] {
 // list). Without this, re-render cost scales with item count on every
 // keystroke; with it, a row only re-renders if its own data actually
 // changes — which for a static invoice is never, after the first paint.
-const InvoiceItemRow = memo(function InvoiceItemRow({ item }: { item: InvoiceItem }) {
+const InvoiceItemRow = memo(function InvoiceItemRow({ item, country }: { item: InvoiceItem; country: CountryCode }) {
   return (
     <View style={styles.itemRow}>
       <View style={styles.itemNameCol}>
@@ -142,7 +150,7 @@ const InvoiceItemRow = memo(function InvoiceItemRow({ item }: { item: InvoiceIte
         {!!item.sku && <Text style={styles.itemSku}>SKU {item.sku}</Text>}
       </View>
       <Text style={styles.itemAmt}>
-        {item.qty} × {formatINR(item.unit)}
+        {item.qty} × {formatINR(item.unit, country)}
       </Text>
     </View>
   );
@@ -150,6 +158,16 @@ const InvoiceItemRow = memo(function InvoiceItemRow({ item }: { item: InvoiceIte
 
 export function InvoiceDetailModal({ invoice, onClose }: Props) {
   const { showToast } = useToast();
+  // Every amount on this bill is in the currency of the country it was paid
+  // in, not the account's home currency (the travel view).
+  const invCountry = billCountry(invoice);
+  const homeCountry = useLocaleCountry();
+  const { estimate } = useFx();
+  const fmt = (n: number) => formatINR(n, invCountry);
+  const aboutHome =
+    invoice && invCountry !== homeCountry && invoice.createdAtMs
+      ? estimate(invoice.total, invCountry, homeCountry, invoice.createdAtMs)
+      : null;
   // On any iPhone without a physical home button, the gesture bar sits in a
   // ~34pt safe area that isn't part of Dimensions.get("window") at all — a
   // flat guessed paddingBottom left the last row (Share/Split/Transfer, or
@@ -222,10 +240,10 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
     setEligibleOffer(undefined);
 
     let cancelled = false;
-    getOffersForCustomer(invoice.avyayaId, LOCALE.country).then((offers) => {
+    getOffersForCustomer(invoice.avyayaId, billCountry(invoice)).then((offers) => {
       if (cancelled) return;
       setEligibleOffer(
-        bestEligibleOffer(offers, invoice.merchant, invoice.items, invoice.subtotal ?? invoice.total, invoice.createdAtMs)
+        bestEligibleOffer(offers, invoice.merchant, invoice.items, invoice.subtotal ?? invoice.total, invoice.createdAtMs, billCountry(invoice))
       );
     });
     return () => {
@@ -250,10 +268,10 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
     const amount = typeof invoice.discount === "number" && invoice.discount > 0 ? invoice.discount : null;
     if (pct == null && amount == null) return null;
     return {
-      label: pct != null ? `${pct}% OFF` : formatINR(amount as number),
+      label: pct != null ? `${pct}% OFF` : fmt(amount as number),
       note:
         amount != null
-          ? `${formatINR(amount)} off this invoice`
+          ? `${fmt(amount)} off this invoice`
           : `${pct}% off this invoice, as recorded by the merchant`,
     };
   }, [invoice?.id, invoice?.discountPct, invoice?.discount]);
@@ -401,10 +419,10 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
     if (!invoice || !splitReady) return;
     const lines = [
       `Split for Invoice ${invoice.invoiceNo || ""}`.trim(),
-      `${invoice.merchant} — Total ${formatINR(splitTotal)} ÷ ${splitCount}`,
+      `${invoice.merchant} — Total ${fmt(splitTotal)} ÷ ${splitCount}`,
       "",
-      `• You: ${formatINR(shares[0])}`,
-      ...splitPeople.map((p, i) => `• ${p.name}: ${formatINR(shares[i + 1])}`),
+      `• You: ${fmt(shares[0])}`,
+      ...splitPeople.map((p, i) => `• ${p.name}: ${fmt(shares[i + 1])}`),
       "",
       "Sent via GiN",
     ];
@@ -524,7 +542,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
               {transferredTo && (
                 <View style={styles.transferredBanner}>
                   <Text style={styles.transferredBannerText}>
-                    Transferred to {transferredTo} · −{formatINR(invoice.total)}
+                    Transferred to {transferredTo} · −{fmt(invoice.total)}
                   </Text>
                 </View>
               )}
@@ -537,7 +555,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
               {splitInfo && (
                 <Pressable style={styles.splitBanner} onPress={() => setSplitParticipantsOpen(true)}>
                   <Text style={styles.splitBannerText}>
-                    Your share: {formatINR(splitInfo.yourShare)} · split among {splitInfo.splitCount} people
+                    Your share: {fmt(splitInfo.yourShare)} · split among {splitInfo.splitCount} people
                   </Text>
                   <Text style={styles.splitBannerChevron}>›</Text>
                 </Pressable>
@@ -642,7 +660,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
 
                 <View style={styles.itemsBox}>
                   {(invoice.items || []).map((it, i) => (
-                    <InvoiceItemRow key={i} item={it} />
+                    <InvoiceItemRow key={i} item={it} country={invCountry} />
                   ))}
                 </View>
 
@@ -652,19 +670,19 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                   {invoice.subtotal != null && (
                     <View style={styles.totRow}>
                       <Text style={styles.totLabel}>SUBTOTAL</Text>
-                      <Text style={styles.totVal}>{formatINR(invoice.subtotal)}</Text>
+                      <Text style={styles.totVal}>{fmt(invoice.subtotal)}</Text>
                     </View>
                   )}
                   {!!invoice.tax && (
                     <View style={styles.totRow}>
-                      <Text style={styles.totLabel}>CGST + SGST</Text>
-                      <Text style={styles.totVal}>{formatINR(invoice.tax)}</Text>
+                      <Text style={styles.totLabel}>{LOCALES[invCountry].taxLabel}</Text>
+                      <Text style={styles.totVal}>{fmt(invoice.tax)}</Text>
                     </View>
                   )}
                   {!!invoice.discount && (
                     <View style={styles.totRow}>
                       <Text style={styles.totLabel}>DISCOUNT{!!invoice.discountPct && ` (${invoice.discountPct}%)`}</Text>
-                      <Text style={styles.totVal}>−{formatINR(invoice.discount)}</Text>
+                      <Text style={styles.totVal}>−{fmt(invoice.discount)}</Text>
                     </View>
                   )}
                   {/* Percentage only, no $ row above to attach it to — an offer can be
@@ -693,9 +711,20 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                   <View style={styles.receiptDivider} />
                   <View style={[styles.totRow, styles.grand]}>
                     <Text style={styles.grandLabel}>TOTAL</Text>
-                    <Text style={styles.grandVal}>{formatINR(invoice.total)}</Text>
+                    <Text style={styles.grandVal}>{fmt(invoice.total)}</Text>
                   </View>
                 </View>
+
+                {/* Paid abroad: what it came to in home currency, at the
+                    Bank of Canada rate for the day it was paid. */}
+                {aboutHome != null && (
+                  <View style={styles.aboutBox}>
+                    <Text style={styles.aboutBig}>About {formatINR(aboutHome, homeCountry)}</Text>
+                    <Text style={styles.aboutNote}>
+                      At the exchange rate on the day you paid. Your card statement may show a slightly different amount.
+                    </Text>
+                  </View>
+                )}
 
                 {/* Clover's own receipt shows this same name twice — once as
                     "Order Employee" near the transaction info above, again
@@ -766,7 +795,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                 <View style={styles.tabBody}>
                   <Text style={styles.fieldLabel}>Amount to split</Text>
                   <View style={styles.amountField}>
-                    <Text style={styles.amountPrefix}>{LOCALE.currencySymbol}</Text>
+                    <Text style={styles.amountPrefix}>{LOCALES[invCountry].currencySymbol}</Text>
                     <TextInput
                       style={styles.amountInput}
                       value={splitAmountText}
@@ -788,7 +817,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
 
                   <View style={styles.yourShareBox}>
                     <Text style={styles.yourShareText}>
-                      Your share is <Text style={styles.yourShareAmount}>{formatINR(shares[0])}</Text> — the rest
+                      Your share is <Text style={styles.yourShareAmount}>{fmt(shares[0])}</Text> — the rest
                       splits across {friendsNeeded} friend{friendsNeeded === 1 ? "" : "s"}.
                     </Text>
                   </View>
@@ -811,12 +840,12 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                           <Text style={styles.splitName} numberOfLines={1}>
                             {p.name}
                           </Text>
-                          <Text style={styles.splitShare}>{formatINR(shares[i + 1])}</Text>
+                          <Text style={styles.splitShare}>{fmt(shares[i + 1])}</Text>
                         </View>
                       ))}
                       <View style={styles.splitFormula}>
                         <Text style={styles.splitFormulaText}>
-                          {formatINR(splitTotal)} ÷ {splitCount} ≈ {formatINR(shares[0])} each
+                          {fmt(splitTotal)} ÷ {splitCount} ≈ {fmt(shares[0])} each
                         </Text>
                       </View>
                     </View>
@@ -850,7 +879,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                     <>
                       <View style={styles.confirmBox}>
                         <Text style={styles.confirmText}>
-                          Transfer <Text style={styles.confirmAmount}>{formatINR(invoice.total)}</Text> entirely to{" "}
+                          Transfer <Text style={styles.confirmAmount}>{fmt(invoice.total)}</Text> entirely to{" "}
                           <Text style={styles.confirmName}>{pendingTransfer.name}</Text>? It will leave your invoice count and
                           totals, and show as a negative balance from then on.
                         </Text>
@@ -910,6 +939,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
           yourShare={splitInfo.yourShare}
           splitCount={splitInfo.splitCount}
           people={splitInfo.people}
+          country={invCountry}
           onClose={() => setSplitParticipantsOpen(false)}
         />
       )}
@@ -972,6 +1002,9 @@ const styles = StyleSheet.create({
   receiptAddress: { marginTop: 3, textAlign: "center", fontFamily: MONO, fontSize: 11, lineHeight: 15, color: colors.navy2 },
   receiptMeta: { marginTop: 2, textAlign: "center", fontFamily: MONO, fontSize: 11, color: colors.navy2 },
   receiptDivider: { marginVertical: 12, borderTopWidth: 1, borderTopColor: colors.line, borderStyle: "dashed" },
+  aboutBox: { marginTop: 10, borderRadius: 12, padding: 12, backgroundColor: colors.tealTint },
+  aboutBig: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.navy },
+  aboutNote: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.navy2 },
   receiptCashier: { marginTop: 10, textAlign: "center", fontFamily: MONO, fontSize: 11, color: colors.muted2 },
 
   transferredBanner: { marginTop: 10, backgroundColor: colors.dangerTint, borderWidth: 1, borderColor: colors.dangerLine, borderRadius: 10, padding: 8 },

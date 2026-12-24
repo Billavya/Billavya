@@ -6,10 +6,11 @@ import { Folder, formatINR, maskDigits } from "@/data/folders";
 import { FolderIcon } from "@/components/FolderIcon";
 import { useAmountVisibility } from "@/components/AmountVisibility";
 import { IS_IOS, material } from "@/components/Glass";
+import { CountryCode } from "@/config/locale";
 
-function subText(folder: Folder, hidden: boolean): string {
-  if (!hidden) return `${folder.count} · ${formatINR(folder.amount)}`;
-  return `${maskDigits(String(folder.count))} · ${maskDigits(formatINR(folder.amount))}`;
+function subText(folder: Folder, hidden: boolean, country?: CountryCode): string {
+  if (!hidden) return `${folder.count} · ${formatINR(folder.amount, country)}`;
+  return `${maskDigits(String(folder.count))} · ${maskDigits(formatINR(folder.amount, country))}`;
 }
 
 export interface FolderSpotlight {
@@ -38,12 +39,16 @@ interface CardProps {
   folder: Folder;
   onPress: () => void;
   spotlight?: FolderSpotlight | null;
+  /** Whose currency `folder.amount` is in. Omitted: the home country. */
+  country?: CountryCode;
+  /** Travel view: spending abroad in this folder, e.g. "+ ₹8,400.00 in India". */
+  extraLine?: string | null;
 }
 
 /** Only these two folders are wired up to real, live campaign matching today — every other folder shows greyed-out and non-interactive until it is. */
 const ACTIVE_FOLDERS = new Set(["Groceries", "Food"]);
 
-export function FolderCard({ folder, onPress, spotlight }: CardProps) {
+export function FolderCard({ folder, onPress, spotlight, country, extraLine }: CardProps) {
   const { hidden } = useAmountVisibility();
   const festival = spotlight?.badgeLabel === "FESTIVAL";
   const isActive = ACTIVE_FOLDERS.has(folder.name);
@@ -77,8 +82,13 @@ export function FolderCard({ folder, onPress, spotlight }: CardProps) {
           )}
         </View>
         <Text style={styles.sub} numberOfLines={1}>
-          {subText(folder, hidden)}
+          {subText(folder, hidden, country)}
         </Text>
+        {!!extraLine && (
+          <Text style={styles.extra} numberOfLines={1}>
+            {hidden ? maskDigits(extraLine) : extraLine}
+          </Text>
+        )}
       </View>
     </Pressable>
   );
@@ -123,6 +133,7 @@ const styles = StyleSheet.create({
     gap: 6.83,
   },
   cardDisabled: { opacity: 0.45 },
+  extra: { fontFamily: fonts.bodySemibold, fontSize: 9, color: colors.tealDark, marginTop: 1 },
   row: {
     backgroundColor: colors.card,
     borderWidth: 1,

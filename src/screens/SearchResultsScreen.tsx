@@ -12,6 +12,8 @@ import { LiveInvoice } from "@/services/invoices";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
 import { parseDateLabel } from "@/utils/dateLabel";
 import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
+import { CountryCode } from "@/config/locale";
+import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
 
 export function SearchResultsScreen() {
   const navigation = useNavigation();
@@ -21,12 +23,17 @@ export function SearchResultsScreen() {
   const city: string | null = route.params?.city ?? null;
   const fromMs: number | null = route.params?.fromMs ?? null;
   const toMs: number | null = route.params?.toMs ?? null;
+  /** Travel view: only bills paid in this country (the trip card, or Search's country field). */
+  const country: CountryCode | null = route.params?.country ?? null;
+  const title: string = route.params?.title ?? "Results";
 
-  const { invoices, markSeen } = useCombinedInvoices();
+  const { invoices, markSeen, travelling } = useCombinedInvoices();
+  const { show: showCountries } = useShowCountries(travelling);
   const [open, setOpen] = useState<LiveInvoice | null>(null);
 
   const results = useMemo(() => {
     return invoices.filter((inv) => {
+      if (country && inv.country !== country) return false;
       if (categories.length && !categories.includes(inv.folder)) return false;
       if (city && inv.location !== city) return false;
       if (fromMs != null || toMs != null) {
@@ -38,7 +45,7 @@ export function SearchResultsScreen() {
       }
       return invoiceMatchesQuery(inv, query);
     });
-  }, [invoices, query, categories, city, fromMs, toMs]);
+  }, [invoices, query, categories, city, fromMs, toMs, country]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -49,7 +56,7 @@ export function SearchResultsScreen() {
           </Svg>
         </Pressable>
         <View>
-          <Text style={styles.title}>Results</Text>
+          <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>
             {results.length} {results.length === 1 ? "invoice matches" : "invoices match"}
             {city ? ` in ${city}` : ""}
@@ -95,7 +102,8 @@ export function SearchResultsScreen() {
                   )}
                 </View>
                 <Text style={styles.sub} numberOfLines={1}>
-                  {item.folder} · {item.location} · {item.date}
+                  {item.folder} · {showCountries ? `${FLAG[item.country]} ` : ""}
+                  {item.location} · {item.date}
                 </Text>
                 {transferred ? (
                   <Text style={styles.transferToHint}>To {item.transferredTo}</Text>
@@ -103,10 +111,13 @@ export function SearchResultsScreen() {
                   hasCopy && <Text style={styles.tapHint}>Tap to open digital copy</Text>
                 )}
               </View>
-              <Text style={[styles.amount, transferred && styles.amountNegative]}>
-                {transferred ? "−" : ""}
-                {formatINR(item.amount)}
-              </Text>
+              <View style={styles.amountCol}>
+                <Text style={[styles.amount, transferred && styles.amountNegative]}>
+                  {transferred ? "−" : ""}
+                  {formatINR(item.amount, item.country)}
+                </Text>
+                {!transferred && travelling && <AboutText amount={item.amount} country={item.country} paidAtMs={item.paidAtMs} />}
+              </View>
             </View>
           );
           function handlePress() {
@@ -123,6 +134,7 @@ export function SearchResultsScreen() {
 }
 
 const styles = StyleSheet.create({
+  amountCol: { alignItems: "flex-end" },
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 12, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {

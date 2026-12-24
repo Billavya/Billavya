@@ -83,7 +83,7 @@ export interface SplitParticipant {
 }
 
 /** An invoice with no `country` tag predates this field — always India. */
-function effectiveCountry(x: { country?: string }): string {
+export function effectiveCountry(x: { country?: string }): string {
   return x.country || "India";
 }
 
@@ -130,7 +130,9 @@ export function subscribeInvoices(
  */
 export function subscribeAllInvoices(
   avyayaId: string,
-  country: string,
+  /** Null loads every country — the travel view keeps bills from abroad
+   *  instead of hiding them; see useCombinedInvoices. */
+  country: string | null,
   onChange: (invoices: LiveInvoice[]) => void
 ): () => void {
   if (!isFirebaseConfigured || !db || !avyayaId) {
@@ -143,7 +145,7 @@ export function subscribeAllInvoices(
     (snap) => {
       const list = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<LiveInvoice, "id">) }))
-        .filter((x) => effectiveCountry(x) === country)
+        .filter((x) => country == null || effectiveCountry(x) === country)
         .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
       onChange(list);
     },

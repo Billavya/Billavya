@@ -10,12 +10,15 @@ import { FolderIcon } from "@/components/FolderIcon";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
+import { CountryCode } from "@/config/locale";
+import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function LatestBillsScreen() {
   const navigation = useNavigation();
-  const { invoices, markSeen } = useCombinedInvoices();
+  const { invoices, markSeen, homeCountry, travelling } = useCombinedInvoices();
+  const { show: showCountries } = useShowCountries(travelling);
   const [open, setOpen] = useState<LiveInvoice | null>(null);
 
   const bills = useMemo(() => {
@@ -28,7 +31,15 @@ export function LatestBillsScreen() {
       .sort((a, b) => b.detail.createdAtMs - a.detail.createdAtMs);
   }, [invoices]);
 
-  const total = useMemo(() => bills.reduce((s, inv) => s + inv.amount, 0), [bills]);
+  // One total per currency — rupees and dollars are never added together.
+  const totals = useMemo(() => {
+    const by = new Map<CountryCode, number>([[homeCountry, 0]]);
+    for (const inv of bills) by.set(inv.country, (by.get(inv.country) ?? 0) + inv.amount);
+    return Array.from(by.entries())
+      .filter(([c, v]) => c === homeCountry || v > 0)
+      .map(([c, v]) => formatINR(v, c))
+      .join(" + ");
+  }, [bills, homeCountry]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -41,7 +52,7 @@ export function LatestBillsScreen() {
         <View style={styles.titleWrap}>
           <Text style={styles.title}>Latest Bills</Text>
           <Text style={styles.subtitle}>
-            Last 30 days · {bills.length} invoice{bills.length === 1 ? "" : "s"} · {formatINR(total)} total
+            Last 30 days · {bills.length} invoice{bills.length === 1 ? "" : "s"} · {totals} total
           </Text>
         </View>
       </View>
@@ -65,11 +76,15 @@ export function LatestBillsScreen() {
                 {inv.store}
               </Text>
               <Text style={styles.sub} numberOfLines={1}>
-                {inv.folder} · {inv.date}
+                {inv.folder} · {showCountries ? `${FLAG[inv.country]} ${inv.location} · ` : ""}
+                {inv.date}
               </Text>
             </View>
             {inv.unseen && <View style={styles.newDot} />}
-            <Text style={styles.amount}>{formatINR(inv.amount)}</Text>
+            <View style={styles.amountCol}>
+              <Text style={styles.amount}>{formatINR(inv.amount, inv.country)}</Text>
+              {travelling && <AboutText amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} />}
+            </View>
           </Pressable>
         ))}
       </ScrollView>
@@ -80,6 +95,7 @@ export function LatestBillsScreen() {
 }
 
 const styles = StyleSheet.create({
+  amountCol: { alignItems: "flex-end" },
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {

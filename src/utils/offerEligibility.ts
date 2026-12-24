@@ -11,14 +11,17 @@
 // the POS pages themselves have.
 import { InvoiceItem } from "@/services/invoices";
 import { LiveOffer } from "@/services/offers";
-import { LOCALE } from "@/config/locale";
+import { CountryCode, LOCALE, LOCALES } from "@/config/locale";
 
 /** Escapes a string for safe use inside a RegExp — needed since the currency
  *  symbol is configurable and some currencies (e.g. "$") are regex-special. */
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
-const MIN_SPEND_RE = new RegExp(`(?:over|above)\\s*${escapeRegExp(LOCALE.currencySymbol)}\\s*([\\d,]+)`, "i");
+// Any of the app's currency symbols: an offer from abroad ("over ₹500")
+// must still read correctly for an account whose home currency is "$".
+const SYMBOLS = Array.from(new Set(Object.values(LOCALES).map((l) => escapeRegExp(l.currencySymbol)))).join("|");
+const MIN_SPEND_RE = new RegExp(`(?:over|above)\\s*(?:${SYMBOLS})\\s*([\\d,]+)`, "i");
 
 const FREE_ITEM_GROUPS: Record<string, string[]> = {
   // from pos-web (Food)
@@ -66,8 +69,11 @@ export type OfferEligibility =
 export function evaluateOfferEligibility(
   offer: Pick<LiveOffer, "pct" | "desc" | "capAmount">,
   items: InvoiceItem[] | undefined,
-  subtotal: number
+  subtotal: number,
+  /** The bill's country, for the currency in the notes. Omitted: home. */
+  country?: CountryCode
 ): OfferEligibility {
+  const L = country ? LOCALES[country] : LOCALE;
   const pct = String(offer.pct || "").trim();
   const minSpend = findMinSpend(offer.desc);
   const list = items || [];
@@ -75,7 +81,7 @@ export function evaluateOfferEligibility(
   const pctMatch = /^(\d+)\s*%\s*off$/i.exec(pct);
   if (pctMatch) {
     if (minSpend > 0 && subtotal < minSpend) {
-      return { kind: "perk", amount: 0, note: `needs a basket over ${LOCALE.currencySymbol}${minSpend.toLocaleString(LOCALE.numberLocale)} to apply` };
+      return { kind: "perk", amount: 0, note: `needs a basket over ${L.currencySymbol}${minSpend.toLocaleString(L.numberLocale)} to apply` };
     }
     const pctNum = parseInt(pctMatch[1], 10);
     // Same cap enforcement as the POS checkout screens' offerValue() — a
@@ -95,14 +101,14 @@ export function evaluateOfferEligibility(
       const raw = Math.round(categorySubtotal * (pctNum / 100));
       const amount = cap != null ? Math.min(raw, cap) : raw;
       const note = cap != null && amount < raw
-        ? `${pct} off ${categoryGroup} items — capped at ${LOCALE.currencySymbol}${cap.toLocaleString(LOCALE.numberLocale)}`
+        ? `${pct} off ${categoryGroup} items — capped at ${L.currencySymbol}${cap.toLocaleString(L.numberLocale)}`
         : `${pct} off ${categoryGroup} items — already qualifies`;
       return { kind: "percent-category", amount, note };
     }
     const raw = Math.round(subtotal * (pctNum / 100));
     const amount = cap != null ? Math.min(raw, cap) : raw;
     const note = cap != null && amount < raw
-      ? `${pct} off this invoice — capped at ${LOCALE.currencySymbol}${cap.toLocaleString(LOCALE.numberLocale)}`
+      ? `${pct} off this invoice — capped at ${L.currencySymbol}${cap.toLocaleString(L.numberLocale)}`
       : `${pct} off this invoice`;
     return { kind: "percent", amount, note };
   }
@@ -110,7 +116,7 @@ export function evaluateOfferEligibility(
   const freeMatch = /^free\s+(.+)$/i.exec(pct);
   if (freeMatch) {
     if (minSpend > 0 && subtotal < minSpend) {
-      return { kind: "perk", amount: 0, note: `needs an order over ${LOCALE.currencySymbol}${minSpend.toLocaleString(LOCALE.numberLocale)} to apply` };
+      return { kind: "perk", amount: 0, note: `needs an order over ${L.currencySymbol}${minSpend.toLocaleString(L.numberLocale)} to apply` };
     }
     const group = FREE_ITEM_GROUPS[freeMatch[1].toLowerCase().replace(/\s+/g, "")];
     const candidates = group ? list.filter((it) => group.includes(it.name)) : [];
@@ -143,7 +149,8 @@ export function bestEligibleOffer(
   merchant: string,
   items: InvoiceItem[] | undefined,
   subtotal: number,
-  invoiceCreatedAtMs: number
+  invoiceCreatedAtMs: number,
+  country?: CountryCode
 ): { offer: LiveOffer; eligibility: OfferEligibility } | null {
   let best: { offer: LiveOffer; eligibility: OfferEligibility } | null = null;
   for (const offer of offers) {
@@ -151,7 +158,7 @@ export function bestEligibleOffer(
     if (!offer.activated || offer.redeemedAtMs) continue;
     if (offer.expiresAtMs && offer.expiresAtMs < Date.now()) continue;
     if (typeof offer.createdAtMs === "number" && invoiceCreatedAtMs && offer.createdAtMs > invoiceCreatedAtMs) continue;
-    const eligibility = evaluateOfferEligibility(offer, items, subtotal);
+    const eligibility = evaluateOfferEligibility(offer, items, subtotal, country);
     if (!best || eligibility.amount > best.eligibility.amount) best = { offer, eligibility };
   }
   return best && best.eligibility.amount > 0 ? best : null;

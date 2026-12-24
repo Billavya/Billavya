@@ -15,6 +15,7 @@ import {
 import { Sora_600SemiBold, Sora_700Bold, Sora_800ExtraBold } from "@expo-google-fonts/sora";
 
 import { RootNavigator } from "@/navigation/RootNavigator";
+import { CombinedInvoicesProvider } from "@/hooks/useCombinedInvoices";
 import { ToastProvider } from "@/components/Toast";
 import { AmountVisibilityProvider } from "@/components/AmountVisibility";
 import { colors } from "@/theme/colors";
@@ -105,10 +106,12 @@ export default function App() {
                 <OnboardingFlow onComplete={setAccount} />
               </>
             ) : (
-              <NavigationContainer>
-                <StatusBar style="dark" />
-                <RootNavigator />
-              </NavigationContainer>
+              <CombinedInvoicesProvider>
+                <NavigationContainer>
+                  <StatusBar style="dark" />
+                  <RootNavigator />
+                </NavigationContainer>
+              </CombinedInvoicesProvider>
             )}
           </AmountVisibilityProvider>
         </ToastProvider>

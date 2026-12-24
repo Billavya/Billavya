@@ -1,4 +1,4 @@
-import { LOCALE } from "@/config/locale";
+import { CountryCode, LOCALE, LOCALES } from "@/config/locale";
 
 export type FolderIconKey =
   | "Groceries"
@@ -228,12 +228,17 @@ export const OFFERS_BY_FOLDER: Record<string, Offer[]> = {
  * was never actually used here. Hermes ships full ICU/Intl support by
  * default on this Expo SDK (57), so toLocaleString needs no polyfill.
  */
-export function formatINR(amount: number): string {
-  const formatted = Math.abs(amount).toLocaleString(LOCALE.numberLocale, {
+export function formatINR(amount: number, country?: CountryCode): string {
+  // Without a country this is the account's home currency, as before. A
+  // bill from another country passes its own country, so a rupee bill reads
+  // "₹" with lakh grouping even for a Canadian account (see the travel view
+  // in useCombinedInvoices).
+  const loc = country ? LOCALES[country] : LOCALE;
+  const formatted = Math.abs(amount).toLocaleString(loc.numberLocale, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  return LOCALE.currencySymbol + formatted;
+  return loc.currencySymbol + formatted;
 }
 
 export function maskDigits(value: string): string {
