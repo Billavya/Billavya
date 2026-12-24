@@ -409,6 +409,11 @@
   @media (max-width: 480px) { .pb-set:not(.pb-set-offer) { grid-template-columns: 1fr; } }
   @media (max-width: 980px) { .pb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; } }
   @media (max-width: 640px) { .pb-grid { grid-template-columns: 1fr; } }
+  /* The three points spread evenly: the first starts at the left edge, the last ends at the right edge. */
+  @media (min-width: 761px) {
+    .pb-first ol { display: flex; justify-content: space-between; }
+    .pb-first li { flex: 0 1 auto; }
+  }
   @media (max-width: 760px) { .pb-first ol { grid-template-columns: 1fr; } .pb-wrap h1 { font-size: 22px; } #pb-later { columns: 1; } }
   /* ---- after sign-in: subscription or pay per use ---- */
   .chooser-wrap { max-width: 720px; margin: 0 auto; padding: 48px 24px 60px; }
