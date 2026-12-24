@@ -276,24 +276,29 @@
   .pb-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
   .pb-chip { min-height: 40px; padding: 8px 15px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--navy); font: 700 13px "Inter", sans-serif; cursor: pointer; }
   .pb-chip[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
-  .pb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-  .pb-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 16px; }
+  #playbook-wrap { max-width: 1240px; }
+  .pb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .pb-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 15px; display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 16px; }
   .pb-goal { font: 700 12px "Inter", sans-serif; color: var(--teal-dark); }
-  .pb-card h3 { font-family: "Sora", sans-serif; font-size: 17px; margin: 3px 0 0; }
-  .pb-offer { display: grid; grid-template-columns: 58px 1fr; gap: 11px 14px; align-items: center; background: var(--teal-tint); border-radius: 12px; padding: 13px 15px; }
-  .pb-pct { font: 800 19px/1.05 "Sora", sans-serif; color: var(--navy); }
+  .pb-card h3 { font: 700 15px/1.3 "Sora", sans-serif; margin: 2px 0 0; }
+  .pb-offer { display: grid; grid-template-columns: 48px 1fr; gap: 8px 11px; align-items: center; background: var(--teal-tint); border-radius: 10px; padding: 10px 12px; }
+  .pb-pct { font: 800 16px/1.05 "Sora", sans-serif; color: var(--navy); }
   .pb-offer .pb-terms { font-weight: 700; }
-  .pb-who { grid-column: 1 / -1; border-top: 1px solid #F3D3B8; padding-top: 10px; }
+  .pb-who { grid-column: 1 / -1; border-top: 1px solid #F3D3B8; padding-top: 7px; }
   .pb-offer b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--navy); }
-  .pb-offer p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--navy); }
-  .pb-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-top: auto; }
+  .pb-offer p { margin: 0; font-size: 13px; line-height: 1.4; color: var(--navy); }
+  .pb-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 8px; margin-top: auto; }
   .pb-set label:only-child { grid-column: 1 / -1; }
-  .pb-set-offer { margin-top: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  /* Choices share a row only when their longest option fits; otherwise each gets its own row. */
+  .pb-set:not(.pb-set-offer) { display: flex; flex-wrap: wrap; }
+  .pb-set:not(.pb-set-offer) label { flex: 1 1 auto; min-width: calc(50% - 4px); }
+  .pb-set-offer { grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 0; padding-top: 10px; border-top: 1px solid var(--line); }
   .pb-set label { display: block; min-width: 0; font: 600 12px/16px "Inter", sans-serif; color: var(--muted); white-space: nowrap; }
   /* Same box for the number fields and the menu: Safari sizes and draws a
      native select differently, so its own styling is switched off. */
-  .pb-set input, .pb-set select { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 6px 0 0; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--app-bg); color: var(--navy); font: 700 16px/1.2 "Inter", sans-serif; text-align: left; }
-  .pb-set-offer label:nth-child(3) { grid-column: 1 / -1; }
+  .pb-set input, .pb-set select { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 4px 0 0; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--app-bg); color: var(--navy); font: 700 16px/1.2 "Inter", sans-serif; text-align: left; }
+  .pb-set-offer label { grid-column: span 2; }
+  .pb-set-offer label:nth-child(n + 4) { grid-column: span 3; }
   .pb-dates { grid-column: 1 / -1; margin: -4px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
   .pb-dates:empty { display: none; }
   .pb-dates.bad { color: var(--red); font-weight: 600; }
@@ -305,6 +310,13 @@
   .pb-cost { font-size: 13px; color: var(--muted); }
   .pb-cost b { font-size: 17px; color: var(--navy); }
   .pb-use { min-height: 44px; border: 0; border-radius: 11px; background: var(--navy); color: #fff; font: 700 13.5px "Inter", sans-serif; padding: 11px 18px; cursor: pointer; }
+  /* Smaller boxes for a mouse. Touch screens keep them big, and at 16px so an iPhone doesn't zoom in. */
+  @media (min-width: 640px) and (pointer: fine) {
+    .pb-set input, .pb-set select { height: 36px; padding-left: 9px; font-size: 14px; border-radius: 8px; }
+    .pb-set input[type="date"] { font-size: 13px; }
+    .pb-set select { padding-right: 24px; background-position: right 8px center; }
+    .pb-use { min-height: 38px; padding: 8px 14px; border-radius: 9px; }
+  }
   .pb-use:hover { background: #5E2130; }
   .pb-msg { color: var(--red); font-size: 13px; }
   .pb-use[aria-pressed="true"] { background: var(--card); color: var(--navy); box-shadow: inset 0 0 0 1.5px var(--navy); }
@@ -392,7 +404,9 @@
   #pb-later dt { font-weight: 700; color: var(--navy); }
   #pb-later dd { margin: 0; color: var(--muted); }
   @media (max-width: 480px) { .pb-set:not(.pb-set-offer) { grid-template-columns: 1fr; } }
-  @media (max-width: 760px) { .pb-grid, .pb-first ol { grid-template-columns: 1fr; } .pb-wrap h1 { font-size: 22px; } #pb-later { columns: 1; } }
+  @media (max-width: 980px) { .pb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .pb-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 760px) { .pb-first ol { grid-template-columns: 1fr; } .pb-wrap h1 { font-size: 22px; } #pb-later { columns: 1; } }
   /* ---- after sign-in: subscription or pay per use ---- */
   .chooser-wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 60px; }
   .chooser-card { text-align: center; }
@@ -3466,7 +3480,7 @@
         "</div>" +
         '<div class="pb-set pb-set-offer">' +
           num("Discount (%)", "pct", p.pct, 1) + num("Max off (" + sym + ")", "cap", p.cap[pbCountry], 1) +
-          num("Minimum bill (" + sym + ")", "min", p.min[pbCountry], 0) +
+          num("Min bill (" + sym + ")", "min", p.min[pbCountry], 0) +
           '<label>Start date<input type="date" data-pb="start"></label><label>End date<input type="date" data-pb="end"></label>' +
           '<p class="pb-dates"></p>' +
         "</div>" +
