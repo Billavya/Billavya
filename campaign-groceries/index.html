@@ -683,7 +683,7 @@
       }));
       const res = await fetch(CREATE_CHECKOUT_URL, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({ campaign, returnUrl: window.location.origin + window.location.pathname }),
       });
       const json = await res.json();

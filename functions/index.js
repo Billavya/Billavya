@@ -83,6 +83,7 @@ const {
   passwordProblem: merchantPasswordProblem,
 } = require("./merchantAuth");
 const { planAttempt: planSignInAttempt, waitMessage: signInWaitMessage } = require("./signInThrottle");
+const { readPlan, pricedCount, chooseAudience, buildOffer } = require("./campaignAudience");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
 const { newCharge: newPendingCharge, applyEvent: applyChargeEvent,
         effectiveState: effectiveChargeState, tillInstruction } = require("./pendingCharge");
@@ -1456,11 +1457,35 @@ function computeCampaignPrice(campaign) {
 exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET_KEY] }, async (req, res) => {
   if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
 
-  const { campaign, returnUrl } = req.body || {};
-  if (!campaign || typeof campaign !== "object") return badRequest(res, 422, "campaign is required.");
-  if (!campaign.merchantEmail || !campaign.businessName || !campaign.category) {
-    return badRequest(res, 422, "campaign.merchantEmail, businessName, and category are required.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return; // response already sent
+
+  const { campaign: asked, returnUrl } = req.body || {};
+  if (!asked || typeof asked !== "object") return badRequest(res, 422, "campaign is required.");
+  // Who is paying comes from their account, never from the page.
+  const campaign = { ...asked, merchantEmail: merchantDoc.email, businessName: merchantDoc.businessName };
+  delete campaign.plan;
+  let plan = null;
+  if (campaign.pricingModel === "merchant_portal_tiered") {
+    campaign.category = merchantDoc.category;
+    campaign.country = merchantDoc.country || "India";
+    campaign.city = merchantDoc.city || null;
+    campaign.address = merchantDoc.address || null;
+    // Everything needed to send the offers is checked and stored now, so the
+    // server can send them after payment whether or not the page is still open.
+    const read = readPlan(asked.plan, merchantDoc, Date.now());
+    if (read.problem) return badRequest(res, 422, read.problem);
+    plan = read.plan;
+    const p = campaign.pricing || {};
+    campaign.pricing = {
+      mode: plan.mode === "simple" ? "simple" : "dense",
+      tierKey: plan.tierKey,
+      isPerCriterion: plan.tierKey === "custom",
+      weeks: plan.mode === "cart" ? 1 : p.weeks,
+      selectedCount: pricedCount(plan),
+    };
   }
+  if (!campaign.category) return badRequest(res, 422, "campaign.category is required.");
   if (!returnUrl || typeof returnUrl !== "string") {
     return badRequest(res, 422, "returnUrl is required — the campaign page's own window.location (origin + pathname).");
   }
@@ -1481,6 +1506,12 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
     // the limit regardless of campaign size.
     const pendingRef = await db.collection("pendingCampaignCheckouts").add({
       campaign,
+      plan,
+      // What an offer shows about the merchant, and what matching needs.
+      merchant: {
+        businessName: merchantDoc.businessName, category: merchantDoc.category, country: merchantDoc.country || "India",
+        city: merchantDoc.city || null, province: merchantDoc.province || null, address: merchantDoc.address || null,
+      },
       createdAtMs: Date.now(),
     });
 
@@ -1523,10 +1554,154 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
 });
 
 // =============================================================================
-// POST /stripeWebhook — the only place a paid campaign actually gets written
-// to Firestore. Mirrors squareWebhook's signature-verification discipline.
+// Records a paid campaign and sends its offers. Two callers race to get here:
+// stripeWebhook, and the merchant's own page coming back from Stripe. Either
+// can arrive first, twice, or not at all, so:
+//
+//  - campaigns/{Stripe session id} is the one record of the order, and
+//    whoever sets it to "sending" does the work;
+//  - every offer's ID is worked out from the order, line and shopper, so a
+//    second attempt after a crash can't send anyone the same offer twice;
+//  - a failed attempt is marked "failed", and Stripe calls the webhook again.
 // =============================================================================
-exports.stripeWebhook = onRequest({ cors: true, secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET] }, async (req, res) => {
+const SENDING_TIMEOUT_MS = 6 * 60 * 1000; // a bit over the function's own time limit
+
+/** `session` must come from Stripe itself, not from a request. Returns the campaign record, or null if unknown. */
+async function runPaidCampaign(session) {
+  if (session.payment_status !== "paid") return null;
+  const ref = db.collection("campaigns").doc(session.id);
+  const pendingId = session.metadata && session.metadata.pendingCampaignId;
+  if (!pendingId) return null;
+  const pendingRef = db.collection("pendingCampaignCheckouts").doc(pendingId);
+
+  const claim = await db.runTransaction(async (tx) => {
+    const [mineSnap, pendingSnap] = [await tx.get(ref), await tx.get(pendingRef)];
+    const mine = mineSnap.data(), now = Date.now();
+    const busy = mine && mine.status === "sending" && now - mine.sendingAtMs < SENDING_TIMEOUT_MS;
+    if (!pendingSnap.exists || busy || (mine && !["sending", "failed"].includes(mine.status))) return { record: mine || null };
+    const { campaign, plan, merchant } = pendingSnap.data();
+    const { pricing, pricingModel, ...fields } = campaign;
+    const record = {
+      ...fields,
+      // The two older campaign pages have no plan: we set those campaigns up by hand.
+      status: plan ? "sending" : "submitted",
+      createdAtMs: mine ? mine.createdAtMs : now,
+      paid: true,
+      stripeSessionId: session.id,
+      amountPaidSmallestUnit: session.amount_total,
+      ...(plan && { sendingAtMs: now }),
+    };
+    tx.set(ref, record);
+    return { record, plan, merchant, claimed: true };
+  });
+  if (!claim.claimed) return claim.record;
+  if (!claim.plan) {
+    await pendingRef.delete();
+    return claim.record;
+  }
+
+  try {
+    const { plan, merchant, record } = claim;
+    const now = record.createdAtMs;
+    const [receipts, profiles] = await Promise.all([
+      db.collection("invoices").where("country", "==", merchant.country).where("folder", "==", merchant.category)
+        .select("avyayaId", "merchant", "merchantAddress", "createdAtMs", "total", "items", "orderType", "discountCode", "discountPct").get(),
+      db.collection("profiles").select("avyayaId", "city", "birthMonth").get(),
+    ]);
+    const { totalCustomers, lines } = chooseAudience(plan, merchant, receipts.docs.map((d) => d.data()), profiles.docs.map((d) => d.data()), now);
+
+    const writer = db.bulkWriter();
+    const failures = [];
+    plan.lines.forEach((line, i) => {
+      const offer = buildOffer(line, merchant, now);
+      for (const avyayaId of lines[i].matched) {
+        const id = crypto.createHash("sha256").update(`${session.id}|${i}|${avyayaId}`).digest("hex").slice(0, 40);
+        // create, not set: an offer sent by an earlier attempt may already have been used.
+        writer.create(db.collection("offers").doc(id), { avyayaId, ...offer })
+          .catch((e) => { if (e.code !== 6 /* ALREADY_EXISTS */) failures.push(e); });
+      }
+    });
+    await writer.close();
+    if (failures.length) throw failures[0];
+
+    // Counts only. Which shoppers matched stays out of anything a merchant can read.
+    const done = {
+      status: "sent",
+      sentAtMs: Date.now(),
+      results: {
+        totalCustomers,
+        lines: plan.lines.map((l, i) => ({
+          name: l.name || l.criteria[0].label, code: l.code, sent: lines[i].matched.length, unsupported: lines[i].unsupported,
+          discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount,
+        })),
+      },
+    };
+    await ref.update(done);
+    await pendingRef.delete().catch((e) => console.error("Could not clear pending checkout", pendingId, e));
+    console.log(`Campaign ${session.id} sent: ${lines.map((l) => l.matched.length).join(", ")} offers.`);
+    return { ...record, ...done };
+  } catch (e) {
+    await ref.update({ status: "failed" }).catch(() => {});
+    throw e;
+  }
+}
+
+/** The merchant's next campaign number, used in its discount codes. */
+exports.nextCampaignNumber = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  try {
+    const snap = await db.collection("campaigns").where("merchantEmail", "==", merchantDoc.email).count().get();
+    return res.status(200).json({ success: true, number: snap.data().count + 1 });
+  } catch (e) {
+    console.error("nextCampaignNumber failed", e);
+    return badRequest(res, 500, "Couldn't prepare your campaign — try again.");
+  }
+});
+
+/**
+ * What happened to a campaign, for the page the merchant returns to after
+ * paying. Also sends it if the webhook hasn't yet. 202 means "still sending,
+ * ask again".
+ */
+exports.campaignResult = onRequest(
+  { cors: true, invoker: "public", secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300, memory: "1GiB" },
+  async (req, res) => {
+    if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+    const merchantDoc = await authenticateMerchant(req, res);
+    if (!merchantDoc) return;
+    const sessionId = String((req.body && req.body.sessionId) || "");
+    if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
+    const NOT_FOUND = "We couldn't find that payment.";
+
+    try {
+      let record = (await db.collection("campaigns").doc(sessionId).get()).data();
+      if (record && record.merchantEmail !== merchantDoc.email) return badRequest(res, 404, NOT_FOUND);
+      if (!record || record.status !== "sent") {
+        const session = await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.retrieve(sessionId);
+        const pendingId = session.metadata && session.metadata.pendingCampaignId;
+        if (!record) {
+          const pending = pendingId && (await db.collection("pendingCampaignCheckouts").doc(pendingId).get()).data();
+          if (!pending || pending.campaign.merchantEmail !== merchantDoc.email) return badRequest(res, 404, NOT_FOUND);
+        }
+        record = await runPaidCampaign(session);
+        if (!record) return badRequest(res, 404, NOT_FOUND);
+      }
+      if (record.status === "sending") return res.status(202).json({ success: true, status: "sending" });
+      return res.status(200).json({ success: true, status: record.status, results: record.results || null });
+    } catch (e) {
+      if (e && e.statusCode === 404) return badRequest(res, 404, NOT_FOUND);
+      console.error("campaignResult failed", sessionId, e);
+      return badRequest(res, 500, "Your payment went through, but your offers haven't gone out yet. We'll keep trying.");
+    }
+  }
+);
+
+// =============================================================================
+// POST /stripeWebhook — Stripe telling us a campaign was paid for. Mirrors
+// squareWebhook's signature-verification discipline.
+// =============================================================================
+exports.stripeWebhook = onRequest({ cors: true, secrets: [STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET], timeoutSeconds: 300, memory: "1GiB" }, async (req, res) => {
   const stripe = new Stripe(STRIPE_SECRET_KEY.value());
   const signature = req.headers["stripe-signature"];
 
@@ -1541,33 +1716,12 @@ exports.stripeWebhook = onRequest({ cors: true, secrets: [STRIPE_SECRET_KEY, STR
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     try {
-      const pendingId = session.metadata.pendingCampaignId;
-      const pendingSnap = await db.collection("pendingCampaignCheckouts").doc(pendingId).get();
-      if (!pendingSnap.exists) {
-        console.error("Stripe session", session.id, "had no matching pendingCampaignCheckouts doc", pendingId);
-        return res.status(200).json({ received: true });
-      }
-      const campaign = pendingSnap.data().campaign;
-      // `pricing`/`pricingModel` were only needed to recompute the price above — stripping them
-      // keeps the stored doc the same shape each page's own pre-Stripe code used to write.
-      const { pricing, pricingModel, ...campaignFields } = campaign;
-      await db.collection("campaigns").add({
-        ...campaignFields,
-        // merchant-portal's own flow always wrote status:"paid" (it runs the audience
-        // query/offer-push itself right after payment, client-side, unchanged by this
-        // integration — see its ?stripe=success handler); campaign-restaurant/groceries wrote
-        // status:"submitted" and do no further client-side work. Defaulting to "submitted"
-        // preserves that page's existing behavior for any caller that doesn't specify one.
-        status: campaignFields.status || "submitted",
-        createdAtMs: Date.now(),
-        paid: true,
-        stripeSessionId: session.id,
-        amountPaidSmallestUnit: session.amount_total,
-      });
-      await pendingSnap.ref.delete();
-      console.log(`Stripe session ${session.id} -> campaign created for ${campaign.merchantEmail}`);
+      const record = await runPaidCampaign(session);
+      if (!record) console.error("Stripe session", session.id, "has no matching pending campaign");
     } catch (e) {
-      console.error("Could not write campaign from Stripe session", session.id, e);
+      // Anything but a 2xx makes Stripe try again later, for up to three days.
+      console.error("Could not send campaign for Stripe session", session.id, e);
+      return res.status(500).json({ received: false });
     }
   }
 

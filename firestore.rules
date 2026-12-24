@@ -3,16 +3,10 @@ rules_version = '2';
 // Full pass, Oct 2026. Replaces the earlier profiles-only lockdown — every
 // collection below is now a deliberate decision, not an open default.
 //
-// The one real constraint shaping this file: merchant-portal, pos-web,
-// pos-web-grocery, and the campaign-* pages authenticate merchants with a
-// custom apiKey check stored in Firestore itself — they never sign in with
-// Firebase Auth. `request.auth` is simply null for every request those
-// pages make. That means these rules CANNOT distinguish "a real merchant"
-// from "anyone" for merchant-side reads/writes — only a real auth system on
-// the merchant side (or moving that logic into a Cloud Function, which
-// bypasses these rules via the Admin SDK) closes that gap properly. Each
-// place below where this applies says so explicitly, rather than pretending
-// a rules-only fix exists where it doesn't.
+// Merchants never read or write this database directly. Their pages call Cloud
+// Functions, which check the merchant's key and use the Admin SDK, so nothing
+// below needs an exception for them. If a merchant feature needs shopper data,
+// give it a function that returns only the answer; don't open a rule.
 //
 // To deploy: `firebase deploy --only firestore:rules`. This file is NOT
 // deployed automatically.
@@ -47,14 +41,10 @@ service cloud.firestore {
     }
 
     match /invoices/{invoiceId} {
-      // Real invoices are written only by receiveInvoice (Cloud Functions,
-      // Admin SDK — bypasses these rules entirely). The merchant-portal
-      // campaign query-builder also needs to read across every customer's
-      // invoices in a country+category to evaluate criteria, unauthenticated
-      // — see the file-level note above for why that can't be scoped here.
-      // Read stays open until that logic moves server-side; closing it any
-      // other way breaks the campaign builder outright.
-      allow read: if true;
+      // A receipt is readable by the shopper it belongs to, and nobody else.
+      // Campaign matching, which reads across shoppers, runs on the server
+      // (functions/campaignAudience.js).
+      allow read: if request.auth != null && resource.data.avyayaId == myAvyayaId();
       // No client — mobile app included — ever creates or deletes an
       // invoice directly; only the field-level updates below are real.
       allow create, delete: if false;
@@ -73,14 +63,9 @@ service cloud.firestore {
     }
 
     match /offers/{offerId} {
-      // Only the mobile app ever reads offers back (confirmed directly —
-      // merchant-portal only ever creates them, never queries them), so this
-      // can be fully scoped to the owning signed-in customer.
       allow read: if request.auth != null && resource.data.avyayaId == myAvyayaId();
-      // The campaign query-builder (merchant-portal) pushes new offers
-      // unauthenticated — see the file-level note. Left open until that
-      // write moves server-side.
-      allow create: if true;
+      // Sent only by runPaidCampaign (Admin SDK), after a confirmed payment.
+      allow create: if false;
       // setOfferActivated (offers.ts) is the one real client update path —
       // a customer activating/undoing their own offer. Scoped to the owner
       // and to exactly those two fields.
@@ -117,19 +102,10 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Orders: who paid, how much, and how it went. Merchants get their own
+    // through the campaignResult function.
     match /campaigns/{campaignId} {
-      // Same constraint as merchants/invoices above: read-by-merchantEmail
-      // happens unauthenticated, so it can't be scoped to "the real owning
-      // merchant" without the same auth migration.
-      allow read: if true;
-      // Campaign creation moved server-side (stripeWebhook, Admin SDK —
-      // bypasses these rules) once campaign-restaurant/campaign-groceries
-      // started gating submission on a paid Stripe Checkout session, rather
-      // than writing straight to this collection on click. No client path
-      // creates a campaign doc anymore, so this is a real tightening, not
-      // just a rules change needing an app change to match.
-      allow create: if false;
-      allow update, delete: if false; // no app code ever touches an existing campaign doc
+      allow read, write: if false;
     }
 
     // Never read or written by any client (mobile app or merchant-portal) —
