@@ -7,7 +7,7 @@ const { campaignSummary, orderLines } = require("./campaignSummary");
 const { DAYS } = require("./subscription");
 
 const TABLE = "Campaign table";
-const STATUS = { sending: "Sending", sent: "Sent", failed: "Failed, will be retried", submitted: "Received, set up by hand", paid: "Paid, no record of offers sent" };
+const STATUS = { sending: "Sending", sent: "Sent", failed: "Failed, will be retried", scheduled: "Scheduled", submitted: "Received, set up by hand", paid: "Paid, no record of offers sent" };
 const ALREADY_EXISTS = 6;
 
 const date = (ms) => (ms ? new Date(ms) : null);
@@ -42,11 +42,12 @@ function campaignRows(orderId, order) {
   return lines.map((l, i) => ({
     id: `${key}-${i + 1}`,
     row: {
-      ...shared, status, orderTotal: total,
+      // An order's campaigns can start on different days, so one may be sent while another waits.
+      ...shared, status: l.sent != null ? STATUS.sent : status, orderTotal: total,
       campaignNumber: i + 1, campaignsInOrder: lines.length,
       campaign: l.name || "Campaign", parameters: parameters(l.criteria) || null, message: l.message || null, code: l.code || null,
       discountPct: l.discountPct ?? null, maxOff: l.capAmount ?? null, minimumBill: l.minBill ?? null,
-      weeks: l.endsWithSubscription ? null : l.weeks ?? null, runsUntil: l.validUntil || null,
+      weeks: l.endsWithSubscription ? null : l.weeks ?? null, startsOn: l.startsOn || null, runsUntil: l.validUntil || null,
       // Null when the order had one price for several campaigns.
       price: order.viaSubscription ? 0 : l.price ?? (lines.length === 1 ? total : null),
       offersSent: l.sent ?? null,

@@ -11,7 +11,7 @@ const MAROON = "#4A1620", BURNT = "#A8440A", CREAM = "#F7F4EF", LINE = "#DCD5C4"
 function orderLines(plan) {
   const total = pricedCount(plan);
   return plan.lines.map((l) => ({
-    name: l.name || "Your campaign", message: l.tier.offerText, code: l.code, validUntil: l.validUntil,
+    name: l.name || "Your campaign", message: l.tier.offerText, code: l.code, ...(l.startsOn && { startsOn: l.startsOn }), validUntil: l.validUntil,
     discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount, minBill: l.tier.minBill || 0,
     // A cart is priced campaign by campaign. Other plans have one price for everything.
     ...(plan.mode === "cart" && { weeks: l.weeks, share: (l.criteria.length * l.weeks) / total }),
@@ -104,8 +104,9 @@ function campaignSummaryPdf(s, merchant) {
     const cols = [[0, 0.56], [0.58, 0.42]];
     s.lines.forEach((l) => {
       const offer = `${l.discountPct}% off, up to ${money(l.capAmount)} a bill` + (l.minBill ? `, on bills over ${money(l.minBill)}` : "") +
-        "." + (l.weeks && !l.endsWithSubscription ? ` Runs for ${l.weeks} ${l.weeks === 1 ? "week" : "weeks"}.` : "") +
-        (l.validUntil ? ` Until ${shortDay(l.validUntil + "T12:00:00Z", "UTC")}${l.endsWithSubscription ? ", when your subscription ends" : ""}.` : "") +
+        "." + (l.startsOn ? ` Runs ${shortDay(l.startsOn + "T12:00:00Z", "UTC")} to ${shortDay(l.validUntil + "T12:00:00Z", "UTC")}${l.endsWithSubscription ? ", when your subscription ends" : ""}.` : "") +
+        (!l.startsOn && l.weeks && !l.endsWithSubscription ? ` Runs for ${l.weeks} ${l.weeks === 1 ? "week" : "weeks"}.` : "") +
+        (!l.startsOn && l.validUntil ? ` Until ${shortDay(l.validUntil + "T12:00:00Z", "UTC")}${l.endsWithSubscription ? ", when your subscription ends" : ""}.` : "") +
         (l.message ? `\nMessage: ${l.message}` : "");
       const head = height(l.name, W - 110, 10.5, true) + height(offer, W - 24, 9) + 28;
       room(head + 60);

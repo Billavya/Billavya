@@ -6,8 +6,11 @@ const { DAYS } = require("./subscription");
 
 /** What a campaign is doing today. `today` is the shop's own date, YYYY-MM-DD. */
 function stateOf(row, status, today) {
-  if (status === "sending" || status === "failed") return "Sending"; // a failed send is tried again
-  if (status !== "sent") return "Received"; // paid for on the older pages, with no record of offers going out
+  const sent = status === "sent" || row.offersSent !== null;
+  if (!sent && row.startsOn && row.startsOn > today) return "Scheduled";
+  if (status === "scheduled" && !sent) return "Sending"; // its day has come; the next hourly run sends it
+  if (!sent && (status === "sending" || status === "failed")) return "Sending"; // a failed send is tried again
+  if (!sent) return "Received"; // paid for on the older pages, with no record of offers going out
   if (!row.runsUntil) return "Sent"; // older orders didn't keep their end date
   return row.runsUntil >= today ? "Active" : "Ended";
 }
@@ -19,7 +22,7 @@ function merchantHistory(orders, payments, today) {
   const campaigns = orders.flatMap(({ id, data }) => campaignRows(id, data).map(({ row }) => ({
     orderId: id, reference: reference(id, data), at: data.createdAtMs || 0, state: stateOf(row, data.status, today),
     method: row.method, name: row.campaign, parameters: row.parameters, message: row.message, code: row.code,
-    discountPct: row.discountPct, maxOff: row.maxOff, minimumBill: row.minimumBill, runsUntil: row.runsUntil,
+    discountPct: row.discountPct, maxOff: row.maxOff, minimumBill: row.minimumBill, startsOn: row.startsOn, runsUntil: row.runsUntil,
     price: row.price, sent: row.offersSent, summary: Array.isArray(data.lines),
   })));
   const paid = [

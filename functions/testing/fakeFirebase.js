@@ -23,14 +23,14 @@ const docRef = (c, id) => ({
   delete: async () => { col(c).delete(id); },
 });
 const query = (c, filters = [], max = Infinity) => ({
-  where: (f, _op, val) => query(c, [...filters, [f, val]], max),
+  where: (f, op, val) => query(c, [...filters, [f, op, val]], max),
   limit: (n) => query(c, filters, n),
   select: () => query(c, filters, max),
   count: () => ({ get: async () => ({ data: () => ({ count: 0 + matching(c, filters, max).length }) }) }),
   get: async () => { const docs = matching(c, filters, max); return { empty: !docs.length, size: docs.length, docs }; },
 });
 const matching = (c, filters, max) =>
-  [...col(c)].filter(([, v]) => filters.every(([f, val]) => v[f] === val)).slice(0, max).map(([id]) => snapOf(c, id));
+  [...col(c)].filter(([, v]) => filters.every(([f, op, val]) => (op === "==" ? v[f] === val : typeof v[f] !== typeof val ? false : op === "<=" ? v[f] <= val : v[f] > val))).slice(0, max).map(([id]) => snapOf(c, id));
 /** Tests set these to simulate a failure partway through. */
 const hooks = { beforeCreate: null };
 let queue = Promise.resolve(); // transactions run one at a time, as if they conflicted

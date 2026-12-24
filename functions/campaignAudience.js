@@ -60,6 +60,11 @@ function zoneClock(timeZone) {
     dayOf: (ms) => local(ms).getUTCDay(),
     hourOf: (ms) => local(ms).getUTCHours(),
     monthName: (ms) => new Date(ms).toLocaleString("en-US", { month: "short", timeZone }),
+    /** The first second of a "YYYY-MM-DD" day at the shop. */
+    startOfDay: (day) => {
+      const utc = Date.parse(day + "T00:00:00Z");
+      return utc - offset(utc - offset(utc));
+    },
     /** The last second of a "YYYY-MM-DD" day at the shop. */
     endOfDay: (day) => {
       const utc = Date.parse(day + "T23:59:59Z");
@@ -539,6 +544,12 @@ function rulesFor(rules, category, tierKey) {
 }
 
 // ---- What the merchant asked for ------------------------------------------
+const MAX_WEEKS = 4; // for a campaign paid for on its own; a subscriber's can run until the subscription ends
+const MAX_DAYS_AHEAD = 90;
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (d) => typeof d === "string" && DAY_RE.test(d) && !Number.isNaN(Date.parse(d));
+/** Weeks to pay for between two dates. Part of a week counts as a week. */
+const weeksBetween = (from, to) => Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / (7 * DAY_MS)));
 const CODE_RE = /^AVY-[A-Z]{3}-[A-Z]{3}-\d{1,2}-\d{2,}-\d{2,}$/;
 const text = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 
@@ -547,10 +558,11 @@ const text = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
  * Returns { plan } or { problem }: a sentence for the merchant. Runs before
  * payment, so nobody pays for a campaign that can't be sent.
  *
- * plan = { mode, tierKey, lines: [{ name, code, validUntil, weeks, tier, criteria }] }
- * Each line is one campaign: all of its criteria must match.
+ * plan = { mode, tierKey, lines: [{ name, code, startsOn, validUntil, weeks, tier, criteria }] }
+ * Each line is one campaign: all of its criteria must match. Its offers go out
+ * on startsOn, or right away if it has none.
  */
-function readPlan(raw, merchant, now) {
+function readPlan(raw, merchant, now, { subscriber = false } = {}) {
   const bad = (problem) => ({ problem });
   if (!raw || !["dense", "simple", "cart"].includes(raw.mode) || !Array.isArray(raw.lines) || !raw.lines.length) {
     return bad("Your campaign details are missing. Please refresh the page and set it up again.");
@@ -588,12 +600,22 @@ function readPlan(raw, merchant, now) {
     if (!usable) return bad(`GiN can't find shoppers by “${criteria[0].label}” yet. Please add or choose another parameter.`);
 
     const t = l.tier || {};
-    const weeks = Math.min(4, Math.max(1, parseInt(l.weeks, 10) || 1));
-    if (raw.mode === "cart" && !(l.validUntil && clock.endOfDay(l.validUntil) <= now + (weeks * 7 + 1) * DAY_MS)) {
+    const startsOn = raw.mode === "cart" && l.startsOn ? l.startsOn : null;
+    if (startsOn) {
+      if (!isDay(startsOn) || !isDay(l.validUntil)) return bad("Choose a start date and an end date for each campaign.");
+      if (l.validUntil < startsOn) return bad("A campaign's end date must be on or after its start date.");
+      // A day's grace, for a browser in another time zone or a checkout around midnight.
+      if (clock.endOfDay(startsOn) < now - DAY_MS) return bad("A campaign's start date has passed. Please choose a later one.");
+      if (!subscriber && clock.startOfDay(startsOn) > now + (MAX_DAYS_AHEAD + 1) * DAY_MS) return bad(`Choose a start date in the next ${MAX_DAYS_AHEAD} days.`);
+      if (!subscriber && weeksBetween(startsOn, l.validUntil) > MAX_WEEKS) return bad(`A campaign can run for up to ${MAX_WEEKS} weeks. Please choose an earlier end date.`);
+    }
+    // Worked out here, never taken from the page: it sets the price.
+    const weeks = startsOn ? weeksBetween(startsOn, l.validUntil) : Math.min(MAX_WEEKS, Math.max(1, parseInt(l.weeks, 10) || 1));
+    if (raw.mode === "cart" && !startsOn && !(l.validUntil && clock.endOfDay(l.validUntil) <= now + (weeks * 7 + 1) * DAY_MS)) {
       return bad("A campaign runs longer than the weeks chosen. Please add it to your cart again.");
     }
     lines.push({
-      name: text(l.name, 120), code: l.code, validUntil: l.validUntil || null, weeks, criteria,
+      name: text(l.name, 120), code: l.code, ...(startsOn && { startsOn }), validUntil: l.validUntil || null, weeks, criteria,
       tier: {
         key: text(t.key, 20), label: text(t.label, 80), offerText: text(t.offerText, 300),
         ...(t.minBill !== undefined && { minBill: Math.max(0, Number(t.minBill) || 0) }),

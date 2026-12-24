@@ -61,7 +61,7 @@
   .hs-top b { flex: 1 1 200px; font: 700 15.5px "Sora", sans-serif; overflow-wrap: anywhere; }
   .hs-state { padding: 3px 10px; border-radius: 999px; background: var(--app-bg); color: var(--muted); font: 700 12px "Inter", sans-serif; }
   .hs-state.Active { background: #E7F3EA; color: #1E6B3A; }
-  .hs-state.Sending { background: var(--teal-tint); color: var(--teal-dark); }
+  .hs-state.Sending, .hs-state.Scheduled { background: var(--teal-tint); color: var(--teal-dark); }
   .hs-row p { margin: 5px 0 0; overflow-wrap: anywhere; }
   .hs-row .hs-dim { color: var(--muted); font-size: 13px; }
   .hs-row .ct-link { margin-top: 4px; }
@@ -293,7 +293,12 @@
   /* Same box for the number fields and the menu: Safari sizes and draws a
      native select differently, so its own styling is switched off. */
   .pb-set input, .pb-set select { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 44px; margin: 6px 0 0; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 10px; background-color: var(--app-bg); color: var(--navy); font: 700 16px/1.2 "Inter", sans-serif; text-align: left; }
-  .pb-set input { -moz-appearance: textfield; }
+  .pb-set-offer label:nth-child(3) { grid-column: 1 / -1; }
+  .pb-dates { grid-column: 1 / -1; margin: -4px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  .pb-dates:empty { display: none; }
+  .pb-dates.bad { color: var(--red); font-weight: 600; }
+  .pb-set input[type="date"] { padding: 0 8px; font-size: 14.5px; }
+  .pb-set input:not([type="date"]) { -moz-appearance: textfield; }
   .pb-set input::-webkit-inner-spin-button, .pb-set input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
   .pb-set select { padding-right: 28px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234A1620' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); }
   .pb-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -677,6 +682,10 @@
   <section class="hs-active" id="hs-active" aria-labelledby="hs-active-title">
     <h2 id="hs-active-title">Active campaigns</h2>
     <div class="hs-list" id="hs-active-list"></div>
+    <div id="hs-soon-box" hidden>
+      <h2 id="hs-soon-title" style="margin-top:28px"></h2>
+      <div class="hs-list" id="hs-soon-list"></div>
+    </div>
   </section>
   <div class="chooser-card">
     <h2 id="choose-title"></h2>
@@ -812,12 +821,12 @@
     <p>Version of <span id="ct-terms-version"></span>. These terms are between your business and Avyaya Solutions Corporation, of Whitby, Ontario, Canada, which runs GiN. They apply to the campaigns you pay for here. By agreeing, you confirm that you may act for the business.</p>
     <h3>Your campaign</h3>
     <p>You choose the shoppers, the discount, the limits and the dates. GiN finds shoppers from the receipts and profile details it has, so it may miss some people or include some you didn't expect.</p>
-    <p>Offers go out after you pay. Once an offer has gone out, it can't be changed or taken back.</p>
+    <p>Each campaign's offers go out on its start date, once you have paid. Once an offer has gone out, it can't be changed or taken back.</p>
     <h3>Your offers</h3>
     <p>Each offer is a promise from you to the shopper. You will honour every valid offer until it ends. You will make sure that it is true, that you may sell what it covers, and that it follows the law.</p>
     <p>You are responsible for your products, prices, taxes, refunds and any complaint about what you sell.</p>
     <h3>Price and payment</h3>
-    <p>The total is shown before you pay. Stripe takes the card payment, and GiN doesn't receive your full card number. Each payment is for one order and doesn't renew. The discount you give shoppers is your own cost, on top of the price of the campaign.</p>
+    <p>The total is shown before you pay. Stripe takes the card payment, and GiN doesn't receive your full card number. A campaign paid for on its own is priced by the week, and part of a week counts as a week. Each payment is for one order and doesn't renew. The discount you give shoppers is your own cost, on top of the price of the campaign.</p>
     <h3>Subscription</h3>
     <p>A subscription lets you run any number of campaigns for the days you pay for. Each 30 days start on the day you pay, or when your current subscription ends. It doesn't renew by itself.</p>
     <p>Every campaign stops by the end of the last day of your subscription, even if you chose a later date. If you extend after a campaign has gone out, that campaign keeps its end date, and you can launch it again.</p>
@@ -1230,7 +1239,7 @@
       : "Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.";
     $("sr-continue").textContent = srLabel();
     $("preview-pay-btn").textContent = on ? "Continue" : "Make Payment";
-    if ($("pb-grid").children.length) { PLAYBOOK.forEach((p) => pbRefresh(p, $("pb-" + p.id))); pbShowCart(); }
+    if ($("pb-grid").children.length) { PLAYBOOK.forEach((p) => { pbFixDates(p, $("pb-" + p.id)); pbRefresh(p, $("pb-" + p.id)); }); pbShowCart(); }
     if (sob.merchant) sobRenderPrice();
     if (ctx && !$("builder-wrap").hidden) renderSummary(selectedTierKey);
   }
@@ -1244,8 +1253,9 @@
       $("choose-sub-price").textContent = "$" + sub.price + " for " + sub.days + " days";
       $("choose-sub-desc").textContent = "Run as many campaigns as you want. It doesn't renew by itself." + (sub.endsOn && !on ? " Your last subscription ended on " + subDay(sub.endsOn) + "." : "");
     }
-    $("choose-pay-title").textContent = on ? "See the campaigns" : "Pay per use";
-    $("choose-pay-price").textContent = on ? "Included in your subscription" : rate + " per parameter, per week";
+    $("choose-pay-title").textContent = on ? "Select the campaign parameters" : "Pay per use";
+    $("choose-pay-price").textContent = on ? "" : rate + " per parameter, per week";
+    $("choose-pay-price").hidden = on;
     $("choose-pay-desc").textContent = on ? "Add the ones you want to your cart and launch them together." : "Add the campaigns you want to your cart and pay for those only.";
     $("choose-grid").hidden = false;
   }
@@ -1282,7 +1292,7 @@
       pbRender();
     }
     return pbInCart().map((p) => pbBuild(p, $("pb-" + p.id))).filter(Boolean)
-      .map((l) => ({ name: l.name, validUntil: l.validUntil, weeks: l.weeks, tier: planTier(l.t), criteria: planCriteria(l.selectedCriteria) }));
+      .map((l) => ({ name: l.name, startsOn: l.startsOn, validUntil: l.validUntil, weeks: l.weeks, tier: planTier(l.t), criteria: planCriteria(l.selectedCriteria) }));
   }
   function subProblem(text, terms) {
     $("sub-msg").textContent = text;
@@ -2263,7 +2273,7 @@
   const CAMPAIGN_RESULT_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/campaignResult";
   const DOWNLOAD_SUMMARY_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/downloadCampaignSummary";
   // Change this whenever the wording in #ct-terms changes. It is saved with each order.
-  const CAMPAIGN_TERMS_VERSION = "2026-12-24";
+  const CAMPAIGN_TERMS_VERSION = "2026-12-25";
   const PENDING_EXEC_KEY = "avyaya_pending_campaign_exec";
 
   // Was a cosmetic setTimeout + immediate addDoc — nothing was ever actually
@@ -2323,16 +2333,16 @@
         const { lines } = pendingLaunch;
         const uniq = (list) => list.filter((x, i) => list.indexOf(x) === i);
         const units = lines.reduce((n, l) => n + l.selectedCriteria.length * l.weeks, 0);
-        const dates = uniq(lines.map((l) => l.validUntil));
+        const dates = uniq(lines.map((l) => l.validUntil)), runs = uniq(lines.map((l) => subDay(l.startsOn) + " to " + subDay(l.validUntil)));
         validUntil = dates.length === 1 ? dates[0] : "See each campaign";
         tierForOffers = { key: "custom", label: lines.length === 1 ? "Ready-made campaign" : lines.length + " ready-made campaigns" };
         campaignDoc = {
           tier: "custom",
           criteria: selectedCriteria,
           discountCodes: codes,
-          manualCriteria: lines.map((l, i) => l.name + ": " + l.t.offerText + " " + l.selectedCriteria[0].discountPct + "% OFF. " + l.terms + " Runs for " + DURATION_OPTIONS[l.weeks - 1] + ". Code " + codes[i] + "."),
+          manualCriteria: lines.map((l, i) => l.name + ": " + l.t.offerText + " " + l.selectedCriteria[0].discountPct + "% OFF. " + l.terms + " Runs " + subDay(l.startsOn) + " to " + subDay(l.validUntil) + ". Code " + codes[i] + "."),
           filters: null,
-          duration: uniq(lines.map((l) => DURATION_OPTIONS[l.weeks - 1])).join(" / "),
+          duration: runs.length === 1 ? runs[0] : "See each campaign",
           validUntil,
         };
         pricing = { mode: "dense", country, tierKey: "custom", isPerCriterion: true, weeks: 1, selectedCount: units };
@@ -2394,7 +2404,7 @@
         mode,
         tierKey: tierForOffers.key,
         lines: mode === "cart"
-          ? pendingLaunch.lines.map((l, i) => ({ name: l.name, code: codes[i], validUntil: l.validUntil, weeks: l.weeks, tier: planTier(l.t), criteria: planCriteria(l.selectedCriteria) }))
+          ? pendingLaunch.lines.map((l, i) => ({ name: l.name, code: codes[i], startsOn: l.startsOn, validUntil: l.validUntil, weeks: l.weeks, tier: planTier(l.t), criteria: planCriteria(l.selectedCriteria) }))
           : mode === "simple"
           ? selectedCriteria.map((c, i) => ({ name: c.label, code: codes[i], validUntil, tier: planTier(tierForOffers), criteria: planCriteria([c]) }))
           : [{ code: discountCode, validUntil, tier: planTier(tierForOffers), criteria: planCriteria(selectedCriteria) }],
@@ -2646,16 +2656,18 @@
     $("paid-done").textContent = !plan ? "Done" : order.lines.some((l) => l.waiting) ? "Launch your campaigns" : "Start a campaign";
     const sent = order.lines.reduce((n, l) => n + (l.sent || 0), 0);
     const unused = order.lines.flatMap((l) => l.unsupported).filter((x, i, all) => all.indexOf(x) === i);
-    $("paid-status").textContent = plan ? "Run as many campaigns as you want until " + subDay(plan.endsOn) + "." : order.status !== "sent" ? "Sending your offers now. This can take a minute."
+    $("paid-status").textContent = plan ? "Run as many campaigns as you want until " + subDay(plan.endsOn) + "." : !["sent", "scheduled"].includes(order.status) ? "Sending your offers now. This can take a minute."
+      : order.lines.every((l) => l.sent == null) ? "All set. Your offers will go out on " + (order.lines.length > 1 ? "each campaign's start date." : subDay(order.lines[0].startsOn) + ".")
       : (sent ? "Your offers have gone out to " + sent.toLocaleString() + (sent === 1 ? " customer." : order.lines.length > 1 ? " customers in total." : " customers.")
               : "Nobody matched this time, so no offers went out. Email avyayasolutionscorporation@gmail.com with your reference" + (order.viaSubscription ? " if you need help, or try a wider choice of shoppers." : " to choose a refund or a new campaign.")) +
+        (order.status === "scheduled" ? " The rest will go out on their start dates." : "") +
         (unused.length ? " Not used, because GiN has no data for it yet: " + unused.join("; ") + "." : "");
     $("paid-facts").innerHTML = [["Business", order.businessName], ["Reference", order.reference],
       ...(plan ? [["Subscription", plan.days + " days"], ["Runs until", subDay(plan.endsOn)]] : []),
       [order.viaSubscription ? "Launched on" : "Paid on", new Date(order.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })]]
       .map((x) => "<dt>" + x[0] + "</dt><dd>" + escapeHtml(x[1]) + "</dd>").join("");
     $("paid-lines").innerHTML = !order.lines.length ? "" : campaignTable(order.lines.map((l) => Object.assign({}, l, {
-      result: l.waiting ? "Not launched yet" : l.sent == null ? "" : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
+      result: l.waiting ? "Not launched yet" : l.sent == null ? (order.status === "scheduled" ? "Offers go out on " + subDay(l.startsOn) : "") : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
     })), order.symbol);
     $("paid-total").textContent = total;
     hsLoad(); // the main page and the history now include this order
@@ -2726,7 +2738,7 @@
   function hsCampaign(c, full) {
     const offer = c.discountPct == null ? "" : c.discountPct + "% off" + (c.maxOff == null ? "" : ", up to " + hsMoney(c.maxOff) + " a bill") + (c.minimumBill ? ", on bills over " + hsMoney(c.minimumBill) : "");
     const sent = c.sent == null ? "" : "Sent to " + c.sent.toLocaleString() + (c.sent === 1 ? " customer" : " customers");
-    const until = c.runsUntil ? (c.state === "Ended" ? "Ended " : "Runs until ") + subDay(c.runsUntil) : "";
+    const until = c.runsUntil ? c.startsOn && c.state !== "Active" ? (c.state === "Ended" ? "Ran " : "Runs ") + subDay(c.startsOn) + " to " + subDay(c.runsUntil) : (c.state === "Ended" ? "Ended " : "Runs until ") + subDay(c.runsUntil) : "";
     const line = (parts, dim) => { const t = parts.filter(Boolean).join(" · "); return t ? "<p" + (dim ? ' class="hs-dim"' : "") + ">" + escapeHtml(t) + "</p>" : ""; };
     return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(c.name) + '</b><span class="hs-state ' + c.state + '">' + c.state + "</span></div>" +
       line([offer, until, sent]) + (full ? line([c.parameters]) : "") +
@@ -2762,6 +2774,10 @@
     $("hs-active-title").textContent = "Active campaigns" + (active.length ? " (" + active.length + ")" : "");
     $("hs-active-list").innerHTML = !ready ? note(past ? retry : "Loading…") : !active.length ? note("Nothing is running right now. Campaigns you launch will show here until they end.")
       : active.slice(0, 3).map((c) => hsCampaign(c)).join("") + (active.length > 3 ? '<button type="button" class="ct-link" data-hs-open="campaigns" data-hs-state="Active">See all active campaigns</button>' : "");
+    const soon = ready ? past.campaigns.filter((c) => c.state === "Scheduled").sort((a, b) => (a.startsOn < b.startsOn ? -1 : 1)) : [];
+    $("hs-soon-box").hidden = !soon.length;
+    $("hs-soon-title").textContent = "Starting soon (" + soon.length + ")";
+    $("hs-soon-list").innerHTML = soon.slice(0, 3).map((c) => hsCampaign(c)).join("") + (soon.length > 3 ? '<button type="button" class="ct-link" data-hs-open="campaigns" data-hs-state="Scheduled">See all scheduled campaigns</button>' : "");
 
     const pay = hsTab === "payments";
     $("hs-title").textContent = pay ? "Payment history" : "Your campaigns";
@@ -2773,7 +2789,7 @@
     $("hs-count").textContent = "";
     if (!ready) { $("hs-list").innerHTML = note(past ? retry : "Loading…"); return; }
     // Only the statuses this merchant has.
-    const states = ["Active", "Sending", "Sent", "Ended", "Received"].filter((s) => past.campaigns.some((c) => c.state === s || (s === "Active" && c.state === "Sending"))), was = $("hs-state").value;
+    const states = ["Active", "Scheduled", "Sending", "Sent", "Ended", "Received"].filter((s) => past.campaigns.some((c) => c.state === s || (s === "Active" && c.state === "Sending"))), was = $("hs-state").value;
     $("hs-state").innerHTML = '<option value="">All</option>' + states.map((s) => "<option>" + s + "</option>").join("");
     if (states.includes(was)) $("hs-state").value = was;
     if (!past[hsTab].length) { $("hs-list").innerHTML = note(pay ? "You haven't made any payments yet." : "You haven't launched any campaigns yet."); return; }
@@ -2823,7 +2839,7 @@
       (priced ? '<th scope="col" class="n">Price</th>' : "") + "</tr></thead>" +
       lines.map((l) => {
         const until = l.validUntil && new Date(l.validUntil + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-        const note = (l.endsWithSubscription ? "Runs until " + until + ", when your subscription ends. " : l.weeks ? "Runs for " + DURATION_OPTIONS[l.weeks - 1] + (until ? ", until " + until : "") + ". " : until ? "Valid until " + until + ". " : "") +
+        const note = (l.startsOn ? "Runs " + subDay(l.startsOn) + " to " + until + (l.endsWithSubscription ? ", when your subscription ends. " : ". ") : l.endsWithSubscription ? "Runs until " + until + ", when your subscription ends. " : l.weeks ? "Runs for " + DURATION_OPTIONS[l.weeks - 1] + (until ? ", until " + until : "") + ". " : until ? "Valid until " + until + ". " : "") +
           (l.minBill ? "On bills over " + money(l.minBill) + "." : "");
         return '<tbody><tr><th scope="rowgroup" colspan="5"><span class="ct-name">' + escapeHtml(l.name) + '</span><span class="ct-note">' + escapeHtml(note) + "</span>" +
           (l.reminder ? '<span class="pb-used">' + escapeHtml(l.reminder) + "</span>" : "") +
@@ -3451,7 +3467,8 @@
         '<div class="pb-set pb-set-offer">' +
           num("Discount (%)", "pct", p.pct, 1) + num("Max off (" + sym + ")", "cap", p.cap[pbCountry], 1) +
           num("Minimum bill (" + sym + ")", "min", p.min[pbCountry], 0) +
-          '<label>Runs for<select data-pb="weeks">' + DURATION_OPTIONS.map(function (o, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === p.weeks ? " selected" : "") + ">" + o + "</option>"; }).join("") + "</select></label>" +
+          '<label>Start date<input type="date" data-pb="start"></label><label>End date<input type="date" data-pb="end"></label>' +
+          '<p class="pb-dates"></p>' +
         "</div>" +
         '<div class="pb-foot"><span class="pb-cost"></span>' +
           '<button type="button" class="pb-use" data-pb-use="' + p.id + '"' + (pbViewOnly() ? " disabled" : "") + ">" + (pbViewOnly() ? "View only" : "Add to cart") + "</button></div>" +
@@ -3459,6 +3476,7 @@
       "</article>";
     }).join("");
     pbLoadCart();
+    PLAYBOOK.forEach(function (p) { pbFixDates(p, $("pb-" + p.id)); });
     PLAYBOOK.forEach(function (p) { pbRefresh(p, $("pb-" + p.id)); });
     pbShowCart();
     $("pb-later").innerHTML = PB_LATER.map(function (g) {
@@ -3478,23 +3496,51 @@
   }
   /** Every parameter a campaign uses, with or without a box on the card. */
   function pbUses(p) { return p.use.concat(p.fix || []); }
-  /** Last day of an offer launched today. */
-  function pbEnd(weeks) {
-    var d = new Date(); d.setDate(d.getDate() + weeks * 7);
-    var last = subOn() && new Date(sub.endsOn + "T23:59:59");
-    return last && last < d ? last : d; // nothing runs past the subscription
+  // A campaign's dates, "YYYY-MM-DD". Nothing runs past the subscription. A
+  // campaign paid for on its own has the limits the server checks too.
+  var PB_MAX_WEEKS = 4, PB_MAX_AHEAD = 90;
+  function pbPlus(day, n) { var d = day ? new Date(day + "T12:00:00") : new Date(); d.setDate(d.getDate() + n); return pbDay(d); }
+  function pbWeeks(start, end) { return Math.max(1, Math.ceil(Math.round((new Date(end + "T12:00:00") - new Date(start + "T12:00:00")) / 86400000) / 7)); }
+  function pbLastStart() { return subOn() ? sub.endsOn : pbPlus("", PB_MAX_AHEAD); }
+  function pbLastEnd(start) { return subOn() ? sub.endsOn : pbPlus(start, PB_MAX_WEEKS * 7); }
+  /** Fills in missing dates, and moves any that have passed or run beyond the subscription. */
+  function pbFixDates(p, card) {
+    var start = card.querySelector('[data-pb="start"]'), end = card.querySelector('[data-pb="end"]'), today = pbPlus("", 0);
+    if (!start.value || start.value < today || (subOn() && start.value > sub.endsOn)) start.value = today;
+    if (!end.value || end.value < start.value) end.value = pbPlus(start.value, p.weeks * 7);
+    if (subOn() && end.value > sub.endsOn) end.value = sub.endsOn;
+    pbDateLimits(card);
+  }
+  function pbDateLimits(card) {
+    var start = card.querySelector('[data-pb="start"]'), end = card.querySelector('[data-pb="end"]');
+    if (start.value) card.dataset.start = start.value;
+    start.min = pbPlus("", 0); start.max = pbLastStart();
+    end.min = start.value || start.min; end.max = pbLastEnd(start.value);
+  }
+  /** What's wrong with a card's dates, or "". */
+  function pbDateProblem(start, end) {
+    if (!start || !end) return "Choose a start date and an end date.";
+    if (start < pbPlus("", 0)) return "The start date has passed. Choose today or later.";
+    if (end < start) return "The end date must be on or after the start date.";
+    if (subOn()) return end > sub.endsOn ? "Your subscription ends on " + subDay(sub.endsOn) + ". Choose dates up to then, or extend it." : "";
+    if (start > pbLastStart()) return "Choose a start date in the next " + PB_MAX_AHEAD + " days.";
+    return end > pbLastEnd(start) ? "A campaign can run for up to " + PB_MAX_WEEKS + " weeks. Choose an end date up to " + subDay(pbLastEnd(start)) + "." : "";
   }
   function pbDay(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
   /** A parameter's short name. RAD and BDAY have no box on their cards. */
   function pbLabel(code) { return PB_BLANK[code] || { RAD: "Within", BDAY: "Birthday" }[code]; }
   function pbRefresh(p, card) {
     card.querySelector("[data-pb-pct]").textContent = Number(pbGet(card, "pct")) || 0;
-    card.querySelector("[data-pb-terms]").textContent = offerTerms(Number(pbGet(card, "min")) || 0, currencySymbol(pbCountry), Number(pbGet(card, "cap")) || 0, pbEnd(Number(pbGet(card, "weeks"))).getTime());
+    card.querySelector("[data-pb-terms]").textContent = offerTerms(Number(pbGet(card, "min")) || 0, currencySymbol(pbCountry), Number(pbGet(card, "cap")) || 0, new Date((pbGet(card, "end") || pbPlus("", 0)) + "T23:59:59").getTime());
     card.querySelector("[data-pb-who]").textContent = pbText(p, card, p.who);
-    card.querySelector(".pb-cost").innerHTML = subOn() ? "<b>Included</b>" : "<b>" + pbMoney(pbCost(p, card)) + "</b> to run";
+    var problem = pbDateProblem(pbGet(card, "start"), pbGet(card, "end")), note = card.querySelector(".pb-dates"), weeks = pbCardWeeks(card);
+    note.textContent = problem || (subOn() ? "Can run until " + subDay(sub.endsOn) + ", when your subscription ends." : "");
+    note.classList.toggle("bad", !!problem);
+    card.querySelector(".pb-cost").innerHTML = subOn() ? "<b>Included</b>" : problem ? "" : "<b>" + pbMoney(pbCost(p, card)) + "</b> for " + (weeks === 1 ? "1 week" : weeks + " weeks");
   }
   /** What a campaign costs to run, from its card's current values. */
-  function pbCost(p, card) { return pbRate() * pbUses(p).length * Number(pbGet(card, "weeks")); }
+  function pbCost(p, card) { return pbRate() * pbUses(p).length * pbCardWeeks(card); }
+  function pbCardWeeks(card) { var a = pbGet(card, "start"), b = pbGet(card, "end"); return a && b ? pbWeeks(a, b) : 1; }
 
   // ---- Cart. The cards stay the only copy of the numbers: the cart holds
   // which campaigns are in it, so editing a card updates its cart line. The
@@ -3556,17 +3602,16 @@
       card.querySelector(".pb-used").textContent = on ? pbUsedText(p) : "";
     });
     $("ct-lines").innerHTML = campaignTable(list.map(function (p) {
-      var card = $("pb-" + p.id), cost = pbCost(p, card), weeks = Number(pbGet(card, "weeks")), end = pbEnd(weeks), full = new Date();
-      full.setDate(full.getDate() + weeks * 7);
+      var card = $("pb-" + p.id), cost = pbCost(p, card), end = pbGet(card, "end");
       total += cost;
       return {
-        id: p.id, name: p.name, reminder: pbUsedText(p), weeks: weeks, validUntil: pbDay(end), endsWithSubscription: subOn() && pbDay(end) < pbDay(full), price: subOn() ? null : cost,
+        id: p.id, name: p.name, reminder: pbUsedText(p), startsOn: pbGet(card, "start"), validUntil: end, endsWithSubscription: subOn() && end === sub.endsOn, price: subOn() ? null : cost,
         discountPct: Number(pbGet(card, "pct")), capAmount: Number(pbGet(card, "cap")), minBill: Number(pbGet(card, "min")),
         criteria: pbUses(p).map(function (u) { var v = pbGet(card, u[0]); return { label: pbLabel(u[0]), value: typeof u[1] === "object" ? pbMoney(v) : v }; }),
       };
     }), currencySymbol(pbCountry));
     $("ct-total").textContent = subOn() ? "Included in your subscription" : pbMoney(total);
-    $("ct-hint").textContent = (subOn() ? "" : "Each parameter costs " + pbMoney(pbRate()) + " a week.") + (list.length > 1 ? " Each campaign goes out as its own offer, so a customer who fits more than one gets each of them." : "");
+    $("ct-hint").textContent = (subOn() ? "" : "Each parameter costs " + pbMoney(pbRate()) + " a week. Part of a week counts as a week.") + (list.length > 1 ? " Each campaign goes out as its own offer, so a customer who fits more than one gets each of them." : "");
     $("ct-agree").hidden = !merchant || subOn(); // subscribers agreed when they subscribed
     $("ct-sub").hidden = !merchant || !sub || !sub.price || subOn();
     if (!$("ct-sub").hidden) $("ct-sub-text").innerHTML = "<b>Running more than one?</b>A subscription covers every campaign for " + sub.days + " days, for $" + sub.price + ".";
@@ -3579,7 +3624,8 @@
   function pbReview() {
     if (!pbInCart().length) return;
     pbScroll = window.scrollY;
-    pbShowCart(); // dates may have moved on since the cart was filled
+    pbInCart().forEach(function (p) { var card = $("pb-" + p.id); pbFixDates(p, card); pbRefresh(p, card); }); // today may have moved on since the cart was filled
+    pbShowCart();
     $("ct-terms-ok").checked = false;
     pbCartProblem("");
     $("playbook-wrap").hidden = true;
@@ -3637,11 +3683,13 @@
   function pbBuild(p, card) {
     var msg = card.querySelector(".pb-msg");
     msg.textContent = "";
-    var pct = Number(pbGet(card, "pct")), cap = Number(pbGet(card, "cap")), min = Number(pbGet(card, "min")), weeks = Number(pbGet(card, "weeks"));
+    var pct = Number(pbGet(card, "pct")), cap = Number(pbGet(card, "cap")), min = Number(pbGet(card, "min")), start = pbGet(card, "start"), end = pbGet(card, "end");
     var whole = "in whole " + (pbCountry === "India" ? "rupees." : "dollars.");
     if (!(Number.isInteger(pct) && pct >= 1 && pct <= 50)) { msg.textContent = "Enter a whole-number discount from 1 to 50."; return null; }
     if (!(Number.isInteger(cap) && cap >= 1)) { msg.textContent = "Enter the most to take off one bill, " + whole; return null; }
     if (!(Number.isInteger(min) && min >= 0)) { msg.textContent = "Enter the minimum bill, " + whole + " Use 0 for no minimum."; return null; }
+    var dates = pbDateProblem(start, end);
+    if (dates) { msg.textContent = dates; return null; }
 
     initBuilder(pbCat, pbCountry);
     selectedTierKey = "custom";
@@ -3658,13 +3706,12 @@
       s.discountPct[i] = pct;
       s.capAmt[i] = cap;
     }
-    var end = pbEnd(weeks);
     var selectedCriteria = t.criteria.map(function (c, i) {
       return { label: c.label, value: optionLabel(c, s, i), active: !!s.selected[i], discountPct: s.discountPct[i], capAmount: s.capAmt[i], criterion: c, short: pbLabel(c.code) };
     }).filter(function (c) { return c.active; });
     return {
-      name: p.name, weeks: weeks, validUntil: pbDay(end), selectedCriteria: selectedCriteria,
-      terms: offerTerms(min, currencySymbol(pbCountry), cap, end.getTime()),
+      name: p.name, weeks: pbWeeks(start, end), startsOn: start, validUntil: end, selectedCriteria: selectedCriteria,
+      terms: offerTerms(min, currencySymbol(pbCountry), cap, new Date(end + "T23:59:59").getTime()),
       t: { key: t.key, label: t.label, offerText: pbText(p, card, p.say), minBill: min },
     };
   }
@@ -3700,6 +3747,18 @@
     var p = PLAYBOOK.find(function (x) { return "pb-" + x.id === card.id; });
     pbRefresh(p, card);
     if (pbCart.indexOf(p.id) !== -1) { pbSaveCart(); pbShowCart(); }
+  });
+  // Moving the start date moves the end date with it, so the campaign keeps its length.
+  $("playbook-wrap").addEventListener("change", function (e) {
+    var card = e.target.closest(".pb-card");
+    if (!card || e.target.dataset.pb !== "start") return;
+    var start = e.target, end = card.querySelector('[data-pb="end"]'), was = card.dataset.start || pbPlus("", 0);
+    if (!start.value || start.value < pbPlus("", 0) || start.value > pbLastStart()) return; // explained on the card
+    var days = end.value >= was ? Math.round((new Date(end.value + "T12:00:00") - new Date(was + "T12:00:00")) / 86400000) : 7;
+    var to = pbPlus(start.value, days), last = pbLastEnd(start.value);
+    end.value = to > last ? last : to;
+    pbDateLimits(card);
+    start.dispatchEvent(new Event("input", { bubbles: true })); // price, wording and cart
   });
   // Shareable view of the campaigns, no sign-in needed to read them.
   var PB_LINKS = { "#grocery-campaigns": "Groceries", "#restaurant-campaigns": "Food" };

@@ -84,7 +84,7 @@ const {
   passwordProblem: merchantPasswordProblem,
 } = require("./merchantAuth");
 const { planAttempt: planSignInAttempt, waitMessage: signInWaitMessage } = require("./signInThrottle");
-const { readPlan, pricedCount, chooseAudience, buildOffer, merchantTimeZone } = require("./campaignAudience");
+const { readPlan, pricedCount, chooseAudience, buildOffer, merchantTimeZone, zoneClock } = require("./campaignAudience");
 const { merchantHistory } = require("./merchantHistory");
 const { orderLines, campaignSummary, subscriptionSummary, campaignSummaryPdf } = require("./campaignSummary");
 const subscription = require("./subscription");
@@ -1458,7 +1458,7 @@ function computeCampaignPrice(campaign) {
 const TERMS_VERSION_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Checks a campaign sent by a page. Returns { campaign, plan } or { problem }: a sentence for the merchant. */
-function prepareCampaign(asked, merchantDoc) {
+function prepareCampaign(asked, merchantDoc, options) {
   if (!asked || typeof asked !== "object") return { problem: "campaign is required." };
   // Who is paying comes from their account, never from the page.
   const campaign = { ...asked, merchantEmail: merchantDoc.email, businessName: merchantDoc.businessName };
@@ -1470,7 +1470,7 @@ function prepareCampaign(asked, merchantDoc) {
   campaign.address = merchantDoc.address || null;
   // Everything needed to send the offers is checked and stored now, so the
   // server can send them after payment whether or not the page is still open.
-  const { plan, problem } = readPlan(asked.plan, merchantDoc, Date.now());
+  const { plan, problem } = readPlan(asked.plan, merchantDoc, Date.now(), options);
   if (problem) return { problem };
   const p = campaign.pricing || {};
   campaign.pricing = {
@@ -1603,22 +1603,33 @@ async function runPaidCampaign(session) {
     const [mineSnap, pendingSnap] = [await tx.get(ref), await tx.get(pendingRef)];
     const mine = mineSnap.data(), now = Date.now();
     const busy = mine && mine.status === "sending" && now - mine.sendingAtMs < SENDING_TIMEOUT_MS;
-    if (!pendingSnap.exists || busy || (mine && !["sending", "failed"].includes(mine.status))) return { record: mine || null };
+    if (!pendingSnap.exists || busy || (mine && !["sending", "failed", "scheduled"].includes(mine.status))) return { record: mine || null };
     const { campaign, plan, merchant } = pendingSnap.data();
+    const createdAtMs = mine ? mine.createdAtMs : now;
+    // Campaigns not sent yet, and when each is due: its start date at the shop, or right away.
+    const done = (mine && mine.results && mine.results.lines) || [];
+    const clock = zoneClock(merchantTimeZone(merchant));
+    const waiting = !plan ? [] : plan.lines.map((l, i) => ({ i, at: Math.max(createdAtMs, l.startsOn ? clock.startOfDay(l.startsOn) : 0) }))
+      .filter(({ i }) => !done[i] || done[i].sent === null);
+    const due = waiting.filter((w) => w.at <= now), later = waiting.filter((w) => w.at > now);
+    if (mine && mine.status === "scheduled" && !due.length) return { record: mine };
+    const first = (list) => Math.min(...list.map((w) => w.at));
     const { pricing, pricingModel, ...fields } = campaign;
     const record = {
       ...fields,
       // The two older campaign pages have no plan: we set those campaigns up by hand.
-      status: plan ? "sending" : "submitted",
-      createdAtMs: mine ? mine.createdAtMs : now,
+      status: !plan ? "submitted" : due.length ? "sending" : "scheduled",
+      createdAtMs,
       paid: true,
       stripeSessionId: session.id,
       pendingId,
       amountPaidSmallestUnit: session.amount_total,
-      ...(plan && { sendingAtMs: now, lines: orderLines(plan) }),
+      // nextAtMs is what sendDueCampaigns looks for: a start date to come, or a send to finish.
+      ...(plan && { sendingAtMs: now, lines: orderLines(plan), nextAtMs: first(due.length ? due : later) }),
+      ...(mine && mine.results && { results: mine.results }),
     };
     tx.set(ref, record);
-    return { record, plan, merchant, claimed: true };
+    return { record, plan, merchant, due, later, nextAtMs: later.length ? first(later) : null, claimed: !plan || due.length > 0 };
   });
   if (!claim.claimed) return claim.record;
   if (!claim.plan) {
@@ -1627,20 +1638,28 @@ async function runPaidCampaign(session) {
   }
 
   try {
-    const { plan, merchant, record } = claim;
-    const now = record.createdAtMs;
+    const { plan, merchant, record, due, later } = claim;
     const [receipts, profiles] = await Promise.all([
       db.collection("invoices").where("country", "==", merchant.country).where("folder", "==", merchant.category)
         .select("avyayaId", "merchant", "merchantAddress", "createdAtMs", "total", "items", "orderType", "discountCode", "discountPct").get(),
       db.collection("profiles").select("avyayaId", "city", "birthMonth").get(),
     ]);
-    const { totalCustomers, lines } = chooseAudience(plan, merchant, receipts.docs.map((d) => d.data()), profiles.docs.map((d) => d.data()), now);
+    const allReceipts = receipts.docs.map((d) => d.data()), allProfiles = profiles.docs.map((d) => d.data());
+    // Shoppers are chosen as of the day each campaign starts, not the day it was paid for.
+    let totalCustomers = 0;
+    const chosen = new Map();
+    for (const at of new Set(due.map((d) => d.at))) {
+      const group = due.filter((d) => d.at === at);
+      const found = chooseAudience({ ...plan, lines: group.map((d) => plan.lines[d.i]) }, merchant, allReceipts, allProfiles, at);
+      totalCustomers = found.totalCustomers;
+      group.forEach((d, n) => chosen.set(d.i, { at, ...found.lines[n] }));
+    }
 
     const writer = db.bulkWriter();
     const failures = [];
-    plan.lines.forEach((line, i) => {
-      const offer = buildOffer(line, merchant, now);
-      for (const avyayaId of lines[i].matched) {
+    chosen.forEach(({ at, matched }, i) => {
+      const offer = buildOffer(plan.lines[i], merchant, at);
+      for (const avyayaId of matched) {
         const id = crypto.createHash("sha256").update(`${session.id}|${i}|${avyayaId}`).digest("hex").slice(0, 40);
         // create, not set: an offer sent by an earlier attempt may already have been used.
         writer.create(db.collection("offers").doc(id), { avyayaId, ...offer })
@@ -1651,26 +1670,46 @@ async function runPaidCampaign(session) {
     if (failures.length) throw failures[0];
 
     // Counts only. Which shoppers matched stays out of anything a merchant can read.
+    const before = (record.results && record.results.lines) || [];
     const done = {
-      status: "sent",
+      status: later.length ? "scheduled" : "sent",
+      nextAtMs: claim.nextAtMs,
       sentAtMs: Date.now(),
       results: {
         totalCustomers,
-        lines: plan.lines.map((l, i) => ({
-          name: l.name || l.criteria[0].label, code: l.code, sent: lines[i].matched.length, unsupported: lines[i].unsupported,
+        // sent is null for a campaign still waiting for its start date.
+        lines: plan.lines.map((l, i) => (!chosen.has(i) && before[i]) || {
+          name: l.name || l.criteria[0].label, code: l.code,
+          sent: chosen.has(i) ? chosen.get(i).matched.length : null, unsupported: chosen.has(i) ? chosen.get(i).unsupported : [],
           discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount,
-        })),
+        }),
       },
     };
     await ref.update(done);
-    await pendingRef.delete().catch((e) => console.error("Could not clear pending checkout", pendingId, e));
-    console.log(`Campaign ${session.id} sent: ${lines.map((l) => l.matched.length).join(", ")} offers.`);
+    if (!later.length) await pendingRef.delete().catch((e) => console.error("Could not clear pending checkout", pendingId, e));
+    console.log(`Campaign ${session.id} sent: ${[...chosen.values()].map((l) => l.matched.length).join(", ")} offers.${later.length ? ` ${later.length} waiting for a start date.` : ""}`);
     return { ...record, ...done };
   } catch (e) {
     await ref.update({ status: "failed" }).catch(() => {});
     throw e;
   }
 }
+
+/**
+ * Sends the campaigns whose start date has come. Runs twice an hour because a
+ * day in India starts on the half hour. Also finishes a send that failed or
+ * stopped partway, for up to a week.
+ */
+exports.sendDueCampaigns = onSchedule({ schedule: "5,35 * * * *", timeoutSeconds: 540, memory: "1GiB" }, async () => {
+  const now = Date.now();
+  const snap = await db.collection("campaigns").where("nextAtMs", "<=", now).where("nextAtMs", ">", now - 7 * 86400000).get();
+  for (const d of snap.docs) {
+    const o = d.data();
+    // The order was paid for before it was recorded, so it's safe to go on with it.
+    await runPaidCampaign({ id: d.id, payment_status: "paid", amount_total: o.amountPaidSmallestUnit, metadata: { pendingCampaignId: o.pendingId } })
+      .catch((e) => console.error("Could not send due campaign", d.id, e));
+  }
+});
 
 // =============================================================================
 // Subscriptions. merchantSubscriptions/{email} holds when a merchant's
@@ -1789,7 +1828,7 @@ exports.createSubscriptionCheckout = onRequest({ cors: true, invoker: "public", 
     let cartId = "";
     if (Array.isArray(cart) && cart.length) {
       const { plan } = readPlan({ mode: "cart", lines: cart.map((l) => ({ ...l, code: "AVY-AAA-AAA-1-01-01" })) }, merchantDoc, Date.now());
-      if (plan) cartId = (await db.collection("subscriptionCarts").add({ lines: orderLines(plan).map(({ code, validUntil, ...l }) => l), createdAtMs: Date.now() })).id;
+      if (plan) cartId = (await db.collection("subscriptionCarts").add({ lines: orderLines(plan).map(({ code, startsOn, validUntil, ...l }) => l), createdAtMs: Date.now() })).id;
     }
     const session = await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.create({
       mode: "payment",
@@ -1822,7 +1861,7 @@ exports.launchSubscribedCampaign = onRequest({ cors: true, invoker: "public", ti
   if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
   const merchantDoc = await authenticateMerchant(req, res);
   if (!merchantDoc) return;
-  const { campaign, plan, problem } = prepareCampaign(req.body && req.body.campaign, merchantDoc);
+  const { campaign, plan, problem } = prepareCampaign(req.body && req.body.campaign, merchantDoc, { subscriber: true });
   if (problem || !plan) return badRequest(res, 422, problem || "Please set up your campaign again.");
   // One order per saved submission, so trying again after a lost connection can't send the offers twice.
   const submissionId = String(req.body.campaign.submissionId || "");
@@ -1832,6 +1871,7 @@ exports.launchSubscribedCampaign = onRequest({ cors: true, invoker: "public", ti
     if ((await db.collection("campaigns").doc(id).get()).exists) return res.status(200).json({ success: true, sessionId: id });
     const sub = await currentSubscription(merchantDoc), now = Date.now();
     if (!sub || sub.endsAtMs <= now) return badRequest(res, 422, "Your subscription has ended. Please refresh the page to extend it or pay for this campaign.");
+    if (plan.lines.some((l) => l.startsOn && l.startsOn > sub.endsOn)) return badRequest(res, 422, "Your subscription ends before one of these campaigns starts. Please choose an earlier start date, or extend your subscription.");
     await db.collection("pendingCampaignCheckouts").doc(id).set({
       campaign: { ...campaign, viaSubscription: true, terms: sub.terms },
       plan: subscription.capPlan(plan, sub, merchantDoc, now),
@@ -1916,7 +1956,7 @@ exports.merchantOrders = onRequest({ cors: true, invoker: "public" }, async (req
   try {
     const mine = async (name) => (await db.collection(name).where("merchantEmail", "==", merchantDoc.email).get()).docs.map((d) => ({ id: d.id, data: d.data() }));
     const [orders, payments] = await Promise.all([mine("campaigns"), mine("subscriptions")]);
-    const today = new Date().toLocaleDateString("en-CA", { timeZone: merchantTimeZone(merchantDoc) });
+    const today = new Date(Date.now()).toLocaleDateString("en-CA", { timeZone: merchantTimeZone(merchantDoc) });
     return res.status(200).json({ success: true, ...merchantHistory(orders, payments, today) });
   } catch (e) {
     console.error("merchantOrders failed", e);
