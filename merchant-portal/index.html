@@ -288,6 +288,8 @@
   .ct-name { display: block; font: 700 15.5px "Sora", sans-serif; }
   .ct-note { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
   .ct-sent { display: block; margin-top: 6px; font-weight: 700; }
+  .pb-used { display: block; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--teal-tint); color: var(--teal-dark); font: 600 13.5px/1.5 "Inter", sans-serif; }
+  .pb-used:empty { display: none; }
   .ct-table button, .ct-link { min-height: 36px; margin-right: 16px; padding: 0; border: 0; background: none; color: var(--teal-dark); font: 700 13.5px "Inter", sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .ct-total { display: flex; justify-content: space-between; margin: 18px 18px 6px; font: 700 20px "Sora", sans-serif; gap: 20px; }
   .ct-total span:last-child { text-align: right; }
@@ -2544,7 +2546,7 @@
     })), order.symbol);
     $("paid-total").textContent = total;
     if (!first) return;
-    if (plan) subLoad(); // prices on every screen change now
+    if (plan || order.viaSubscription) subLoad(); // prices, or the parameters used so far, have changed
 
     for (const id of ["chooser-wrap", "playbook-wrap", "cart-wrap", "builder-wrap", "builder-wrap-simple"]) $(id).hidden = true;
     $("paid-wrap").hidden = false;
@@ -2605,6 +2607,7 @@
         const note = (l.endsWithSubscription ? "Runs until " + until + ", when your subscription ends. " : l.weeks ? "Runs for " + DURATION_OPTIONS[l.weeks - 1] + (until ? ", until " + until : "") + ". " : until ? "Valid until " + until + ". " : "") +
           (l.minBill ? "On bills over " + money(l.minBill) + "." : "");
         return '<tbody><tr><th scope="rowgroup" colspan="5"><span class="ct-name">' + escapeHtml(l.name) + '</span><span class="ct-note">' + escapeHtml(note) + "</span>" +
+          (l.reminder ? '<span class="pb-used">' + escapeHtml(l.reminder) + "</span>" : "") +
           (l.result ? '<span class="ct-sent">' + escapeHtml(l.result) + "</span>" : "") +
           (l.id ? '<button type="button" data-ct-edit="' + l.id + '" aria-label="Edit ' + escapeHtml(l.name) + '">Edit</button><button type="button" data-ct-remove="' + l.id + '" aria-label="Remove ' + escapeHtml(l.name) + '">Remove</button>' : "") +
           "</th></tr>" +
@@ -3234,7 +3237,7 @@
         "</div>" +
         '<div class="pb-foot"><span class="pb-cost"></span>' +
           '<button type="button" class="pb-use" data-pb-use="' + p.id + '"' + (pbViewOnly() ? " disabled" : "") + ">" + (pbViewOnly() ? "View only" : "Add to cart") + "</button></div>" +
-        '<div class="pb-msg" role="alert"></div>' +
+        '<p class="pb-used" role="status"></p><div class="pb-msg" role="alert"></div>' +
       "</article>";
     }).join("");
     pbLoadCart();
@@ -3309,6 +3312,21 @@
     pbCart = [];
     try { ["Food", "Groceries"].forEach(function (c) { sessionStorage.removeItem("gin_cart_" + c); }); } catch (e) {}
   }
+  /** A reminder if a subscriber has already used this campaign, or one of its parameters, in this subscription. "" if not. */
+  function pbUsedText(p) {
+    var used = subOn() && sub.used || [];
+    var on = function (u) { return " on " + new Date(u.launchedAtMs).toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
+    var same = used.filter(function (u) { return u.name === p.name; }).pop();
+    if (same) return "Reminder: you've already used this campaign in this campaign cycle," + on(same) + ". You can still launch it again.";
+    var hits = new Map(); // campaign -> the parameters it shares with this one; the latest campaign wins
+    pbUses(p).forEach(function (x) {
+      var label = pbLabel(x[0]);
+      var u = used.filter(function (u) { return u.criteria.some(function (c) { return c.code ? c.code === x[0] : c.label === label; }); }).pop();
+      if (u) hits.set(u, (hits.get(u) || []).concat("“" + label + "”"));
+    });
+    if (!hits.size) return "";
+    return "Reminder: in this campaign cycle, you've already used " + [...hits].map(function (h) { return h[1].join(" and ") + " in “" + h[0].name + "”" + on(h[0]); }).join(", and ") + ". You can still launch this one.";
+  }
   function pbShowCart() {
     var list = pbInCart(), total = 0;
     PLAYBOOK.forEach(function (p) {
@@ -3317,13 +3335,14 @@
       if (pbViewOnly()) return;
       btn.setAttribute("aria-pressed", String(on));
       btn.textContent = on ? "Remove from cart" : "Add to cart";
+      card.querySelector(".pb-used").textContent = on ? pbUsedText(p) : "";
     });
     $("ct-lines").innerHTML = campaignTable(list.map(function (p) {
       var card = $("pb-" + p.id), cost = pbCost(p, card), weeks = Number(pbGet(card, "weeks")), end = pbEnd(weeks), full = new Date();
       full.setDate(full.getDate() + weeks * 7);
       total += cost;
       return {
-        id: p.id, name: p.name, weeks: weeks, validUntil: pbDay(end), endsWithSubscription: subOn() && pbDay(end) < pbDay(full), price: subOn() ? null : cost,
+        id: p.id, name: p.name, reminder: pbUsedText(p), weeks: weeks, validUntil: pbDay(end), endsWithSubscription: subOn() && pbDay(end) < pbDay(full), price: subOn() ? null : cost,
         discountPct: Number(pbGet(card, "pct")), capAmount: Number(pbGet(card, "cap")), minBill: Number(pbGet(card, "min")),
         criteria: pbUses(p).map(function (u) { var v = pbGet(card, u[0]); return { label: pbLabel(u[0]), value: typeof u[1] === "object" ? pbMoney(v) : v }; }),
       };

@@ -68,6 +68,7 @@
  */
 const { onRequest } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
+const { onDocumentCreated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { defineSecret } = require("firebase-functions/params");
 const admin = require("firebase-admin");
 const crypto = require("crypto");
@@ -1534,6 +1535,7 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
       campaign,
       plan,
       merchant: merchantForOffers(merchantDoc),
+      amountSmallestUnit,
       createdAtMs: Date.now(),
     });
 
@@ -1610,6 +1612,7 @@ async function runPaidCampaign(session) {
       createdAtMs: mine ? mine.createdAtMs : now,
       paid: true,
       stripeSessionId: session.id,
+      pendingId,
       amountPaidSmallestUnit: session.amount_total,
       ...(plan && { sendingAtMs: now, lines: orderLines(plan) }),
     };
@@ -1707,13 +1710,41 @@ async function activateSubscription(session) {
   return payment;
 }
 
-/** A subscription payment with every campaign launched during the days it paid for. */
-async function subscriptionOrder(payment) {
+// =============================================================================
+// The "Campaign table" (campaignTable.js), kept up to date by the database
+// itself. A problem here can't stop a payment or a launch, and is retried.
+// =============================================================================
+const campaignTable = require("./campaignTable")(db);
+exports.campaignTableCheckout = onDocumentCreated({ document: "pendingCampaignCheckouts/{id}", retry: true }, (event) =>
+  campaignTable.saveCheckout(event.params.id, event.data.data()));
+exports.campaignTableCampaign = onDocumentWritten({ document: "campaigns/{id}", retry: true }, (event) =>
+  campaignTable.saveCampaign(event.params.id));
+exports.campaignTableSubscription = onDocumentCreated({ document: "subscriptions/{id}", retry: true }, (event) =>
+  campaignTable.saveSubscription(event.params.id, event.data.data()));
+
+/** The campaigns launched during the days a subscription payment paid for, oldest first. */
+async function ordersUnder(payment) {
   const snap = await db.collection("campaigns").where("merchantEmail", "==", payment.merchantEmail).get();
-  const orders = snap.docs.map((d) => d.data())
+  return snap.docs.map((d) => d.data())
     .filter((o) => o.viaSubscription && Array.isArray(o.lines) && o.createdAtMs >= payment.startsAtMs && o.createdAtMs <= payment.endsAtMs)
     .sort((a, b) => a.createdAtMs - b.createdAtMs);
-  return subscriptionSummary(payment, orders);
+}
+
+/** A subscription payment with its campaigns, for the order summary. */
+async function subscriptionOrder(payment) {
+  return subscriptionSummary(payment, await ordersUnder(payment));
+}
+
+/** Campaigns and parameters already used in the running subscription, so the page can remind them. Never fails: it's only a reminder. */
+async function usedThisCycle(merchantDoc) {
+  try {
+    const payment = await runningPayment(merchantDoc);
+    if (!payment) return [];
+    return (await ordersUnder(payment)).flatMap((o) => o.lines.map((l) => ({ name: l.name, launchedAtMs: o.createdAtMs, criteria: l.criteria })));
+  } catch (e) {
+    console.error("usedThisCycle failed", e);
+    return [];
+  }
 }
 
 /** The payment that covers today, or undefined. */
@@ -1727,11 +1758,13 @@ exports.subscriptionStatus = onRequest({ cors: true, invoker: "public" }, async 
   if (!merchantDoc) return;
   try {
     const sub = await currentSubscription(merchantDoc);
+    const active = !!sub && sub.endsAtMs > Date.now();
     return res.status(200).json({
       success: true, price: subscription.PRICE[merchantDoc.country] || null, days: subscription.DAYS, maxPeriods: subscription.MAX_PERIODS,
       // Where 1, 2, 3… periods bought now would end.
       ends: Array.from({ length: subscription.MAX_PERIODS }, (_, i) => subscription.period(i + 1, sub ? sub.endsAtMs : 0, merchantDoc, Date.now()).endsOn),
-      active: !!sub && sub.endsAtMs > Date.now(), endsAtMs: sub ? sub.endsAtMs : null, endsOn: sub ? sub.endsOn : null,
+      used: active ? await usedThisCycle(merchantDoc) : [],
+      active, endsAtMs: sub ? sub.endsAtMs : null, endsOn: sub ? sub.endsOn : null,
     });
   } catch (e) {
     console.error("subscriptionStatus failed", e);

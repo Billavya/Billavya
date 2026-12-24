@@ -73,7 +73,7 @@ test("the server sends the offers even if the merchant never comes back", async 
   const sum = r.body.summary;
   assert.deepEqual([sum.reference, sum.amount, sum.currency, sum.businessName, sum.termsVersion], ["REF-1", 30, "CAD", "My Store", "2026-12-23"]);
   assert.deepEqual(sum.lines.map((l) => [l.price, l.sent, l.weeks, l.minBill]), [[10, 2, 1, 30], [20, 1, 2, 0]]);
-  assert.deepEqual(sum.lines[0].criteria, [{ label: "Lapsed", value: "30 days" }]);
+  assert.deepEqual(sum.lines[0].criteria, [{ code: "LAP", label: "Lapsed", value: "30 days" }]);
   const pdf = await call(fns.downloadCampaignSummary, { sessionId: s.id }, A);
   assert.equal(pdf.status, 200);
   assert.equal(pdf.body.subarray(0, 4).toString(), "%PDF");
@@ -198,6 +198,14 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
   assert.deepEqual(full.body.summary.lines.map((x) => [x.name, x.sent, !!x.waiting]), [["Win back", 2, false], ["Regulars", 1, false], ["Still waiting", null, true]]);
   assert.equal((await call(fns.downloadCampaignSummary, { sessionId: "current" }, C)).body.subarray(0, 4).toString(), "%PDF");
   assert.equal((await call(fns.downloadCampaignSummary, { sessionId: "current" }, { apiKey: "key-b" })).status, 404);
+  // The page is told what's been used this cycle, so it can remind them.
+  assert.deepEqual((await status()).used.map((u) => [u.name, u.criteria.map((c) => [c.code, c.value]), u.launchedAtMs > 0]), [["Win back", [["LAP", "30 days"]], true], ["Regulars", [["REC", "1 month"]], true]]);
+  assert.deepEqual((await call(fns.subscriptionStatus, null, { apiKey: "key-b", method: "GET" })).body.used, []);
+  // A campaign from before this subscription doesn't count.
+  const old = col("campaigns").get(l.body.sessionId);
+  col("campaigns").set("gs_old", { ...old, createdAtMs: now - 40 * DAY });
+  assert.equal((await status()).used.length, 2);
+  col("campaigns").delete("gs_old");
 
   // Any number of campaigns, and one that fails partway is finished on the next look.
   hooks.beforeCreate = (c) => { if (c === "offers") throw new Error("network"); };
@@ -217,6 +225,7 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
   // Once it's over, they pay per campaign again.
   col("merchantSubscriptions").set(key, { ...sub, endsAtMs: now - 1 });
   assert.match((await launch()).body.error, /ended/);
+  assert.deepEqual((await status()).used, []);
   assert.equal((await call(fns.createCampaignCheckout, order(), C)).status, 200);
 });
 

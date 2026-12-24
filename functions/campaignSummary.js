@@ -16,7 +16,7 @@ function orderLines(plan) {
     // A cart is priced campaign by campaign. Other plans have one price for everything.
     ...(plan.mode === "cart" && { weeks: l.weeks, share: (l.criteria.length * l.weeks) / total }),
     ...(l.endsWithSubscription && { endsWithSubscription: true }),
-    criteria: l.criteria.map((c) => ({ label: c.short || c.label, value: c.value })),
+    criteria: l.criteria.map((c) => ({ code: c.code, label: c.short || c.label, value: c.value })),
   }));
 }
 

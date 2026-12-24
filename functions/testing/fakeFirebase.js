@@ -53,6 +53,7 @@ const stub = (name, exports) => { const f = require.resolve(name); require.cache
 stub("firebase-admin", { initializeApp() {}, firestore, auth: () => ({ createCustomToken: async () => "tok", revokeRefreshTokens: async () => {} }), messaging: () => ({}), storage: () => ({}) });
 stub("firebase-functions/v2/https", { onRequest: (...a) => a.at(-1) });
 stub("firebase-functions/v2/scheduler", { onSchedule: (...a) => a.at(-1) });
+stub("firebase-functions/v2/firestore", { onDocumentCreated: (...a) => a.at(-1), onDocumentWritten: (...a) => a.at(-1) });
 stub("firebase-functions/params", { defineSecret: () => ({ value: () => "test" }) });
 
 const stripe = { sessions: new Map() };
