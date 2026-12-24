@@ -338,8 +338,7 @@
   .pb-rules h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 10px; }
   .pb-rules ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 74ch; }
   .pb-rules b { color: var(--navy); }
-  .pb-wrap :focus-visible, .ct-terms :focus-visible, #choose-playbook:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-  #choose-playbook { grid-column: 1 / -1; border-color: var(--navy); }
+  .pb-wrap :focus-visible, .ct-terms :focus-visible, .chooser-btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
   @media (max-width: 480px) { .pb-set input, .pb-set select { padding-left: 9px; } .pb-set select { padding-right: 20px; background-position: right 7px center; } }
   .pb-later { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 20px; }
   .pb-later h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 6px; }
@@ -352,7 +351,7 @@
   #pb-later dd { margin: 0; color: var(--muted); }
   @media (max-width: 480px) { .pb-set:not(.pb-set-offer) { grid-template-columns: 1fr; } }
   @media (max-width: 760px) { .pb-grid, .pb-first ol { grid-template-columns: 1fr; } .pb-wrap h1 { font-size: 22px; } #pb-later { columns: 1; } }
-  /* ---- post-login builder chooser ---- */
+  /* ---- after sign-in: subscription or pay per use ---- */
   .chooser-wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 60px; }
   .chooser-card { text-align: center; }
   .chooser-card h2 { font-size: 20px; }
@@ -360,9 +359,11 @@
   .chooser-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left; }
   .chooser-btn { display: flex; flex-direction: column; gap: 8px; padding: 22px 20px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; box-shadow: 0 20px 44px -28px rgba(74,22,32,.3); }
   .chooser-btn:hover { border-color: var(--teal); }
-  .chooser-eyebrow { font: 800 10.5px "Inter", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--teal-dark); }
   .chooser-title { font-family: "Sora", sans-serif; font-weight: 800; font-size: 17px; color: var(--navy2); }
-  .chooser-desc { font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .chooser-price { font: 700 15px "Inter", sans-serif; color: var(--teal-dark); }
+  .chooser-desc { font-size: 14px; line-height: 1.55; color: var(--muted); }
+  .chooser-btn[hidden] + .chooser-btn { grid-column: 1 / -1; }
+  .chooser-btn[hidden], .chooser-grid[hidden] { display: none; }
   @media (max-width: 560px) { .chooser-grid { grid-template-columns: 1fr; } }
 
   /* ---- overview (names-only) + tier-picker screens, Demo 1's new first two steps ---- */
@@ -621,27 +622,22 @@
   </div>
 </div>
 
-<!-- ===== BUILDER CHOOSER (shown right after sign-in) ===== -->
+<!-- ===== SUBSCRIPTION OR PAY PER USE (shown right after sign-in) ===== -->
 <div class="chooser-wrap" id="chooser-wrap" hidden>
   <div class="chooser-card">
-    <h2>Choose your campaign builder</h2>
-    <p class="sub">Pick how you'd like to set up your campaign. You can switch any time.</p>
+    <h2 id="choose-title"></h2>
+    <p class="sub" id="choose-sub"></p>
     <div class="sub-band" id="sub-band" hidden><span id="sub-band-text"></span><button type="button" data-sub-open></button></div>
-    <div class="chooser-grid">
+    <div class="chooser-grid" id="choose-grid" hidden>
+      <button class="chooser-btn" id="choose-sub-btn" type="button" data-sub-open>
+        <span class="chooser-title">Subscription</span>
+        <span class="chooser-price" id="choose-sub-price"></span>
+        <span class="chooser-desc" id="choose-sub-desc"></span>
+      </button>
       <button class="chooser-btn" id="choose-playbook" type="button">
-        <span class="chooser-eyebrow">Recommended</span>
-        <span class="chooser-title" id="pb-choose-title"></span>
-        <span class="chooser-desc" id="pb-choose-desc"></span>
-      </button>
-      <button class="chooser-btn" id="choose-demo1" type="button">
-        <span class="chooser-eyebrow">Demo 1</span>
-        <span class="chooser-title">Full Builder</span>
-        <span class="chooser-desc">Basic, Standard, Premium and Custom tiers — every parameter, full control, priced per tier.</span>
-      </button>
-      <button class="chooser-btn" id="choose-demo2" type="button">
-        <span class="chooser-eyebrow">Demo 2</span>
-        <span class="chooser-title">Simple Builder</span>
-        <span class="chooser-desc">Pick a goal, pick who, set one deal — see it as a plain sentence, then launch in a minute.</span>
+        <span class="chooser-title" id="choose-pay-title"></span>
+        <span class="chooser-price" id="choose-pay-price"></span>
+        <span class="chooser-desc" id="choose-pay-desc"></span>
       </button>
     </div>
   </div>
@@ -649,7 +645,7 @@
 
 <!-- ===== READY-MADE GROCERY CAMPAIGNS ===== -->
 <main class="pb-wrap" id="playbook-wrap" hidden>
-  <div class="back-row"><button class="back-link" id="back-to-chooser-pb" type="button">&larr; <span id="pb-back-label">Build your own instead</span></button></div>
+  <div class="back-row"><button class="back-link" id="back-to-chooser-pb" type="button">&larr; <span id="pb-back-label">Go back</span></button></div>
   <h1 id="pb-title"></h1>
   <p class="pb-lead" id="pb-lead"></p>
   <p class="pb-viewonly" id="pb-viewonly" hidden></p>
@@ -705,7 +701,7 @@
   <label class="sub-pick">How long?<select id="sub-periods"></select></label>
   <ul class="sub-list">
     <li id="sub-dates"></li>
-    <li>Run as many campaigns as you want, from any of the campaign builders.</li>
+    <li>Run as many campaigns as you want, from all the ready-made ones.</li>
     <li>A campaign that would run longer stops on the day your subscription ends.</li>
     <li>It doesn't renew by itself, so you won't be charged again unless you extend it.</li>
   </ul>
@@ -1136,7 +1132,7 @@
   function subDay(iso) { return new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
   function subLoad() {
     const who = merchant;
-    subReady = fetch("https://us-central1-letsgetdirty.cloudfunctions.net/subscriptionStatus", { headers: { Authorization: "Bearer " + who.apiKey } })
+    subReady = fetch("https://us-central1-letsgetdirty.cloudfunctions.net/subscriptionStatus", { headers: { Authorization: "Bearer " + who.apiKey }, signal: AbortSignal.timeout(10000) })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null)
       .then((s) => { if (merchant === who) { sub = s; subShow(); } });
@@ -1144,12 +1140,11 @@
   /** Updates every screen that shows a price or the subscription. */
   function subShow() {
     const on = subOn(), sold = !!sub && !!sub.price;
-    $("sub-band").hidden = !sold;
-    if (sold) {
-      $("sub-band-text").innerHTML = on
-        ? "<b>Subscribed until " + subDay(sub.endsOn) + "</b>Run as many campaigns as you want."
-        : "<b>Unlimited campaigns for $" + sub.price + "</b>" + (sub.endsOn ? "Your subscription ended on " + subDay(sub.endsOn) + "." : "Run as many as you want for " + sub.days + " days.");
-      $("sub-band").querySelector("button").textContent = on ? "Extend" : "Subscribe";
+    subChoices(on, sold);
+    $("sub-band").hidden = !on;
+    if (on) {
+      $("sub-band-text").innerHTML = "<b>Subscribed until " + subDay(sub.endsOn) + "</b>Run as many campaigns as you want.";
+      $("sub-band").querySelector("button").textContent = "Extend";
     }
     $("sr-note").textContent = on ? "No offers go out until you launch. The campaign stops by " + subDay(sub.endsOn) + ", when your subscription ends."
       : "Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.";
@@ -1158,6 +1153,21 @@
     if ($("pb-grid").children.length) { PLAYBOOK.forEach((p) => pbRefresh(p, $("pb-" + p.id))); pbShowCart(); }
     if (sob.merchant) sobRenderPrice();
     if (ctx && !$("builder-wrap").hidden) renderSummary(selectedTierKey);
+  }
+  /** The first screen: subscribe or pay per use. A subscriber goes straight to the campaigns. */
+  function subChoices(on, sold) {
+    const food = merchant.category === "Food", rate = currencySymbol(merchant.country || "India") + CUSTOM_PER_CRITERION_WEEKLY[merchant.country || "India"];
+    const count = PB_SETS[merchant.category].list.length;
+    $("choose-sub").textContent = count + " campaigns with the " + (food ? "guests" : "shoppers") + ", message and discount already chosen." + (sold && !on ? " Choose how you want to pay." : "");
+    $("choose-sub-btn").hidden = !sold || on;
+    if (sold) {
+      $("choose-sub-price").textContent = "$" + sub.price + " for " + sub.days + " days";
+      $("choose-sub-desc").textContent = "Run as many campaigns as you want. It doesn't renew by itself." + (sub.endsOn && !on ? " Your last subscription ended on " + subDay(sub.endsOn) + "." : "");
+    }
+    $("choose-pay-title").textContent = on ? "See the campaigns" : "Pay per use";
+    $("choose-pay-price").textContent = on ? "Included in your subscription" : rate + " per parameter, per week";
+    $("choose-pay-desc").textContent = on ? "Add the ones you want to your cart and launch them together." : "Add the campaigns you want to your cart and pay for those only.";
+    $("choose-grid").hidden = false;
   }
   function srLabel() { return subOn() ? "Launch campaign" : "Continue to payment"; }
   let subFrom = "chooser-wrap"; // the screen to go back to
@@ -1237,8 +1247,9 @@
       $("builder-wrap").hidden = true;
       $("builder-wrap-simple").hidden = true;
       $("playbook-wrap").hidden = true;
-      $("pb-choose-title").textContent = "Ready-made " + (m.category === "Food" ? "restaurant" : "grocery") + " campaigns";
-      $("pb-choose-desc").textContent = (m.category === "Food" ? "19 campaigns with the guests" : "18 campaigns with the shoppers") + ", message and discount already chosen. Add the ones you want to your cart and run them together.";
+      $("choose-title").textContent = "Ready-made " + (m.category === "Food" ? "restaurant" : "grocery") + " campaigns";
+      $("choose-sub").textContent = "One moment…";
+      $("choose-grid").hidden = $("sub-band").hidden = true; // until subLoad knows which choices to show
       $("chooser-wrap").hidden = false;
       subLoad();
       if (pbResume) { pbResume = false; openPlaybook(m, pbCat); pbReview(); } // signed in from the cart
@@ -1248,46 +1259,6 @@
       $("no-tools-wrap").hidden = false;
     }
   }
-
-  // ---- Builder chooser — shown right after sign-in; either button starts
-  // the real, same-account session, just with a different picker UI. ----
-  $("choose-demo1").addEventListener("click", () => {
-    $("chooser-wrap").hidden = true;
-    initBuilder(merchant.category, merchant.country || "India");
-    renderOverview();
-    $("overview-wrap").hidden = false;
-  });
-  $("choose-demo2").addEventListener("click", () => {
-    $("chooser-wrap").hidden = true;
-    $("builder-wrap-simple").hidden = false;
-    initSimpleBuilder(merchant);
-  });
-  $("back-to-chooser-ov").addEventListener("click", () => {
-    $("overview-wrap").hidden = true;
-    $("chooser-wrap").hidden = false;
-  });
-  $("overview-continue-btn").addEventListener("click", () => {
-    $("overview-wrap").hidden = true;
-    renderTierPicker();
-    $("tierpick-wrap").hidden = false;
-  });
-  $("back-to-overview").addEventListener("click", () => {
-    $("tierpick-wrap").hidden = true;
-    $("overview-wrap").hidden = false;
-  });
-  $("back-to-tierpick").addEventListener("click", () => {
-    $("builder-wrap").hidden = true;
-    renderTierPicker();
-    $("tierpick-wrap").hidden = false;
-  });
-  $("back-to-chooser-1").addEventListener("click", () => {
-    $("builder-wrap").hidden = true;
-    $("chooser-wrap").hidden = false;
-  });
-  $("back-to-chooser-2").addEventListener("click", () => {
-    $("builder-wrap-simple").hidden = true;
-    $("chooser-wrap").hidden = false;
-  });
 
   // ---- Ending a session. A merchant stays signed in through a refresh and
   // the trip to Stripe and back. Leaving the page any other way signs them out,
@@ -2567,7 +2538,9 @@
       $("paid-wrap").hidden = true;
       $("chooser-wrap").hidden = false;
       window.scrollTo(0, 0);
-      if (plan && sessionStorage.getItem("gin_cart_" + merchant.category)) { openPlaybook(merchant, merchant.category); pbReview(); } // the cart they had before subscribing
+      if (!plan) return;
+      openPlaybook(merchant, merchant.category);
+      if (pbInCart().length) pbReview(); // the cart they had before subscribing
     };
     $("paid-download").onclick = async () => {
       const btn = $("paid-download"), was = btn.textContent;
@@ -3201,7 +3174,7 @@
     $("chooser-wrap").hidden = true;
     $("auth-wrap").hidden = true;
     $("playbook-wrap").hidden = false;
-    $("pb-back-label").textContent = m ? "Build your own instead" : "Sign in";
+    $("pb-back-label").textContent = m ? "Go back" : "Sign in";
     $("pb-first").innerHTML = PB_FIRST.map(function (f, i) {
       var p = PLAYBOOK.find(function (x) { return x.id === f[0]; });
       return '<li><a href="#pb-' + p.id + '" data-pb-jump="' + p.id + '">' + (i + 1) + ". " + p.name + "</a><p>" + f[1] + "</p></li>";
