@@ -149,7 +149,12 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
   for (const bad of [{ periods: 0 }, { periods: 13 }, { periods: 1.5 }, { periods: "1" }, { termsVersion: "" }]) assert.equal((await buy(bad)).status, 422, JSON.stringify(bad));
   assert.equal((await buy({ periods: 3 })).status, 200);
   assert.equal([...stripe.sessions.values()].at(-1).amount_total, 60000);
-  await buy();
+  // The cart they had is kept with the order. One that can't be read doesn't stop the purchase.
+  assert.equal((await buy({ cart: [{ name: "Broken" }, null] })).status, 200);
+  assert.equal([...stripe.sessions.values()].at(-1).metadata.cartId, "");
+  const cart = order().campaign.plan.lines.map(({ code, ...l }) => l);
+  cart.push({ ...cart[0], name: "Still waiting" });
+  await buy({ cart });
   const s = [...stripe.sessions.values()].at(-1);
   assert.equal(s.amount_total, 20000);
 
@@ -162,6 +167,9 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
   await webhook(s);
   assert.equal(w.status, 200);
   assert.deepEqual([r.body.summary.amount, r.body.summary.subscription.days, r.body.summary.subscription.endsOn], [200, 30, day(30)]);
+  assert.deepEqual(r.body.summary.lines.map((x) => [x.name, x.waiting, x.weeks, x.validUntil, x.message]),
+    [["Win back", true, 1, undefined, "Come back soon."], ["Regulars", true, 2, undefined, "Thank you."], ["Still waiting", true, 1, undefined, "Come back soon."]]);
+  assert.equal(col("subscriptionCarts").size, 0);
   assert.deepEqual([(await status()).active, (await status()).endsOn, (await status()).ends[0]], [true, day(30), day(60)]);
   assert.equal((await call(fns.downloadCampaignSummary, { sessionId: s.id }, C)).body.subarray(0, 4).toString(), "%PDF");
   assert.equal((await call(fns.downloadCampaignSummary, { sessionId: s.id }, { apiKey: "key-b" })).status, 404);
@@ -184,6 +192,12 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
   assert.equal((await call(fns.campaignResult, { sessionId: l.body.sessionId }, { apiKey: "key-b" })).status, 404);
   assert.equal((await call(fns.campaignResult, { sessionId: "gs_" + "0".repeat(32) }, C)).status, 404);
   assert.equal((await call(fns.downloadCampaignSummary, { sessionId: l.body.sessionId }, C)).status, 200);
+
+  // The order now lists what was launched, and only what's still waiting from the cart.
+  const full = await call(fns.campaignResult, { sessionId: s.id }, C);
+  assert.deepEqual(full.body.summary.lines.map((x) => [x.name, x.sent, !!x.waiting]), [["Win back", 2, false], ["Regulars", 1, false], ["Still waiting", null, true]]);
+  assert.equal((await call(fns.downloadCampaignSummary, { sessionId: "current" }, C)).body.subarray(0, 4).toString(), "%PDF");
+  assert.equal((await call(fns.downloadCampaignSummary, { sessionId: "current" }, { apiKey: "key-b" })).status, 404);
 
   // Any number of campaigns, and one that fails partway is finished on the next look.
   hooks.beforeCreate = (c) => { if (c === "offers") throw new Error("network"); };

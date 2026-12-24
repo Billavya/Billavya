@@ -11,7 +11,7 @@ const MAROON = "#4A1620", BURNT = "#A8440A", CREAM = "#F7F4EF", LINE = "#DCD5C4"
 function orderLines(plan) {
   const total = pricedCount(plan);
   return plan.lines.map((l) => ({
-    name: l.name || "Your campaign", code: l.code, validUntil: l.validUntil,
+    name: l.name || "Your campaign", message: l.tier.offerText, code: l.code, validUntil: l.validUntil,
     discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount, minBill: l.tier.minBill || 0,
     // A cart is priced campaign by campaign. Other plans have one price for everything.
     ...(plan.mode === "cart" && { weeks: l.weeks, share: (l.criteria.length * l.weeks) / total }),
@@ -40,18 +40,25 @@ function campaignSummary(order) {
   };
 }
 
-/** The same shape for a subscription payment, which has no campaigns of its own. */
-function subscriptionSummary(p) {
+/**
+ * The same shape for a subscription payment `p`: every campaign launched with
+ * it (`orders`, campaigns records), then any still waiting that were in the
+ * cart when it was bought.
+ */
+function subscriptionSummary(p, orders = []) {
+  const launched = orders.flatMap((o) => campaignSummary(o).lines.map((l) => ({ ...l, launchedAtMs: o.createdAtMs })));
+  const waiting = (p.chosen || []).filter((c) => !launched.some((l) => l.name === c.name));
   return {
     reference: "SUB-" + p.stripeSessionId.slice(-10).toUpperCase(), businessName: p.businessName, paidAtMs: p.createdAtMs, status: "sent",
-    amount: p.amountPaidSmallestUnit / 100, currency: "CAD", symbol: "$", termsVersion: p.terms.version, lines: [],
+    amount: p.amountPaidSmallestUnit / 100, currency: "CAD", symbol: "$", termsVersion: p.terms.version,
+    lines: [...launched, ...waiting.map((l) => ({ ...l, price: null, sent: null, unsupported: [], waiting: true }))],
     subscription: { days: p.periods * DAYS, startsAtMs: p.startsAtMs, endsAtMs: p.endsAtMs, endsOn: p.endsOn },
   };
 }
 
 function campaignSummaryPdf(s, merchant) {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "LETTER", margin: 0, info: { Title: `GiN payment summary ${s.reference}`, Author: "Avyaya Solutions Corporation" } });
+    const doc = new PDFDocument({ size: "LETTER", margin: 0, info: { Title: `GiN order summary ${s.reference}`, Author: "Avyaya Solutions Corporation" } });
     const chunks = [];
     doc.on("data", (c) => chunks.push(c)).on("end", () => resolve(Buffer.concat(chunks))).on("error", reject);
     registerBrandFonts(doc);
@@ -70,7 +77,7 @@ function campaignSummaryPdf(s, merchant) {
     doc.rect(0, 0, doc.page.width, 92).fill(MAROON);
     y = 26; write("GiN", L, 200, { size: 22, bold: true, color: "#FFFFFF" });
     y = 56; write("Global Invoice Network", L, 250, { size: 9, color: "#F3E4E7" });
-    y = 34; write(s.viaSubscription ? "Campaign summary" : "Payment summary", L, W, { size: 14, bold: true, color: "#FFFFFF", align: "right" });
+    y = 34; write("Order summary", L, W, { size: 14, bold: true, color: "#FFFFFF", align: "right" });
     y = 114;
 
     const day = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
@@ -89,11 +96,17 @@ function campaignSummaryPdf(s, merchant) {
       y += write(String(v || ""), L + 120, W - 120, { bold: true, color: last ? BURNT : MAROON }) + 5;
     }
     y += 12;
+    write(s.lines.length ? `Campaigns in this order (${s.lines.length})` : "Campaigns", L, W, { size: 12, bold: true });
+    y += 22;
+    if (!s.lines.length) y += write("You haven't launched any yet. Download this summary again later to see every campaign you launch with this subscription.", L, W) + 14;
 
+    const shortDay = (at, timeZone) => new Date(at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone });
     const cols = [[0, 0.56], [0.58, 0.42]];
     s.lines.forEach((l) => {
       const offer = `${l.discountPct}% off, up to ${money(l.capAmount)} a bill` + (l.minBill ? `, on bills over ${money(l.minBill)}` : "") +
-        (l.validUntil ? `. Until ${new Date(l.validUntil + "T12:00:00Z").toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })}.` : ".");
+        "." + (l.weeks && !l.endsWithSubscription ? ` Runs for ${l.weeks} ${l.weeks === 1 ? "week" : "weeks"}.` : "") +
+        (l.validUntil ? ` Until ${shortDay(l.validUntil + "T12:00:00Z", "UTC")}${l.endsWithSubscription ? ", when your subscription ends" : ""}.` : "") +
+        (l.message ? `\nMessage: ${l.message}` : "");
       const head = height(l.name, W - 110, 10.5, true) + height(offer, W - 24, 9) + 28;
       room(head + 60);
       const top = y;
@@ -116,15 +129,15 @@ function campaignSummaryPdf(s, merchant) {
       }
       room(24);
       rule(); y += 6;
-      const went = l.sent == null ? "Offers are being sent." : `Sent to ${l.sent.toLocaleString("en-US")} ${l.sent === 1 ? "customer" : "customers"}.`;
-      y += write(`${went} Code ${l.code}`, L + 12, W - 24, { size: 9, color: MUTED }) + 18;
+      const went = l.waiting ? "Not launched yet." : (l.launchedAtMs ? `Launched ${shortDay(l.launchedAtMs, merchantTimeZone(merchant))}. ` : "") + (l.sent == null ? "Offers are being sent." : `Sent to ${l.sent.toLocaleString("en-US")} ${l.sent === 1 ? "customer" : "customers"}.`) + ` Code ${l.code}`;
+      y += write(went, L + 12, W - 24, { size: 9, color: MUTED }) + 18;
     });
 
     room(60);
     rule(); y += 10;
     write(s.viaSubscription ? "Total" : "Total paid", L + 12, 200, { size: 12, bold: true });
     y += write(paid, L, W - 12, { size: 12, bold: true, align: "right" }) + 16;
-    write((s.viaSubscription ? "This is a summary of your campaign, not a tax invoice." : "This is a summary of your payment, not a tax invoice.") + (s.termsVersion ? ` You agreed to the GiN Campaign Terms dated ${s.termsVersion}.` : "") +
+    write("This is a summary of your order, not a tax invoice." + (s.termsVersion ? ` You agreed to the GiN Campaign Terms dated ${s.termsVersion}.` : "") +
       " Avyaya Solutions Corporation, Whitby, Ontario, Canada. Questions: avyayasolutionscorporation@gmail.com", L, W, { size: 8, color: MUTED });
     doc.end();
   });

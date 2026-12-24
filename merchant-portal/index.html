@@ -309,6 +309,7 @@
   .sub-band[hidden] { display: none; }
   .sub-band b { display: block; font: 700 15.5px "Sora", sans-serif; }
   .sub-band button { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 11px; background: var(--navy); color: #fff; font: 700 14px "Inter", sans-serif; cursor: pointer; }
+  .sub-band .ct-link { flex-basis: 100%; min-height: 0; padding: 0; background: none; color: var(--teal-dark); text-align: left; }
   .sub-band button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
   .sub-pick { display: block; margin: 0 0 18px; font: 600 14px "Inter", sans-serif; }
   .sub-pick select { display: block; width: 100%; height: 50px; margin-top: 7px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--card); color: var(--navy); font: 600 16px "Inter", sans-serif; }
@@ -627,7 +628,7 @@
   <div class="chooser-card">
     <h2 id="choose-title"></h2>
     <p class="sub" id="choose-sub"></p>
-    <div class="sub-band" id="sub-band" hidden><span id="sub-band-text"></span><button type="button" data-sub-open></button></div>
+    <div class="sub-band" id="sub-band" hidden><span id="sub-band-text"></span><button type="button" data-sub-open></button><button type="button" class="ct-link" id="sub-order">Download order summary (PDF)</button></div>
     <div class="chooser-grid" id="choose-grid" hidden>
       <button class="chooser-btn" id="choose-sub-btn" type="button" data-sub-open>
         <span class="chooser-title">Subscription</span>
@@ -640,6 +641,7 @@
         <span class="chooser-desc" id="choose-pay-desc"></span>
       </button>
     </div>
+    <div class="pb-msg" id="choose-msg" role="alert" style="margin-top:14px"></div>
   </div>
 </div>
 
@@ -701,6 +703,7 @@
   <label class="sub-pick">How long?<select id="sub-periods"></select></label>
   <ul class="sub-list">
     <li id="sub-dates"></li>
+    <li id="sub-cart"></li>
     <li>Run as many campaigns as you want, from all the ready-made ones.</li>
     <li>A campaign that would run longer stops on the day your subscription ends.</li>
     <li>It doesn't renew by itself, so you won't be charged again unless you extend it.</li>
@@ -722,7 +725,7 @@
   <dl class="ct-facts" id="paid-facts"></dl>
   <div id="paid-lines"></div>
   <div class="ct-total"><span id="paid-total-label">Total paid</span><span id="paid-total"></span></div>
-  <button class="ct-pay" id="paid-download" type="button">Download summary (PDF)</button>
+  <button class="ct-pay" id="paid-download" type="button">Download order summary (PDF)</button>
   <button class="ct-pay ct-second" id="paid-done" type="button">Done</button>
   <div class="pb-msg" id="paid-msg" role="alert"></div>
 </main>
@@ -1180,6 +1183,9 @@
     $("sub-terms-ok").checked = false;
     subProblem("");
     subTotal();
+    const n = subCart().length;
+    $("sub-cart").hidden = !n;
+    $("sub-cart").textContent = "Your cart stays as it is. You can launch the " + (n === 1 ? "campaign" : n + " campaigns") + " in it after you pay.";
     $(subFrom).hidden = true;
     $("sub-wrap").hidden = false;
     $("sub-title").focus({ preventScroll: true });
@@ -1190,6 +1196,16 @@
     $("sub-dates").textContent = subOn() ? "Adds " + sub.days * n + " days to your subscription, so it runs until " + end + "." : "Starts when you pay and runs until " + end + ".";
     $("sub-total").textContent = "$" + (sub.price * n).toLocaleString() + " CAD";
     $("sub-hint").textContent = "One payment for the whole " + sub.days * n + " days.";
+  }
+  /** The campaigns in the cart, ready for the server. Empty if there's no cart. */
+  function subCart() {
+    if (pbCat !== merchant.category || !$("pb-grid").children.length) { // the campaigns haven't been opened yet
+      pbUseSet(merchant.category);
+      pbCountry = merchant.country || "India";
+      pbRender();
+    }
+    return pbInCart().map((p) => pbBuild(p, $("pb-" + p.id))).filter(Boolean)
+      .map((l) => ({ name: l.name, validUntil: l.validUntil, weeks: l.weeks, tier: planTier(l.t), criteria: planCriteria(l.selectedCriteria) }));
   }
   function subProblem(text, terms) {
     $("sub-msg").textContent = text;
@@ -1208,7 +1224,7 @@
       const res = await fetch("https://us-central1-letsgetdirty.cloudfunctions.net/createSubscriptionCheckout", {
         method: "POST",
         headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ periods: Number($("sub-periods").value), termsVersion: CAMPAIGN_TERMS_VERSION, returnUrl: window.location.origin + window.location.pathname }),
+        body: JSON.stringify({ periods: Number($("sub-periods").value), termsVersion: CAMPAIGN_TERMS_VERSION, cart: subCart(), returnUrl: window.location.origin + window.location.pathname }),
       });
       const json = await res.json();
       if (!res.ok || !json.url) throw Object.assign(new Error(json.error || "Could not start checkout."), { forMerchant: res.status === 422 && json.error });
@@ -2148,6 +2164,11 @@
   // no path to create a "paid" campaign without an actual payment. Finding
   // shoppers and sending the offers also happen on the server, so they don't
   // depend on this page staying open.
+  const planCriteria = (list) => list.map((c) => ({
+    code: c.criterion.code, label: c.label, short: c.short, value: String(c.value), discountPct: c.discountPct, capAmount: c.capAmount,
+  }));
+  const planTier = (x) => ({ key: x.key, label: x.label, offerText: x.offerText, minBill: x.minBill });
+
   async function startStripeCheckout(msg) {
     const mode = pendingLaunch.mode;
     const { selectedCriteria } = pendingLaunch;
@@ -2254,10 +2275,6 @@
       }, campaignDoc);
 
       // What the server needs to find the shoppers and write the offers.
-      const planCriteria = (list) => list.map((c) => ({
-        code: c.criterion.code, label: c.label, short: c.short, value: String(c.value), discountPct: c.discountPct, capAmount: c.capAmount,
-      }));
-      const planTier = (x) => ({ key: x.key, label: x.label, offerText: x.offerText, minBill: x.minBill });
       campaign.plan = {
         mode,
         tierKey: tierForOffers.key,
@@ -2511,7 +2528,7 @@
     const plan = order.subscription;
     $("paid-title").textContent = plan ? "You're subscribed. Thank you!" : order.viaSubscription ? "Your campaign summary" : "Payment received. Thank you!";
     $("paid-total-label").textContent = order.viaSubscription ? "Total" : "Total paid";
-    $("paid-done").textContent = plan ? "Start a campaign" : "Done";
+    $("paid-done").textContent = !plan ? "Done" : order.lines.some((l) => l.waiting) ? "Launch your campaigns" : "Start a campaign";
     const sent = order.lines.reduce((n, l) => n + (l.sent || 0), 0);
     const unused = order.lines.flatMap((l) => l.unsupported).filter((x, i, all) => all.indexOf(x) === i);
     $("paid-status").textContent = plan ? "Run as many campaigns as you want until " + subDay(plan.endsOn) + "." : order.status !== "sent" ? "Sending your offers now. This can take a minute."
@@ -2522,8 +2539,8 @@
       ...(plan ? [["Subscription", plan.days + " days"], ["Runs until", subDay(plan.endsOn)]] : []),
       [order.viaSubscription ? "Launched on" : "Paid on", new Date(order.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })]]
       .map((x) => "<dt>" + x[0] + "</dt><dd>" + escapeHtml(x[1]) + "</dd>").join("");
-    $("paid-lines").innerHTML = plan ? "" : campaignTable(order.lines.map((l) => Object.assign({}, l, {
-      result: l.sent == null ? "" : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
+    $("paid-lines").innerHTML = !order.lines.length ? "" : campaignTable(order.lines.map((l) => Object.assign({}, l, {
+      result: l.waiting ? "Not launched yet" : l.sent == null ? "" : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
     })), order.symbol);
     $("paid-total").textContent = total;
     if (!first) return;
@@ -2542,35 +2559,39 @@
       openPlaybook(merchant, merchant.category);
       if (pbInCart().length) pbReview(); // the cart they had before subscribing
     };
-    $("paid-download").onclick = async () => {
-      const btn = $("paid-download"), was = btn.textContent;
-      btn.disabled = true;
-      btn.textContent = "Preparing…";
-      $("paid-msg").textContent = "";
-      try {
-        const res = await fetch(DOWNLOAD_SUMMARY_URL, {
-          method: "POST",
-          headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId }),
-        });
-        if (!res.ok) throw new Error("status " + res.status);
-        const url = URL.createObjectURL(await res.blob());
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = (order.viaSubscription ? "GiN-campaign-summary-" : "GiN-payment-summary-") + order.reference + ".pdf";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 4000);
-      } catch (e) {
-        console.error("Summary download failed:", e);
-        $("paid-msg").textContent = "Couldn't download your summary. Please try again.";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = was;
-      }
-    };
+    $("paid-download").onclick = () => downloadOrder(sessionId, $("paid-download"), (text) => { $("paid-msg").textContent = text; });
   }
+
+  /** The order as a PDF. "current" is the running subscription, with every campaign launched so far. */
+  async function downloadOrder(sessionId, btn, say) {
+    const was = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Preparing…";
+    say("");
+    try {
+      const res = await fetch(DOWNLOAD_SUMMARY_URL, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      });
+      if (!res.ok) throw new Error("status " + res.status);
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "GiN-order-summary.pdf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (e) {
+      console.error("Summary download failed:", e);
+      say("Couldn't download your order summary. Please try again.");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = was;
+    }
+  }
+  $("sub-order").addEventListener("click", () => downloadOrder("current", $("sub-order"), (text) => { $("choose-msg").textContent = text; }));
 
   /** Campaigns and their parameters as a table: the cart review and the payment summary.
    *  line = { id?, name, discountPct, capAmount, minBill, weeks?, validUntil, price, criteria: [{ label, value }], result? } */

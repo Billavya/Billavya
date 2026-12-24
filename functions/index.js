@@ -1683,10 +1683,12 @@ async function currentSubscription(merchantDoc) {
 /** `session` must come from Stripe itself. Safe to call more than once. Returns the payment, or null if unpaid. */
 async function activateSubscription(session) {
   if (session.payment_status !== "paid") return null;
-  const { email, periods, termsVersion, agreedAtMs } = session.metadata;
+  const { email, periods, termsVersion, agreedAtMs, cartId } = session.metadata;
   const ref = db.collection("subscriptions").doc(session.id);
   const merchantDoc = (await db.collection("merchants").where("email", "==", email).limit(1).get()).docs[0].data();
-  return db.runTransaction(async (tx) => {
+  const cartRef = cartId ? db.collection("subscriptionCarts").doc(cartId) : null;
+  const cart = cartRef && (await cartRef.get()).data();
+  const payment = await db.runTransaction(async (tx) => {
     const [paid, state] = [await tx.get(ref), await tx.get(subscriptionRef(email))];
     if (paid.exists) return paid.data();
     const now = Date.now(), before = state.data();
@@ -1695,11 +1697,29 @@ async function activateSubscription(session) {
     const payment = {
       merchantEmail: email, businessName: merchantDoc.businessName, country: merchantDoc.country, periods: Number(periods),
       ...when, terms, createdAtMs: now, stripeSessionId: session.id, amountPaidSmallestUnit: session.amount_total,
+      ...(cart && { chosen: cart.lines }),
     };
     tx.set(ref, payment);
     tx.set(subscriptionRef(email), { merchantEmail: email, endsAtMs: when.endsAtMs, endsOn: when.endsOn, terms });
     return payment;
   });
+  if (cart) await cartRef.delete().catch((e) => console.error("Could not clear subscription cart", cartId, e));
+  return payment;
+}
+
+/** A subscription payment with every campaign launched during the days it paid for. */
+async function subscriptionOrder(payment) {
+  const snap = await db.collection("campaigns").where("merchantEmail", "==", payment.merchantEmail).get();
+  const orders = snap.docs.map((d) => d.data())
+    .filter((o) => o.viaSubscription && Array.isArray(o.lines) && o.createdAtMs >= payment.startsAtMs && o.createdAtMs <= payment.endsAtMs)
+    .sort((a, b) => a.createdAtMs - b.createdAtMs);
+  return subscriptionSummary(payment, orders);
+}
+
+/** The payment that covers today, or undefined. */
+async function runningPayment(merchantDoc) {
+  const snap = await db.collection("subscriptions").where("merchantEmail", "==", merchantDoc.email).get(), now = Date.now();
+  return snap.docs.map((d) => d.data()).find((p) => p.startsAtMs <= now && now < p.endsAtMs);
 }
 
 exports.subscriptionStatus = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
@@ -1723,13 +1743,20 @@ exports.createSubscriptionCheckout = onRequest({ cors: true, invoker: "public", 
   if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
   const merchantDoc = await authenticateMerchant(req, res);
   if (!merchantDoc) return;
-  const { periods, termsVersion, returnUrl } = req.body || {};
+  const { periods, termsVersion, returnUrl, cart } = req.body || {};
   const price = subscription.PRICE[merchantDoc.country];
   if (!price || !["Food", "Groceries"].includes(merchantDoc.category)) return badRequest(res, 422, "Subscriptions aren't available for your business yet.");
   if (!Number.isInteger(periods) || periods < 1 || periods > subscription.MAX_PERIODS) return badRequest(res, 422, "Please choose how long to subscribe for.");
   if (!TERMS_VERSION_RE.test(termsVersion)) return badRequest(res, 422, "Please agree to the GiN Campaign Terms before you pay.");
   if (!returnUrl || typeof returnUrl !== "string") return badRequest(res, 422, "returnUrl is required.");
   try {
+    // The campaigns in their cart, for the order summary only: nothing launches
+    // from here, so a cart that can't be read never stops the purchase.
+    let cartId = "";
+    if (Array.isArray(cart) && cart.length) {
+      const { plan } = readPlan({ mode: "cart", lines: cart.map((l) => ({ ...l, code: "AVY-AAA-AAA-1-01-01" })) }, merchantDoc, Date.now());
+      if (plan) cartId = (await db.collection("subscriptionCarts").add({ lines: orderLines(plan).map(({ code, validUntil, ...l }) => l), createdAtMs: Date.now() })).id;
+    }
     const session = await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.create({
       mode: "payment",
       customer_email: merchantDoc.email,
@@ -1742,7 +1769,7 @@ exports.createSubscriptionCheckout = onRequest({ cors: true, invoker: "public", 
         },
         quantity: periods,
       }],
-      metadata: { kind: "subscription", email: merchantDoc.email, periods: String(periods), termsVersion, agreedAtMs: String(Date.now()) },
+      metadata: { kind: "subscription", email: merchantDoc.email, periods: String(periods), termsVersion, agreedAtMs: String(Date.now()), cartId },
     });
     return res.status(200).json({ success: true, url: session.url });
   } catch (e) {
@@ -1826,7 +1853,7 @@ exports.campaignResult = onRequest(
         if (session.metadata && session.metadata.kind === "subscription") {
           const payment = session.metadata.email === merchantDoc.email && (await activateSubscription(session));
           if (!payment) return badRequest(res, 404, NOT_FOUND);
-          return res.status(200).json({ success: true, status: "sent", summary: subscriptionSummary(payment) });
+          return res.status(200).json({ success: true, status: "sent", summary: await subscriptionOrder(payment) });
         }
         const pendingId = session.metadata && session.metadata.pendingCampaignId;
         if (!record) {
@@ -1854,21 +1881,21 @@ async function ownOrder(sessionId, merchantDoc) {
   return order && order.merchantEmail === merchantDoc.email ? order : null;
 }
 
-/** The same summary as a PDF. */
+/** The same summary as a PDF. `sessionId` "current" means the subscription running today. */
 exports.downloadCampaignSummary = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
   if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
   const merchantDoc = await authenticateMerchant(req, res);
   if (!merchantDoc) return;
   const sessionId = String((req.body && req.body.sessionId) || "");
-  if (!ORDER_ID_RE.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
+  if (sessionId !== "current" && !ORDER_ID_RE.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
   try {
-    const payment = (await db.collection("subscriptions").doc(sessionId).get()).data();
-    const summary = payment && payment.merchantEmail === merchantDoc.email ? subscriptionSummary(payment)
-      : campaignSummary(await ownOrder(sessionId, merchantDoc));
+    const payment = sessionId === "current" ? await runningPayment(merchantDoc) : (await db.collection("subscriptions").doc(sessionId).get()).data();
+    const summary = payment && payment.merchantEmail === merchantDoc.email ? await subscriptionOrder(payment)
+      : sessionId === "current" ? null : campaignSummary(await ownOrder(sessionId, merchantDoc));
     if (!summary) return badRequest(res, 404, "We couldn't find that payment.");
     const pdf = await campaignSummaryPdf(summary, merchantDoc);
     res.set("Content-Type", "application/pdf");
-    res.set("Content-Disposition", `attachment; filename="GiN-payment-summary.pdf"`);
+    res.set("Content-Disposition", `attachment; filename="GiN-order-summary.pdf"`);
     return res.status(200).send(pdf);
   } catch (e) {
     console.error("downloadCampaignSummary failed", sessionId, e);
