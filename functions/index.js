@@ -84,7 +84,8 @@ const {
   passwordProblem: merchantPasswordProblem,
 } = require("./merchantAuth");
 const { planAttempt: planSignInAttempt, waitMessage: signInWaitMessage } = require("./signInThrottle");
-const { readPlan, pricedCount, chooseAudience, buildOffer } = require("./campaignAudience");
+const { readPlan, pricedCount, chooseAudience, buildOffer, merchantTimeZone } = require("./campaignAudience");
+const { merchantHistory } = require("./merchantHistory");
 const { orderLines, campaignSummary, subscriptionSummary, campaignSummaryPdf } = require("./campaignSummary");
 const subscription = require("./subscription");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
@@ -1907,6 +1908,21 @@ exports.campaignResult = onRequest(
     }
   }
 );
+
+/** A merchant's own campaigns and payments, newest first. */
+exports.merchantOrders = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  try {
+    const mine = async (name) => (await db.collection(name).where("merchantEmail", "==", merchantDoc.email).get()).docs.map((d) => ({ id: d.id, data: d.data() }));
+    const [orders, payments] = await Promise.all([mine("campaigns"), mine("subscriptions")]);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: merchantTimeZone(merchantDoc) });
+    return res.status(200).json({ success: true, ...merchantHistory(orders, payments, today) });
+  } catch (e) {
+    console.error("merchantOrders failed", e);
+    return badRequest(res, 500, "Couldn't load your orders.");
+  }
+});
 
 /** One of this merchant's own paid orders, or null. */
 async function ownOrder(sessionId, merchantDoc) {

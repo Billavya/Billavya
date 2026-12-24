@@ -7,7 +7,7 @@ const { campaignSummary, orderLines } = require("./campaignSummary");
 const { DAYS } = require("./subscription");
 
 const TABLE = "Campaign table";
-const STATUS = { sending: "Sending", sent: "Sent", failed: "Failed, will be retried", submitted: "Received, set up by hand" };
+const STATUS = { sending: "Sending", sent: "Sent", failed: "Failed, will be retried", submitted: "Received, set up by hand", paid: "Paid, no record of offers sent" };
 const ALREADY_EXISTS = 6;
 
 const date = (ms) => (ms ? new Date(ms) : null);
@@ -112,3 +112,4 @@ module.exports = (db) => {
   return { saveCheckout, saveCampaign, saveSubscription, fillFromOrders };
 };
 module.exports.TABLE = TABLE;
+module.exports.campaignRows = campaignRows;

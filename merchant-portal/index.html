@@ -46,6 +46,42 @@
     .header-right { margin-left: 0; width: 100%; }
     .signout-btn { margin-left: auto; white-space: nowrap; }
   }
+  a.brand { text-decoration: none; border-radius: 6px; }
+  a.brand:focus-visible, .signout-btn:focus-visible, .page-nav button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  /* Back and Home, in the same place on every screen */
+  .page-nav { max-width: 1400px; margin: 0 auto; padding: 12px 24px 0; display: flex; gap: 10px; }
+  .page-nav button { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--navy); border-radius: 11px; background: var(--card); color: var(--navy); font: 700 14px "Inter", sans-serif; cursor: pointer; }
+  .page-nav button:hover:enabled { background: var(--teal-tint); }
+  .page-nav button:disabled { border-color: var(--line); background: none; color: var(--muted2); cursor: default; }
+  /* Active campaigns on the main page, and the history screen */
+  .hs-active { margin-bottom: 36px; }
+  .hs-active h2, .hs-title { margin: 0 0 12px; font: 700 20px "Sora", sans-serif; }
+  .hs-list { display: grid; gap: 10px; }
+  .hs-row { padding: 15px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font-size: 14px; line-height: 1.5; text-align: left; }
+  .hs-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .hs-top b { flex: 1 1 200px; font: 700 15.5px "Sora", sans-serif; overflow-wrap: anywhere; }
+  .hs-state { padding: 3px 10px; border-radius: 999px; background: var(--app-bg); color: var(--muted); font: 700 12px "Inter", sans-serif; }
+  .hs-state.Active { background: #E7F3EA; color: #1E6B3A; }
+  .hs-state.Sending { background: var(--teal-tint); color: var(--teal-dark); }
+  .hs-row p { margin: 5px 0 0; overflow-wrap: anywhere; }
+  .hs-row .hs-dim { color: var(--muted); font-size: 13px; }
+  .hs-row .ct-link { margin-top: 4px; }
+  .hs-empty { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+  .hs-links { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .hs-links button { min-height: 48px; border: 1.5px solid var(--navy); border-radius: 12px; background: var(--card); color: var(--navy); font: 700 14.5px "Inter", sans-serif; cursor: pointer; }
+  .hs-links button:hover { background: var(--teal-tint); }
+  .chooser-wrap .hs-links button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  .hs-tabs { display: flex; gap: 8px; margin: 0 0 16px; }
+  .hs-tabs button { flex: 1; min-height: 46px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--card); color: var(--navy); font: 700 14.5px "Inter", sans-serif; cursor: pointer; }
+  .hs-tabs button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
+  .hs-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .hs-filters label { font: 600 13px "Inter", sans-serif; color: var(--muted); }
+  .hs-filters input, .hs-filters select { display: block; width: 100%; height: 44px; margin-top: 5px; padding: 0 11px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--card); color: var(--navy); font: 600 16px "Inter", sans-serif; }
+  .hs-filters select { -webkit-appearance: none; appearance: none; padding-right: 28px; background-repeat: no-repeat; background-position: right 10px center; background-size: 12px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%234A1620' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E"); }
+  .hs-count { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; min-height: 36px; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+  .hs-count .ct-link { margin: 0; }
+  @media (max-width: 480px) { .hs-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .hs-filters label:first-child { grid-column: 1 / -1; } .hs-filters input, .hs-filters select { min-width: 0; } }
+  @media (max-width: 420px) { .hs-links { grid-template-columns: 1fr; gap: 10px; } }
 
   /* ---- auth page ---- */
   .auth-wrap { max-width: 560px; margin: 0 auto; padding: 40px 20px 60px; }
@@ -277,7 +313,6 @@
   /* Cart review, and the summary after payment */
   .ct-wrap { max-width: 860px; }
   .ct-wrap h1:focus { outline: none; }
-  .ct-back { min-height: 44px; margin-bottom: 14px; padding: 0 16px 0 12px; border: 1.5px solid var(--navy); border-radius: 11px; background: var(--card); color: var(--navy); font: 700 14px "Inter", sans-serif; cursor: pointer; }
   .ct-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; font-size: 14px; line-height: 1.45; }
   .ct-table thead th { padding: 11px 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); text-align: left; }
   .ct-table tbody th { padding: 14px 18px; background: var(--app-bg); border-top: 1px solid var(--line); text-align: left; font-weight: 400; }
@@ -523,16 +558,21 @@
 
 <header class="site-header">
   <div class="site-header-in">
-    <div class="brand">
+    <a class="brand" id="brand-home" href="./" aria-label="GiN for Merchants, home">
       <img class="brand-mark" src="../shared/gin-wordmark.svg?v=7" width="106" height="56" alt="GiN" />
       <span class="brand-name">for Merchants</span>
-    </div>
+    </a>
     <div class="header-right" id="header-signed-in" hidden>
       Signed in as <b id="hdr-biz"></b> <span class="cat-badge" id="hdr-cat"></span>
       <button class="signout-btn" id="signout-btn">Sign out</button>
     </div>
   </div>
 </header>
+
+<nav class="page-nav" aria-label="Page">
+  <button type="button" id="nav-back">&larr; Back</button>
+  <button type="button" id="nav-home">Home</button>
+</nav>
 
 <!-- ===== AUTH ===== -->
 <div class="auth-wrap" id="auth-wrap">
@@ -627,6 +667,10 @@
 
 <!-- ===== SUBSCRIPTION OR PAY PER USE (shown right after sign-in) ===== -->
 <div class="chooser-wrap" id="chooser-wrap" hidden>
+  <section class="hs-active" id="hs-active" aria-labelledby="hs-active-title">
+    <h2 id="hs-active-title">Active campaigns</h2>
+    <div class="hs-list" id="hs-active-list"></div>
+  </section>
   <div class="chooser-card">
     <h2 id="choose-title"></h2>
     <p class="sub" id="choose-sub"></p>
@@ -645,11 +689,36 @@
     </div>
     <div class="pb-msg" id="choose-msg" role="alert" style="margin-top:14px"></div>
   </div>
+  <div class="hs-links">
+    <button type="button" data-hs-open="campaigns">Previous campaigns</button>
+    <button type="button" data-hs-open="payments">Payment history</button>
+  </div>
 </div>
+
+<!-- ===== CAMPAIGN AND PAYMENT HISTORY ===== -->
+<main class="pb-wrap ct-wrap" id="orders-wrap" hidden>
+  <h1 id="hs-title" tabindex="-1"></h1>
+  <div class="hs-tabs" role="group" aria-label="What to show">
+    <button type="button" data-hs-open="campaigns">Campaigns</button>
+    <button type="button" data-hs-open="payments">Payments</button>
+  </div>
+  <form class="hs-filters" id="hs-filters">
+    <label>Search<input id="hs-search" type="search" placeholder="Name or code" autocomplete="off" /></label>
+    <label id="hs-state-box">Status<select id="hs-state"></select></label>
+    <label>Paid by<select id="hs-method"><option value="">All</option><option>Subscription</option><option>Pay per use</option></select></label>
+    <label>Date<select id="hs-date"><option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="year">This year</option><option value="pick">Choose dates</option></select></label>
+    <label id="hs-from-box">From<input id="hs-from" type="date" /></label>
+    <label id="hs-to-box">To<input id="hs-to" type="date" /></label>
+    <label>Sort<select id="hs-sort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="high">Highest amount</option><option value="low">Lowest amount</option></select></label>
+  </form>
+  <div class="hs-count"><span id="hs-count" role="status"></span><button type="button" class="ct-link" id="hs-clear">Clear filters</button></div>
+  <div class="hs-list" id="hs-list"></div>
+  <button class="ct-pay ct-second" id="hs-more" type="button">Show more</button>
+  <div class="pb-msg" id="hs-msg" role="alert"></div>
+</main>
 
 <!-- ===== READY-MADE GROCERY CAMPAIGNS ===== -->
 <main class="pb-wrap" id="playbook-wrap" hidden>
-  <div class="back-row"><button class="back-link" id="back-to-chooser-pb" type="button">&larr; <span id="pb-back-label">Go back</span></button></div>
   <h1 id="pb-title"></h1>
   <p class="pb-lead" id="pb-lead"></p>
   <p class="pb-viewonly" id="pb-viewonly" hidden></p>
@@ -682,7 +751,6 @@
 
 <!-- ===== CART REVIEW ===== -->
 <main class="pb-wrap ct-wrap" id="cart-wrap" hidden>
-  <button class="ct-back" id="ct-back" type="button">&larr; Go back</button>
   <h1 id="ct-title" tabindex="-1">Review your cart</h1>
   <p class="pb-lead">Check each parameter first. Offers can't be changed once they've gone out.</p>
   <div id="ct-lines"></div>
@@ -699,7 +767,6 @@
 
 <!-- ===== SUBSCRIPTION ===== -->
 <main class="pb-wrap ct-wrap" id="sub-wrap" hidden>
-  <button class="ct-back" id="sub-back" type="button">&larr; Go back</button>
   <h1 id="sub-title" tabindex="-1"></h1>
   <p class="pb-lead" id="sub-lead"></p>
   <label class="sub-pick">How long?<select id="sub-periods"></select></label>
@@ -1132,6 +1199,7 @@
   const MERCHANT_SESSION_KEY = "avyaya_merchant_session";
 
   // ---- Subscription. sub is the server's answer, or null until it arrives.
+  var past = null; // campaigns and payments, see hsLoad
   var sub = null, subReady = Promise.resolve();
   function subOn() { return !!sub && sub.active && sub.endsAtMs > Date.now(); }
   function subDay(iso) { return new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
@@ -1241,7 +1309,6 @@
   }
   function subPayReset() { $("sub-pay").disabled = false; $("sub-pay").textContent = "Continue to payment"; }
   document.querySelectorAll("[data-sub-open]").forEach((b) => b.addEventListener("click", subOpen));
-  $("sub-back").addEventListener("click", () => { $("sub-wrap").hidden = true; $(subFrom).hidden = false; window.scrollTo(0, 0); });
   $("sub-periods").addEventListener("change", subTotal);
   $("sub-terms-ok").addEventListener("change", () => subProblem(""));
   $("sub-pay").addEventListener("click", subPay);
@@ -1270,6 +1337,9 @@
       $("choose-grid").hidden = $("sub-band").hidden = true; // until subLoad knows which choices to show
       $("chooser-wrap").hidden = false;
       subLoad();
+      past = null;
+      hsClear();
+      hsLoad();
       if (pbResume) { pbResume = false; openPlaybook(m, pbCat); pbReview(); } // signed in from the cart
     } else {
       $("builder-wrap").hidden = true;
@@ -1290,6 +1360,41 @@
       return at > 0 && Date.now() - at < 30 * 60 * 1000;
     } catch (e) { return false; }
   }
+  // Home: the first screen after sign-in, or the sign-in form. The cart is kept.
+  const SCREENS = ["orders-wrap", "chooser-wrap", "playbook-wrap", "cart-wrap", "sub-wrap", "paid-wrap", "overview-wrap", "tierpick-wrap", "builder-wrap", "builder-wrap-simple"];
+  function goHome() {
+    for (const id of SCREENS) $(id).hidden = true;
+    if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
+    if (merchant) $(PB_SETS[merchant.category] ? "chooser-wrap" : "no-tools-wrap").hidden = false;
+    else { $("auth-wrap").hidden = false; showTab("signin"); }
+    window.scrollTo(0, 0);
+  }
+  /** What Back does on the screen showing now, or null on a first screen. */
+  function backStep() {
+    const on = (id) => !$(id).hidden, swap = (from, to) => { $(from).hidden = true; $(to).hidden = false; window.scrollTo(0, 0); };
+    if (on("cart-wrap")) return pbBack;
+    if (on("sub-wrap")) return () => swap("sub-wrap", subFrom);
+    if (on("playbook-wrap")) return () => swap("playbook-wrap", merchant ? "chooser-wrap" : "auth-wrap");
+    if (on("auth-wrap")) {
+      if ($("pane-signin").hidden) return () => { showTab("signin"); window.scrollTo(0, 0); };
+      return pbResume ? () => { pbResume = false; swap("auth-wrap", "cart-wrap"); } : null; // came from the cart to sign in
+    }
+    return on("chooser-wrap") || on("no-tools-wrap") ? null : goHome;
+  }
+  function navShow() {
+    const back = backStep(), home = !$("chooser-wrap").hidden || !$("no-tools-wrap").hidden || (!$("auth-wrap").hidden && !$("pane-signin").hidden);
+    $("nav-back").disabled = !back;
+    $("nav-home").disabled = home;
+  }
+  const navWatch = new MutationObserver(navShow);
+  for (const id of [...SCREENS, "auth-wrap", "no-tools-wrap", "pane-signin"]) navWatch.observe($(id), { attributes: true, attributeFilter: ["hidden"] });
+  $("nav-back").addEventListener("click", () => { const step = backStep(); if (step) step(); });
+  $("nav-home").addEventListener("click", goHome);
+  $("brand-home").addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return; // open in a new tab as usual
+    e.preventDefault(); // a real page load would sign them out
+    goHome();
+  });
   $("signout-btn").addEventListener("click", () => { pbForgetCart(); endSession(); });
   function endSession() {
     authEnding = import("https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js")
@@ -1299,8 +1404,9 @@
     try { sessionStorage.removeItem(MERCHANT_SESSION_KEY); } catch (e) {}
     $("header-signed-in").hidden = true;
     $("playbook-wrap").hidden = true;
-    $("cart-wrap").hidden = $("paid-wrap").hidden = $("sub-wrap").hidden = $("sub-band").hidden = true;
-    sub = lastTry = null;
+    $("cart-wrap").hidden = $("paid-wrap").hidden = $("sub-wrap").hidden = $("orders-wrap").hidden = $("sub-band").hidden = true;
+    sub = lastTry = past = null;
+    hsShow();
     subPayReset();
     if ($("ct-terms").open) $("ct-terms").close();
     $("chooser-wrap").hidden = true;
@@ -2545,6 +2651,7 @@
       result: l.waiting ? "Not launched yet" : l.sent == null ? "" : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
     })), order.symbol);
     $("paid-total").textContent = total;
+    hsLoad(); // the main page and the history now include this order
     if (!first) return;
     if (plan || order.viaSubscription) subLoad(); // prices, or the parameters used so far, have changed
 
@@ -2593,6 +2700,111 @@
       btn.textContent = was;
     }
   }
+  // ---- Campaign and payment history. past is the server's answer, null until it arrives, or "failed".
+  var HS_PAGE = 20;
+  var hsTab = "campaigns", hsLimit = 20;
+  async function hsLoad() {
+    const who = merchant;
+    if (past === "failed") past = null;
+    hsShow();
+    const got = await fetch("https://us-central1-letsgetdirty.cloudfunctions.net/merchantOrders", { headers: { Authorization: "Bearer " + who.apiKey }, signal: AbortSignal.timeout(20000) })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (merchant !== who) return; // signed out while waiting
+    past = got || past || "failed"; // a failed refresh keeps what was there
+    hsShow();
+  }
+  function hsMoney(n) { return currencySymbol(merchant.country || "India") + Number(n).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 }); }
+  function hsDate(ms) { return ms ? new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""; }
+  function hsPdf(r) { return r.summary ? '<button type="button" class="ct-link" data-hs-pdf="' + escapeHtml(r.orderId) + '" aria-label="Download order summary ' + escapeHtml(r.reference) + '">Download order summary (PDF)</button>' : ""; }
+  function hsCampaign(c, full) {
+    const offer = c.discountPct == null ? "" : c.discountPct + "% off" + (c.maxOff == null ? "" : ", up to " + hsMoney(c.maxOff) + " a bill") + (c.minimumBill ? ", on bills over " + hsMoney(c.minimumBill) : "");
+    const sent = c.sent == null ? "" : "Sent to " + c.sent.toLocaleString() + (c.sent === 1 ? " customer" : " customers");
+    const until = c.runsUntil ? (c.state === "Ended" ? "Ended " : "Runs until ") + subDay(c.runsUntil) : "";
+    const line = (parts, dim) => { const t = parts.filter(Boolean).join(" · "); return t ? "<p" + (dim ? ' class="hs-dim"' : "") + ">" + escapeHtml(t) + "</p>" : ""; };
+    return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(c.name) + '</b><span class="hs-state ' + c.state + '">' + c.state + "</span></div>" +
+      line([offer, until, sent]) + (full ? line([c.parameters]) : "") +
+      (full ? line(["Ordered " + hsDate(c.at), c.method === "Subscription" ? "Included in your subscription" : c.price == null ? "Pay per use" : hsMoney(c.price), c.code && "Code " + c.code, "Reference " + c.reference], true) + hsPdf(c) : "") + "</article>";
+  }
+  function hsPayment(p) {
+    return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(p.type) + "</b><b style=\"flex:none\">" + hsMoney(p.amount) + "</b></div><p>" + escapeHtml(p.names.join(", ") + (p.endsOn ? ", until " + subDay(p.endsOn) : "")) +
+      '</p><p class="hs-dim">' + escapeHtml("Paid " + hsDate(p.at) + " · Reference " + p.reference) + "</p>" + hsPdf(p) + "</article>";
+  }
+  /** The chosen tab's rows that pass every filter, sorted. */
+  function hsFiltered() {
+    const pay = hsTab === "payments", words = $("hs-search").value.trim().toLowerCase().split(/\s+/).filter(Boolean), date = $("hs-date").value;
+    let from = -Infinity, to = Infinity;
+    if (date === "year") from = new Date(new Date().getFullYear(), 0, 1).getTime();
+    else if (date === "pick") {
+      // Days are the merchant's own, and either order works.
+      const [a, b] = [$("hs-from").value, $("hs-to").value], [x, y] = a && b && a > b ? [b, a] : [a, b];
+      if (x) from = new Date(x + "T00:00:00").getTime();
+      if (y) to = new Date(y + "T23:59:59.999").getTime();
+    } else if (date) { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - date + 1); from = d.getTime(); }
+    const amount = (r) => (pay ? r.amount : r.price) || 0;
+    const sort = { new: (a, b) => b.at - a.at, old: (a, b) => a.at - b.at, high: (a, b) => amount(b) - amount(a) || b.at - a.at, low: (a, b) => amount(a) - amount(b) || b.at - a.at }[$("hs-sort").value];
+    return past[hsTab].filter((r) => {
+      const text = [r.name, r.parameters, r.message, r.code, r.reference, r.type, ...(r.names || [])].join(" ").toLowerCase();
+      return r.at >= from && r.at <= to && words.every((w) => text.includes(w)) &&
+        (!$("hs-method").value || (r.method || r.type) === $("hs-method").value) && (pay || !$("hs-state").value || r.state === $("hs-state").value || ($("hs-state").value === "Active" && r.state === "Sending"));
+    }).sort(sort);
+  }
+  function hsShow() {
+    const ready = past && past !== "failed", retry = 'Couldn\'t load your orders. <button type="button" class="ct-link" data-hs-retry>Try again</button>';
+    const note = (html) => '<p class="hs-empty">' + html + "</p>";
+    const active = ready ? past.campaigns.filter((c) => c.state === "Active" || c.state === "Sending") : [];
+    $("hs-active-title").textContent = "Active campaigns" + (active.length ? " (" + active.length + ")" : "");
+    $("hs-active-list").innerHTML = !ready ? note(past ? retry : "Loading…") : !active.length ? note("Nothing is running right now. Campaigns you launch will show here until they end.")
+      : active.slice(0, 3).map((c) => hsCampaign(c)).join("") + (active.length > 3 ? '<button type="button" class="ct-link" data-hs-open="campaigns" data-hs-state="Active">See all active campaigns</button>' : "");
+
+    const pay = hsTab === "payments";
+    $("hs-title").textContent = pay ? "Payment history" : "Your campaigns";
+    document.querySelectorAll(".hs-tabs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.hsOpen === hsTab)));
+    $("hs-state-box").hidden = pay;
+    $("hs-from-box").hidden = $("hs-to-box").hidden = $("hs-date").value !== "pick";
+    $("hs-filters").hidden = !ready || !past[hsTab].length;
+    $("hs-more").hidden = $("hs-clear").hidden = true;
+    $("hs-count").textContent = "";
+    if (!ready) { $("hs-list").innerHTML = note(past ? retry : "Loading…"); return; }
+    // Only the statuses this merchant has.
+    const states = ["Active", "Sending", "Sent", "Ended", "Received"].filter((s) => past.campaigns.some((c) => c.state === s || (s === "Active" && c.state === "Sending"))), was = $("hs-state").value;
+    $("hs-state").innerHTML = '<option value="">All</option>' + states.map((s) => "<option>" + s + "</option>").join("");
+    if (states.includes(was)) $("hs-state").value = was;
+    if (!past[hsTab].length) { $("hs-list").innerHTML = note(pay ? "You haven't made any payments yet." : "You haven't launched any campaigns yet."); return; }
+
+    const rows = hsFiltered();
+    const total = pay && rows.length ? ", " + hsMoney(rows.reduce((n, r) => n + r.amount, 0)) + " in total" : "";
+    $("hs-count").textContent = rows.length + (pay ? (rows.length === 1 ? " payment" : " payments") : rows.length === 1 ? " campaign" : " campaigns") + total;
+    $("hs-clear").hidden = !["hs-search", "hs-state", "hs-method", "hs-date"].some((id) => $(id).value && !(pay && id === "hs-state"));
+    $("hs-list").innerHTML = rows.length ? rows.slice(0, hsLimit).map((r) => (pay ? hsPayment(r) : hsCampaign(r, true))).join("") : note("Nothing matches these filters.");
+    $("hs-more").hidden = rows.length <= hsLimit;
+  }
+  function hsClear() {
+    $("hs-filters").reset();
+    hsLimit = HS_PAGE;
+    hsShow();
+  }
+  document.addEventListener("click", (e) => {
+    const open = e.target.closest("[data-hs-open]"), pdf = e.target.closest("[data-hs-pdf]");
+    if (pdf) downloadOrder(pdf.dataset.hsPdf, pdf, (text) => { $("hs-msg").textContent = text; });
+    if (e.target.closest("[data-hs-retry]")) hsLoad();
+    if (!open || !merchant) return;
+    hsTab = open.dataset.hsOpen;
+    if ($("orders-wrap").hidden) hsClear(); // a fresh visit starts with no filters
+    if (open.dataset.hsState) $("hs-state").value = open.dataset.hsState;
+    $("hs-msg").textContent = "";
+    hsLimit = HS_PAGE;
+    hsShow();
+    if (!$("orders-wrap").hidden) return;
+    $("chooser-wrap").hidden = true;
+    $("orders-wrap").hidden = false;
+    $("hs-title").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  });
+  $("hs-filters").addEventListener("input", () => { hsLimit = HS_PAGE; hsShow(); });
+  $("hs-filters").addEventListener("submit", (e) => e.preventDefault());
+  $("hs-clear").addEventListener("click", () => { hsClear(); $("hs-search").focus(); });
+  $("hs-more").addEventListener("click", () => { hsLimit += HS_PAGE; hsShow(); });
+
   $("sub-order").addEventListener("click", () => downloadOrder("current", $("sub-order"), (text) => { $("choose-msg").textContent = text; }));
 
   /** Campaigns and their parameters as a table: the cart review and the payment summary.
@@ -3198,7 +3410,6 @@
     $("chooser-wrap").hidden = true;
     $("auth-wrap").hidden = true;
     $("playbook-wrap").hidden = false;
-    $("pb-back-label").textContent = m ? "Go back" : "Sign in";
     $("pb-first").innerHTML = PB_FIRST.map(function (f, i) {
       var p = PLAYBOOK.find(function (x) { return x.id === f[0]; });
       return '<li><a href="#pb-' + p.id + '" data-pb-jump="' + p.id + '">' + (i + 1) + ". " + p.name + "</a><p>" + f[1] + "</p></li>";
@@ -3451,10 +3662,6 @@
     };
   }
   $("choose-playbook").addEventListener("click", function () { openPlaybook(merchant, merchant.category); });
-  $("back-to-chooser-pb").addEventListener("click", function () {
-    $("playbook-wrap").hidden = true;
-    $(merchant ? "chooser-wrap" : "auth-wrap").hidden = false;
-  });
   $("playbook-wrap").addEventListener("click", function (e) {
     var chip = e.target.closest("[data-pb-goal]"), jump = e.target.closest("[data-pb-jump]"), use = e.target.closest("[data-pb-use]");
     if (chip) {
@@ -3471,7 +3678,6 @@
     }
   });
   $("pb-bar-open").addEventListener("click", pbReview);
-  $("ct-back").addEventListener("click", pbBack);
   $("ct-pay").addEventListener("click", pbCheckout);
   $("ct-lines").addEventListener("click", function (e) {
     if (e.target.dataset.ctRemove) pbToggleCart(e.target.dataset.ctRemove);

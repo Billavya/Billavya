@@ -131,11 +131,18 @@
   .ruled-card .num{font-family:"IBM Plex Mono",monospace; color:var(--ink); font-weight:600;}
 
   footer{margin-top:72px; padding-top:22px; border-top:1px solid var(--border); color:var(--muted); font-size:12.5px;}
+  .page-nav { display: flex; gap: 10px; margin: 0 0 16px; }
+  .page-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid #4A1620; border-radius: 11px; background: #fff; color: #4A1620; font: 700 14px "Inter", sans-serif; text-decoration: none; }
+  .page-nav a:hover { background: #FFEEDF; }
+  .page-nav a:focus-visible { outline: 3px solid #FF7A1A; outline-offset: 2px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <a class="back" href="./index.html">&larr; Back to merchant portal</a>
+  <nav class="page-nav" aria-label="Page">
+    <a href="./" onclick="if (history.length > 1) { history.back(); return false; }">&larr; Back</a>
+    <a href="./">Home</a>
+  </nav>
   <header class="top">
     <div class="eyebrow">GiN &middot; Campaign Parameters &middot; Restaurants</div>
     <h1>Food category parameters, checked against real orders</h1>

@@ -148,6 +148,10 @@
   .forgot summary:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; border-radius: 6px; }
   .forgot p { margin: 8px 0 0; padding: 14px 16px; border-radius: 12px; background: var(--teal-tint); color: #4A1620; line-height: 1.55; text-align: left; }
   .forgot a { color: var(--teal-dark); font-weight: 700; overflow-wrap: anywhere; }
+  .page-nav { display: flex; gap: 10px; margin: 0 0 16px; }
+  .page-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid #4A1620; border-radius: 11px; background: #fff; color: #4A1620; font: 700 14px "Inter", sans-serif; text-decoration: none; }
+  .page-nav a:hover { background: #FFEEDF; }
+  .page-nav a:focus-visible { outline: 3px solid #FF7A1A; outline-offset: 2px; }
 </style>
 </head>
 <body>
@@ -156,6 +160,10 @@
     <img class="brand-mark" src="../shared/gin-wordmark.svg?v=7" width="106" height="56" alt="GiN" />
     <span class="brand-name">for Merchants · Restaurants</span>
   </div>
+  <nav class="page-nav" aria-label="Page">
+    <a href="../merchant-portal/" onclick="if (history.length > 1) { history.back(); return false; }">&larr; Back</a>
+    <a href="../merchant-portal/">Home</a>
+  </nav>
 
   <div class="auth-wrap" id="auth-wrap">
     <div class="auth-card">
