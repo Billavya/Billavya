@@ -84,6 +84,7 @@ const {
 } = require("./merchantAuth");
 const { planAttempt: planSignInAttempt, waitMessage: signInWaitMessage } = require("./signInThrottle");
 const { readPlan, pricedCount, chooseAudience, buildOffer } = require("./campaignAudience");
+const { orderLines, campaignSummary, campaignSummaryPdf } = require("./campaignSummary");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
 const { newCharge: newPendingCharge, applyEvent: applyChargeEvent,
         effectiveState: effectiveChargeState, tillInstruction } = require("./pendingCharge");
@@ -1465,6 +1466,8 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
   // Who is paying comes from their account, never from the page.
   const campaign = { ...asked, merchantEmail: merchantDoc.email, businessName: merchantDoc.businessName };
   delete campaign.plan;
+  delete campaign.terms;
+  delete campaign.termsVersion;
   let plan = null;
   if (campaign.pricingModel === "merchant_portal_tiered") {
     campaign.category = merchantDoc.category;
@@ -1476,6 +1479,12 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
     const read = readPlan(asked.plan, merchantDoc, Date.now());
     if (read.problem) return badRequest(res, 422, read.problem);
     plan = read.plan;
+    if (plan.mode === "cart") {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(asked.termsVersion)) {
+        return badRequest(res, 422, "Please refresh the page, then agree to the GiN Campaign Terms before you pay.");
+      }
+      campaign.terms = { version: asked.termsVersion, agreedAtMs: Date.now() };
+    }
     const p = campaign.pricing || {};
     campaign.pricing = {
       mode: plan.mode === "simple" ? "simple" : "dense",
@@ -1589,7 +1598,7 @@ async function runPaidCampaign(session) {
       paid: true,
       stripeSessionId: session.id,
       amountPaidSmallestUnit: session.amount_total,
-      ...(plan && { sendingAtMs: now }),
+      ...(plan && { sendingAtMs: now, lines: orderLines(plan) }),
     };
     tx.set(ref, record);
     return { record, plan, merchant, claimed: true };
@@ -1674,8 +1683,9 @@ exports.campaignResult = onRequest(
     if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
     const NOT_FOUND = "We couldn't find that payment.";
 
+    let record;
     try {
-      let record = (await db.collection("campaigns").doc(sessionId).get()).data();
+      record = (await db.collection("campaigns").doc(sessionId).get()).data();
       if (record && record.merchantEmail !== merchantDoc.email) return badRequest(res, 404, NOT_FOUND);
       if (!record || record.status !== "sent") {
         const session = await new Stripe(STRIPE_SECRET_KEY.value()).checkout.sessions.retrieve(sessionId);
@@ -1687,15 +1697,43 @@ exports.campaignResult = onRequest(
         record = await runPaidCampaign(session);
         if (!record) return badRequest(res, 404, NOT_FOUND);
       }
-      if (record.status === "sending") return res.status(202).json({ success: true, status: "sending" });
-      return res.status(200).json({ success: true, status: record.status, results: record.results || null });
+      if (record.status === "sending") return res.status(202).json({ success: true, status: "sending", summary: campaignSummary(record) });
+      return res.status(200).json({ success: true, status: record.status, results: record.results || null, summary: campaignSummary(record) });
     } catch (e) {
       if (e && e.statusCode === 404) return badRequest(res, 404, NOT_FOUND);
       console.error("campaignResult failed", sessionId, e);
-      return badRequest(res, 500, "Your payment went through, but your offers haven't gone out yet. We'll keep trying.");
+      // Paid but not sent yet: they still get to see and keep what they paid for.
+      const paid = await ownOrder(sessionId, merchantDoc).catch(() => null);
+      return res.status(500).json({ success: false, error: "Your payment went through, but your offers haven't gone out yet. We'll keep trying.", summary: campaignSummary(paid) });
     }
   }
 );
+
+/** One of this merchant's own paid orders, or null. */
+async function ownOrder(sessionId, merchantDoc) {
+  const order = (await db.collection("campaigns").doc(sessionId).get()).data();
+  return order && order.merchantEmail === merchantDoc.email ? order : null;
+}
+
+/** The same summary as a PDF. */
+exports.downloadCampaignSummary = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const sessionId = String((req.body && req.body.sessionId) || "");
+  if (!/^cs_[A-Za-z0-9_]{10,200}$/.test(sessionId)) return badRequest(res, 422, "sessionId is required.");
+  try {
+    const summary = campaignSummary(await ownOrder(sessionId, merchantDoc));
+    if (!summary) return badRequest(res, 404, "We couldn't find that payment.");
+    const pdf = await campaignSummaryPdf(summary, merchantDoc);
+    res.set("Content-Type", "application/pdf");
+    res.set("Content-Disposition", `attachment; filename="GiN-payment-summary.pdf"`);
+    return res.status(200).send(pdf);
+  } catch (e) {
+    console.error("downloadCampaignSummary failed", sessionId, e);
+    return badRequest(res, 500, "Couldn't prepare your summary. Please try again.");
+  }
+});
 
 // =============================================================================
 // POST /stripeWebhook — Stripe telling us a campaign was paid for. Mirrors

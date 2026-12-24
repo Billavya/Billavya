@@ -71,7 +71,7 @@ stub("stripe", class {
 /** Calls an endpoint the way a browser would; returns { status, body }. */
 async function call(fn, body, { apiKey, method = "POST", rawBody } = {}) {
   const out = {};
-  const res = { set() { return res; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; } };
+  const res = { set() { return res; }, status(c) { out.status = c; return res; }, json(b) { out.body = b; return res; }, send(b) { out.body = b; return res; } };
   await fn({ method, body, rawBody, headers: {}, query: {}, get: (h) => (h === "Authorization" && apiKey ? "Bearer " + apiKey : "") }, res);
   return out;
 }

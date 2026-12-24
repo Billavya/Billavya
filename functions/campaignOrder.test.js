@@ -17,7 +17,7 @@ const order = (more = {}) => ({
   campaign: {
     merchantEmail: "b@x.com", businessName: "Someone Else", category: "Food", country: "India",
     pricingModel: "merchant_portal_tiered", pricing: { mode: "dense", tierKey: "custom", isPerCriterion: true, weeks: 1, selectedCount: 0.01 },
-    criteria: [], status: "paid",
+    criteria: [], status: "paid", termsVersion: "2026-12-23", submissionReference: "REF-1",
     plan: { mode: "cart", tierKey: "custom", lines: [
       { name: "Win back", code: "AVY-MYS-DEC-52-01-01", validUntil: day(7), weeks: 1, tier: { key: "custom", label: "R", offerText: "Come back soon.", minBill: 30 }, criteria: [{ code: "LAP", value: "30 days", label: "Lapsed", discountPct: 15, capAmount: 10 }] },
       { name: "Regulars", code: "AVY-MYS-DEC-52-01-02", validUntil: day(14), weeks: 2, tier: { key: "custom", label: "R", offerText: "Thank you.", minBill: 0 }, criteria: [{ code: "REC", value: "1 month", label: "Recent", discountPct: 5, capAmount: 5 }] },
@@ -42,6 +42,10 @@ test("checkout needs the merchant's key, and uses their own details and price", 
   const pending = col("pendingCampaignCheckouts").get(s.metadata.pendingCampaignId);
   assert.equal(pending.campaign.merchantEmail, "a@x.com");
   assert.equal(pending.campaign.businessName, "My Store");
+  assert.equal(pending.campaign.terms.version, "2026-12-23");
+  const noTerms = await call(fns.createCampaignCheckout, order({ termsVersion: undefined, terms: { version: "2026-12-23" } }), A);
+  assert.equal(noTerms.status, 422);
+  assert.match(noTerms.body.error, /agree/);
   const bad = await call(fns.createCampaignCheckout, order({ plan: null }), A);
   assert.equal(bad.status, 422);
 });
@@ -66,8 +70,18 @@ test("the server sends the offers even if the merchant never comes back", async 
   assert.equal(r.body.results.totalCustomers, 4);
   assert.equal(/GONE|REGULAR|ELSEWHERE|avyayaId/.test(JSON.stringify([r.body, ...col("campaigns").values()])), false);
 
-  assert.equal((await call(fns.campaignResult, { sessionId: s.id }, { apiKey: "key-b" })).status, 404);
-  assert.equal((await call(fns.campaignResult, { sessionId: s.id })).status, 401);
+  const sum = r.body.summary;
+  assert.deepEqual([sum.reference, sum.amount, sum.currency, sum.businessName, sum.termsVersion], ["REF-1", 30, "CAD", "My Store", "2026-12-23"]);
+  assert.deepEqual(sum.lines.map((l) => [l.price, l.sent, l.weeks, l.minBill]), [[10, 2, 1, 30], [20, 1, 2, 0]]);
+  assert.deepEqual(sum.lines[0].criteria, [{ label: "Lapsed", value: "30 days" }]);
+  const pdf = await call(fns.downloadCampaignSummary, { sessionId: s.id }, A);
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.body.subarray(0, 4).toString(), "%PDF");
+
+  for (const fn of [fns.campaignResult, fns.downloadCampaignSummary]) {
+    assert.equal((await call(fn, { sessionId: s.id }, { apiKey: "key-b" })).status, 404);
+    assert.equal((await call(fn, { sessionId: s.id })).status, 401);
+  }
   assert.equal((await call(fns.campaignResult, { sessionId: "cs_test_madeup000000" }, A)).status, 404);
   await webhook(s); // Stripe may call twice
   assert.equal(offers().length, 3);
@@ -94,9 +108,13 @@ test("a crash halfway is retried without sending anyone twice or undoing a used 
   col("offers").clear();
   const s = await checkout(); s.payment_status = "paid";
   let n = 0;
-  hooks.beforeCreate = (c) => { if (c === "offers" && ++n === 2) throw new Error("network"); };
+  hooks.beforeCreate = (c) => { if (c === "offers" && ++n % 2 === 0) throw new Error("network"); };
   assert.equal((await webhook(s)).status, 500); // asks Stripe to call again
   assert.equal(col("campaigns").get(s.id).status, "failed");
+  const waiting = await call(fns.campaignResult, { sessionId: s.id }, A);
+  assert.equal(waiting.status, 500);
+  assert.equal(waiting.body.summary.amount, 30);
+  assert.equal(waiting.body.summary.lines[0].sent, null);
   hooks.beforeCreate = null;
   const [id, first] = [...col("offers")][0];
   col("offers").set(id, { ...first, redeemedAtMs: 1 });

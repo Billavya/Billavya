@@ -576,7 +576,8 @@ function readPlan(raw, merchant, now) {
       if (!Object.hasOwn(rules, code) || !value) return bad(`“${label || code}” isn't available on this plan.`);
       if (!(pct >= 1 && pct <= 100)) return bad("Enter a discount from 1 to 100%.");
       if (!(cap > 0)) return bad("Enter the most to take off one bill.");
-      criteria.push({ code, value, label, discountPct: pct, capAmount: cap });
+      const short = text(c.short, 60); // the wording on a ready-made campaign's card
+      criteria.push({ code, value, label, ...(short && { short }), discountPct: pct, capAmount: cap });
     }
     // A rule with no data behind it excludes nobody. On its own it would send
     // the offer to every shopper in the category.
