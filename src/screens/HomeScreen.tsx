@@ -167,28 +167,14 @@ export function HomeScreen() {
               trendPercent={trendPercent}
             />
 
-            {/* What the "All" total above includes from abroad this month, in
-                the currency it was paid in. Tap to see just that country. */}
-            {show &&
-              filter === "All" &&
-              !!allView &&
-              travel
-                .filter((t) => t.currentMonth.count > 0)
-                .map((t) => {
-                  return (
-                    <Pressable
-                      key={t.country}
-                      style={styles.abroadRow}
-                      onPress={() => setFilter(t.country)}
-                      accessibilityLabel={`Show only bills from ${t.country}`}
-                    >
-                      <Text style={styles.abroadText} numberOfLines={1}>
-                        Includes {FLAG[t.country]} {t.country} · {t.currentMonth.count} bill{t.currentMonth.count === 1 ? "" : "s"} ·{" "}
-                        <Text style={styles.abroadAmt}>{inCountry(t.currentMonth.amount, t.country)}</Text>
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+            {/* Foolproofing: if exchange rates haven't loaded yet (first launch
+                offline), "All" can only show the home country — say so, rather
+                than letting bills from abroad seem to vanish. */}
+            {travelling && filter === "All" && !allView && (
+              <Text style={styles.ratesNote}>
+                Showing {homeCountry} only until exchange rates load. Connect to the internet to include bills from other countries.
+              </Text>
+            )}
 
             {/* Back home: each trip in the last 12 months gets a card that opens just
                 those bills. Not shown while the shopper is still there. */}
@@ -385,9 +371,7 @@ const styles = StyleSheet.create({
   gridContent: { paddingHorizontal: 15, paddingTop: 8, paddingBottom: 12, gap: 6 },
   gridRow: { gap: 6 },
   chipsRow: { marginTop: 10, marginHorizontal: -15 },
-  abroadRow: { marginHorizontal: 15, marginTop: 8, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.tealTint },
-  abroadText: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.navy2 },
-  abroadAmt: { fontFamily: fonts.bodyBold, color: colors.navy },
+  ratesNote: { marginHorizontal: 15, marginTop: 8, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted },
   tripCard: {
     marginHorizontal: 15,
     marginTop: 10,

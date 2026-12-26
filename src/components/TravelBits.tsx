@@ -6,7 +6,7 @@ import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { CountryCode, LOCALES } from "@/config/locale";
 import { maskDigits } from "@/data/folders";
-import { formatCurrency, formatRate, useFx } from "@/services/fxRates";
+import { formatCurrency } from "@/services/fxRates";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { useAmountVisibility } from "@/components/AmountVisibility";
 import { IS_IOS, material } from "@/components/Glass";
@@ -76,7 +76,6 @@ function EyeIcon({ off }: { off: boolean }) {
  */
 export function useMoney(opts: { masked?: boolean } = {}) {
   const { displayCode, toDisplay } = useCombinedInvoices();
-  const fx = useFx();
   const { hidden } = useAmountVisibility();
   const mask = (s: string) => (opts.masked && hidden ? maskDigits(s) : s);
   const billCode = (country: CountryCode) => LOCALES[country].currencyCode;
@@ -88,15 +87,6 @@ export function useMoney(opts: { masked?: boolean } = {}) {
     bill: (amount: number, country: CountryCode, paidAtMs?: number) => {
       const v = toDisplay(amount, country, paidAtMs);
       return mask(v == null ? formatCurrency(amount, billCode(country)) : formatCurrency(v, displayCode));
-    },
-    /** The rate this bill was converted at, e.g. "₹1 = $0.01511" — the
-     *  Bank of Canada rate for the day it was paid. Null for bills already in
-     *  the display currency, or before rates have loaded. */
-    rate: (country: CountryCode, paidAtMs?: number) => {
-      const from = billCode(country);
-      if (from === displayCode) return null;
-      const r = fx.rate(from, displayCode, paidAtMs ?? Date.now());
-      return r ? formatRate(from, displayCode, r.rate) : null;
     },
     /** The bill's original amount, only when it was paid in another currency. */
     original: (amount: number, country: CountryCode) =>
@@ -133,8 +123,9 @@ export function BillAmount({
   align?: "left" | "right";
 }) {
   const money = useMoney({ masked });
+  // Two lines at most: the converted amount, then what was actually paid.
+  // The exchange rate itself is on the receipt (tap the bill).
   const original = money.original(amount, country);
-  const rate = money.rate(country, paidAtMs);
   return (
     <View style={align === "right" ? styles.amountCol : undefined}>
       <Text style={style} numberOfLines={1}>
@@ -147,11 +138,7 @@ export function BillAmount({
           {original} paid
         </Text>
       )}
-      {!!original && !!rate && (
-        <Text style={styles.about} numberOfLines={1}>
-          {rate}
-        </Text>
-      )}
+
     </View>
   );
 }

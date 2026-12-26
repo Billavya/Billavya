@@ -230,7 +230,7 @@ export function ProfileScreen() {
             </View>
             <View style={styles.rowLabelCol}>
               <Text style={styles.rowLabel}>Home country</Text>
-              <Text style={styles.rowHint}>Set when you signed up. Bills from other countries still show. To change it, contact GiN support.</Text>
+              <Text style={styles.rowHint}>Set at sign-up. To change it, contact GiN support.</Text>
             </View>
             <Text style={styles.rowValue}>{activeCountry}</Text>
           </View>
@@ -246,7 +246,7 @@ export function ProfileScreen() {
             </View>
             <View style={styles.rowLabelCol}>
               <Text style={styles.rowLabel}>Show amounts in</Text>
-              <Text style={styles.rowHint}>Bills from every country are converted at the rate on the day you paid.</Text>
+              <Text style={styles.rowHint}>Bills from other countries convert at each day's rate.</Text>
             </View>
             <Text style={styles.rowValue}>{shownCode}</Text>
             <Text style={styles.rowChevron}>›</Text>
