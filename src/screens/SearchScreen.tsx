@@ -100,7 +100,8 @@ export function SearchScreen() {
       if (selectedCount && !selected[inv.folder]) return false;
       if (selectedCountry && inv.country !== selectedCountry) return false;
       if (selectedCity && inv.location !== selectedCity) return false;
-      const ts = parseDateLabel(inv.date);
+      // The exact time paid when there is one: the date text often has no year.
+      const ts = inv.paidAtMs ?? parseDateLabel(inv.date);
       if (ts != null && (ts < rangeStartMs || ts > rangeEndMs)) return false;
       return invoiceMatchesQuery(inv, query);
     });
