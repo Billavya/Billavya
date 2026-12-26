@@ -17,7 +17,8 @@ import { DeviceInfo } from "@/utils/device";
 import { CountryCode, setCountry as setLocaleCountry } from "@/config/locale";
 import { getCityList } from "@/utils/location";
 
-const STORAGE_KEY = "avyaya.account";
+export const STORAGE_KEY = "avyaya.account";
+export const OLD_ID_KEY = "avyaya.profileId";
 
 export interface Account {
   userId: string;
@@ -182,6 +183,9 @@ export function useAccount(): UseAccountResult {
 
   const logout = useCallback(async () => {
     await AsyncStorage.removeItem(STORAGE_KEY);
+    // Older versions kept the ID on its own, and the next person to sign up
+    // on this phone was given it.
+    await AsyncStorage.removeItem(OLD_ID_KEY).catch(() => {});
     if (auth) {
       await signOut(auth).catch(() => {});
     }
