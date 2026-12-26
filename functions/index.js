@@ -78,6 +78,7 @@ const { buildCampaignInvoicePdfBuffer } = require("./campaignInvoicePdf");
 const { encodeToken, decodeToken, ATTESTATION_TTL_MS } = require("./bookingAttestation");
 const { issueTransactionToken, verifyTransactionToken, findTransactionToken, isAlias } = require("./transactionQr");
 const { selectOfferToRedeem } = require("./offerEligibility");
+const { merchantCountry, signupCountry } = require("./merchantCountry");
 const {
   hashPassword: hashMerchantPassword,
   verifyPassword: verifyMerchantPassword,
@@ -308,6 +309,16 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
   const merchantDoc = await authenticateMerchant(req, res);
   if (!merchantDoc) return; // response already sent
 
+  // The merchant's country decides this bill's currency, tax label and time
+  // zone. A merchant record without one used to fall back to India silently,
+  // so a Canadian shop's dollars would have been shown as rupees. Refuse
+  // instead, loudly, so it gets fixed.
+  const invoiceCountry = merchantCountry(merchantDoc);
+  if (!invoiceCountry) {
+    console.error(`receiveInvoice refused: merchant "${merchantDoc.businessName}" has no supported country (${JSON.stringify(merchantDoc.country)}).`);
+    return badRequest(res, 422, "This merchant account has no country set, so the bill's currency can't be decided. Contact GiN support to fix the account.");
+  }
+
   // ---- Validate the request body ----
   const body = req.body || {};
   const scannedId = normalizeAvyayaId(body.avyayaId);
@@ -463,7 +474,7 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
         subtotal,
         posDiscount: discount,
         saleTimeMs: createdAtMs,
-        country: merchantDoc.country || "India",
+        country: invoiceCountry,
       });
       if (pick) offerToRedeemRef = pick.offer.ref;
     }
@@ -479,7 +490,7 @@ exports.receiveInvoice = onRequest({ cors: true, secrets: [QR_SIGNING_KEY] }, as
   const qr = await evaluateTransactionQr(resolvedQr, qrToken, QR_SIGNING_KEY.value());
   console.log(`Invoice ${invoiceNo} for ${avyayaId}: dynamic QR ${qr.verified ? `verified (${qr.binding}${qr.reason ? ", " + qr.reason : ""}, alias ${qr.alias})` : `not matched (${qr.reason})`}`);
 
-  const invoiceCountry = merchantDoc.country || "India"; // still server-derived — determines query scope, not the caller's to set
+  // invoiceCountry: from the merchant record (checked at the top) — never the caller's to set.
   const invoiceTimeZone = countryTimeZone(invoiceCountry);
 
   const record = {
@@ -2861,7 +2872,8 @@ exports.merchantSignUp = onRequest({ cors: true, invoker: "public" }, async (req
   const str = (v) => String(v == null ? "" : v).trim();
   const firstName = str(b.firstName), lastName = str(b.lastName), businessName = str(b.businessName);
   const street = str(b.street), city = str(b.city), province = str(b.province), postal = str(b.postal);
-  const gstin = str(b.gstin), country = str(b.country) || "India", anniversary = str(b.anniversary);
+  const gstin = str(b.gstin), country = signupCountry(b.country), anniversary = str(b.anniversary);
+  if (!country) return badRequest(res, 422, "country must be India or Canada.");
   const category = str(b.category);
   const email = str(b.email).toLowerCase();
   const password = String(b.password == null ? "" : b.password);
