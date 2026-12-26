@@ -4,9 +4,10 @@ import Svg, { Circle, Path } from "react-native-svg";
 import { Pressable, ScrollView, StyleSheet, Text, TextStyle, StyleProp, View } from "react-native";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
-import { CountryCode, useLocaleCountry } from "@/config/locale";
-import { formatINR } from "@/data/folders";
-import { useFx } from "@/services/fxRates";
+import { CountryCode, LOCALES } from "@/config/locale";
+import { maskDigits } from "@/data/folders";
+import { formatCurrency } from "@/services/fxRates";
+import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { useAmountVisibility } from "@/components/AmountVisibility";
 import { IS_IOS, material } from "@/components/Glass";
 
@@ -67,54 +68,75 @@ function EyeIcon({ off }: { off: boolean }) {
   );
 }
 
-/** "about $270.00" in the home currency for a bill paid abroad, or null. */
-export function useAbout() {
-  const home = useLocaleCountry();
-  const { estimate } = useFx();
+/**
+ * Money in the display currency — the one picked in Profile ("Show amounts
+ * in"), else the home currency chosen at sign-up. Bills paid in another
+ * currency are converted at the Bank of Canada rate for the day they were
+ * paid; their original amount stays available as a second line.
+ */
+export function useMoney(opts: { masked?: boolean } = {}) {
+  const { displayCode, toDisplay } = useCombinedInvoices();
   const { hidden } = useAmountVisibility();
-  return (amount: number, country: CountryCode, paidAtMs?: number): string | null => {
-    if (country === home || !paidAtMs) return null;
-    const v = estimate(amount, country, home, paidAtMs);
-    if (v == null) return null;
-    return hidden ? "about ••••" : `about ${formatINR(v)}`;
+  const mask = (s: string) => (opts.masked && hidden ? maskDigits(s) : s);
+  const billCode = (country: CountryCode) => LOCALES[country].currencyCode;
+  return {
+    displayCode,
+    /** An amount already in the display currency. */
+    display: (n: number) => mask(formatCurrency(n, displayCode)),
+    /** A bill's amount in the display currency (its own currency if no rate is available yet). */
+    bill: (amount: number, country: CountryCode, paidAtMs?: number) => {
+      const v = toDisplay(amount, country, paidAtMs);
+      return mask(v == null ? formatCurrency(amount, billCode(country)) : formatCurrency(v, displayCode));
+    },
+    /** The bill's original amount, only when it was paid in another currency. */
+    original: (amount: number, country: CountryCode) =>
+      billCode(country) === displayCode ? null : mask(formatCurrency(amount, billCode(country))),
+    /** Several bills added up in the display currency, each at its own day's rate. */
+    total: (bills: { amount: number; country: CountryCode; paidAtMs?: number }[]) => {
+      let sum = 0;
+      for (const b of bills) {
+        const v = toDisplay(b.amount, b.country, b.paidAtMs);
+        if (v == null) return null;
+        sum += v;
+      }
+      return mask(formatCurrency(sum, displayCode));
+    },
   };
 }
 
-/** The same, for a group of bills: each converted at its own day's rate, then added up. */
-export function useAboutTotal() {
-  const home = useLocaleCountry();
-  const { estimate } = useFx();
-  const { hidden } = useAmountVisibility();
-  return (bills: { amount: number; country: CountryCode; paidAtMs?: number }[]): string | null => {
-    let sum = 0;
-    for (const b of bills) {
-      if (b.country === home) continue;
-      if (!b.paidAtMs) return null;
-      const v = estimate(b.amount, b.country, home, b.paidAtMs);
-      if (v == null) return null;
-      sum += v;
-    }
-    return hidden ? "about ••••" : `about ${formatINR(sum)}`;
-  };
-}
-
-export function AboutText({
+/** A bill row's amount: display currency on top, the original (e.g. "₹1,260.00") under it when different. */
+export function BillAmount({
   amount,
   country,
   paidAtMs,
   style,
+  prefix = "",
+  masked,
+  align = "right",
 }: {
   amount: number;
   country: CountryCode;
   paidAtMs?: number;
   style?: StyleProp<TextStyle>;
+  prefix?: string;
+  masked?: boolean;
+  align?: "left" | "right";
 }) {
-  const about = useAbout()(amount, country, paidAtMs);
-  if (!about) return null;
+  const money = useMoney({ masked });
+  const original = money.original(amount, country);
   return (
-    <Text style={[styles.about, style]} numberOfLines={1}>
-      {about}
-    </Text>
+    <View style={align === "right" ? styles.amountCol : undefined}>
+      <Text style={style} numberOfLines={1}>
+        {prefix}
+        {money.bill(amount, country, paidAtMs)}
+      </Text>
+      {!!original && (
+        <Text style={styles.about} numberOfLines={1}>
+          {prefix}
+          {original} paid
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -178,6 +200,7 @@ export function CountryChips({
 }
 
 const styles = StyleSheet.create({
+  amountCol: { alignItems: "flex-end" },
   about: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted, fontVariant: ["tabular-nums"] },
   chips: { flexDirection: "row", gap: 8, paddingHorizontal: 15 },
   chip: {

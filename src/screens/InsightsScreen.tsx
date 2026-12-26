@@ -7,17 +7,27 @@ import { formatINR } from "@/data/folders";
 import { SpendPieChart } from "@/components/SpendPieChart";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { useTabBarInset } from "@/navigation/CustomTabBar";
-import { FLAG, useAboutTotal, useShowCountries } from "@/components/TravelBits";
+import { FLAG, useShowCountries } from "@/components/TravelBits";
+import { formatCurrency } from "@/services/fxRates";
 
 export function InsightsScreen() {
   const tabInset = useTabBarInset();
-  const { totalCount, totalAmount, byFolder, invoices, homeCountry, travel, travelling } = useCombinedInvoices();
+  const combined = useCombinedInvoices();
+  const { invoices, homeCountry, travel, travelling, displayView, displayCode, toDisplay } = combined;
   const { show: showCountries } = useShowCountries(travelling);
-  const aboutTotal = useAboutTotal();
-  // The chart is in home currency only; spending abroad this year is listed
-  // under the title in its own currency instead of being mixed in.
-  const homeInvoices = useMemo(() => invoices.filter((i) => i.country === homeCountry), [invoices, homeCountry]);
-  const yearStart = new Date(new Date().getFullYear(), 0, 1).getTime();
+  // Every bill from every country in the display currency (Profile → Show
+  // amounts in), each at the rate on the day it was paid. Until rates load,
+  // home-country bills only, in the home currency.
+  const view = displayView ?? combined;
+  const { totalCount, totalAmount, byFolder } = view;
+  const chartInvoices = useMemo(
+    () =>
+      displayView
+        ? invoices.map((i) => ({ ...i, amount: toDisplay(i.amount, i.country, i.paidAtMs) ?? 0 }))
+        : invoices.filter((i) => i.country === homeCountry),
+    [invoices, homeCountry, displayView, toDisplay]
+  );
+  const fmt = (n: number) => (displayView ? formatCurrency(n, displayCode) : formatINR(n));
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -25,22 +35,18 @@ export function InsightsScreen() {
         <View style={styles.titleBlock}>
           <Text style={styles.title}>Insights</Text>
           <Text style={styles.subtitle}>
-            {totalCount} invoices tracked · {formatINR(totalAmount)} total
+            {totalCount} invoices tracked · {fmt(totalAmount)} total
           </Text>
-          {showCountries && travel.map((t) => {
-            const about = aboutTotal(
-              invoices.filter((i) => i.live && !i.transferredTo && i.country === t.country && (i.paidAtMs ?? 0) >= yearStart)
-            );
-            return (
+          {showCountries &&
+            !!displayView &&
+            travel.map((t) => (
               <Text key={t.country} style={styles.abroad}>
-                Plus {FLAG[t.country]} {t.thisYear.count} in {t.country} this year · {formatINR(t.thisYear.amount, t.country)}
-                {about ? ` · ${about}` : ""}
+                Includes {FLAG[t.country]} {t.thisYear.count} from {t.country} this year ({formatINR(t.thisYear.amount, t.country)}), converted at the rate on the day paid
               </Text>
-            );
-          })}
+            ))}
         </View>
 
-        <SpendPieChart byFolder={byFolder} invoices={homeInvoices} />
+        <SpendPieChart byFolder={byFolder} invoices={chartInvoices} formatAmount={fmt} />
       </ScrollView>
     </SafeAreaView>
   );

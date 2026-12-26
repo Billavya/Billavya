@@ -13,6 +13,8 @@ interface Props {
   byFolder: Record<string, Bucket>;
   /** Every invoice location/month drill-downs are computed from. */
   invoices: CombinedInvoice[];
+  /** Formats amounts; defaults to the home currency. Insights passes the display currency. */
+  formatAmount?: (n: number) => string;
 }
 
 const MODES: { key: Mode; label: string; drillable: boolean }[] = [
@@ -57,7 +59,7 @@ function groupBy(invoices: CombinedInvoice[], key: "location" | "month" | "folde
   return out;
 }
 
-export function SpendPieChart({ byFolder, invoices }: Props) {
+export function SpendPieChart({ byFolder, invoices, formatAmount = formatINR }: Props) {
   const [mode, setMode] = useState<Mode>("category");
   const [drill, setDrill] = useState<string | null>(null);
 
@@ -168,7 +170,7 @@ export function SpendPieChart({ byFolder, invoices }: Props) {
             </Svg>
             <View style={styles.donutCenter} pointerEvents="none">
               <Text style={styles.centerValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatINR(total)}
+                {formatAmount(total)}
               </Text>
               <Text style={styles.centerLabel} numberOfLines={1}>
                 {(drill ?? modeInfo.label).toUpperCase()}

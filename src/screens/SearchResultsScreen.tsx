@@ -13,7 +13,7 @@ import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoice
 import { parseDateLabel } from "@/utils/dateLabel";
 import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
 import { CountryCode } from "@/config/locale";
-import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
+import { BillAmount, FLAG, useShowCountries } from "@/components/TravelBits";
 
 export function SearchResultsScreen() {
   const navigation = useNavigation();
@@ -112,13 +112,13 @@ export function SearchResultsScreen() {
                   hasCopy && <Text style={styles.tapHint}>Tap to open digital copy</Text>
                 )}
               </View>
-              <View style={styles.amountCol}>
-                <Text style={[styles.amount, transferred && styles.amountNegative]}>
-                  {transferred ? "−" : ""}
-                  {formatINR(item.amount, item.country)}
-                </Text>
-                {!transferred && travelling && <AboutText amount={item.amount} country={item.country} paidAtMs={item.paidAtMs} />}
-              </View>
+              <BillAmount
+                amount={item.amount}
+                country={item.country}
+                paidAtMs={item.paidAtMs}
+                prefix={transferred ? "−" : ""}
+                style={[styles.amount, transferred && styles.amountNegative]}
+              />
             </View>
           );
           function handlePress() {

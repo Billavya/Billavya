@@ -12,8 +12,8 @@ import { useAccount } from "@/utils/account";
 import { formatDeviceLabel } from "@/utils/device";
 import { buildLabel, useUpdateCheck } from "@/utils/updateCheck";
 import { LOCALES, useLocaleCountry } from "@/config/locale";
-import { setShowEstimates, useFx } from "@/services/fxRates";
-import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
+import { CURRENCIES, setDisplayCurrency, useFx } from "@/services/fxRates";
+import { CurrencyPickerModal } from "@/components/CurrencyPickerModal";
 import { useTabBarInset } from "@/navigation/CustomTabBar";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -93,8 +93,14 @@ export function ProfileScreen() {
   const activeCountry = useLocaleCountry();
   // Travel view: the estimate switch only appears once there are bills from
   // another country this calendar year.
-  const { travelling } = useCombinedInvoices();
-  const { showEstimates } = useFx();
+  // Profile → Show amounts in: the currency every total and bill is shown in,
+  // across all countries (each bill converted at its own day's rate). Null
+  // means the home currency chosen at sign-up.
+  const { displayCode } = useFx();
+  const homeCode = LOCALES[activeCountry].currencyCode;
+  const shownCode = displayCode ?? homeCode;
+  const shown = CURRENCIES.find((c) => c.code === shownCode);
+  const [currencyPickerOpen, setCurrencyPickerOpen] = useState(false);
   const { checking: checkingUpdate, checkForUpdateNow: runUpdateCheck } = useUpdateCheck();
 
   function checkForUpdateNow() {
@@ -229,23 +235,22 @@ export function ProfileScreen() {
             <Text style={styles.rowValue}>{activeCountry}</Text>
           </View>
 
-          {travelling && (
-            <View style={styles.row}>
-              <View style={styles.rowIcon}>
-                <Text style={styles.rowFlag}>{LOCALES[activeCountry].currencySymbol}</Text>
-              </View>
-              <View style={styles.rowLabelCol}>
-                <Text style={styles.rowLabel}>Show amounts in {LOCALES[activeCountry].currencyCode} too</Text>
-                <Text style={styles.rowHint}>Adds an estimate beside bills from other countries.</Text>
-              </View>
-              <Switch
-                value={showEstimates}
-                onValueChange={setShowEstimates}
-                trackColor={{ true: colors.teal, false: colors.line }}
-                accessibilityLabel={`Show amounts in ${LOCALES[activeCountry].currencyCode} beside bills from other countries`}
-              />
+          <Pressable
+            style={styles.row}
+            onPress={() => setCurrencyPickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Show amounts in ${shown?.name ?? shownCode}. Change`}
+          >
+            <View style={styles.rowIcon}>
+              <Text style={styles.rowFlag}>{shown?.symbol.trim() ?? shownCode}</Text>
             </View>
-          )}
+            <View style={styles.rowLabelCol}>
+              <Text style={styles.rowLabel}>Show amounts in</Text>
+              <Text style={styles.rowHint}>Bills from every country are converted at the rate on the day you paid.</Text>
+            </View>
+            <Text style={styles.rowValue}>{shownCode}</Text>
+            <Text style={styles.rowChevron}>›</Text>
+          </Pressable>
 
           {/* Rotating per-transaction QR — off by default. The backend only
               issues codes for accounts with this on (see issueTransactionQr),
@@ -318,6 +323,17 @@ export function ProfileScreen() {
         </Pressable>
       </ScrollView>
 
+      <CurrencyPickerModal
+        visible={currencyPickerOpen}
+        current={shownCode}
+        homeCode={homeCode}
+        onClose={() => setCurrencyPickerOpen(false)}
+        onSelect={(code) => {
+          setCurrencyPickerOpen(false);
+          setDisplayCurrency(code === homeCode ? null : code);
+          showToast(`Showing amounts in ${code}`);
+        }}
+      />
     </SafeAreaView>
   );
 }

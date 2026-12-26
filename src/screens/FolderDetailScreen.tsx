@@ -15,7 +15,8 @@ import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { useProfileId } from "@/utils/profileId";
 import { useToast } from "@/components/Toast";
 import { CountryCode, useLocaleCountry } from "@/config/locale";
-import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
+import { BillAmount, FLAG, useMoney, useShowCountries } from "@/components/TravelBits";
+import { formatCurrency } from "@/services/fxRates";
 import { useActiveSpotlights } from "@/hooks/useActiveSpotlights";
 
 const CURRENT_MONTH = new Date().toLocaleString("en-US", { month: "short" });
@@ -46,7 +47,14 @@ export function FolderDetailScreen() {
   const { id: myId } = useProfileId();
   const country = useLocaleCountry();
 
-  const { folders, byFolderMonth, invoices: allInvoices, markSeen, travel, travelling, byCountry, currentlyAbroad } = useCombinedInvoices();
+  const combined = useCombinedInvoices();
+  const { invoices: allInvoices, markSeen, travel, travelling, byCountry, currentlyAbroad, displayView, displayCode } = combined;
+  // The header total and month comparison cover every country, in the
+  // display currency (Profile → Show amounts in); until rates load, the
+  // home country only, in its own currency.
+  const { folders, byFolderMonth } = displayView ?? combined;
+  const fmtTotal = (n: number) => (displayView ? formatCurrency(n, displayCode) : formatINR(n));
+  const money = useMoney();
   const { show: showCountries } = useShowCountries(travelling);
 
   // Travel view: offers from the countries visited this year show too, and
@@ -99,8 +107,8 @@ export function FolderDetailScreen() {
 
   // Same source the home screen and Insights use, so the count/total shown
   // here always matches what's shown on the folder card and top summary.
-  // Travel view: this folder's spending abroad, one line per country visited
-  // this year, in that country's currency (the header total stays home-only).
+  // Travel view: what the header total includes from each country visited
+  // this year, in the currency it was paid in.
   const abroad = travel
     .map((t) => ({ c: t.country, b: byCountry[t.country]?.byFolder[folderName] }))
     .filter((x): x is { c: CountryCode; b: { count: number; amount: number } } => !!x.b && x.b.count > 0);
@@ -152,10 +160,11 @@ export function FolderDetailScreen() {
   async function shareSelected() {
     const chosen = invoices.filter((inv) => selected[inv.key]);
     if (chosen.length === 0) return;
-    // One total per currency — never adds rupees to dollars.
+    // In the display currency; until rates load, one total per currency
+    // (rupees and dollars are never added raw).
     const byCur = new Map<CountryCode, number>();
     for (const inv of chosen) byCur.set(inv.country, (byCur.get(inv.country) ?? 0) + inv.amount);
-    const total = Array.from(byCur.entries()).map(([c, v]) => formatINR(v, c)).join(" + ");
+    const total = money.total(chosen) ?? Array.from(byCur.entries()).map(([c, v]) => formatINR(v, c)).join(" + ");
     const lines = [
       `${folderName} — ${chosen.length} invoice${chosen.length === 1 ? "" : "s"}`,
       "",
@@ -186,13 +195,14 @@ export function FolderDetailScreen() {
         <View style={styles.titleWrap}>
           <Text style={styles.title}>{folderName}</Text>
           <Text style={styles.subtitle}>
-            {mergedFolder ? `${mergedFolder.count} invoices · ${formatINR(mergedFolder.amount)} total` : ""}
+            {mergedFolder ? `${mergedFolder.count} invoices · ${fmtTotal(mergedFolder.amount)} total` : ""}
           </Text>
-          {showCountries && abroad.map((x) => (
-            <Text key={x.c} style={styles.abroadLine} numberOfLines={1}>
-              + {FLAG[x.c]} {x.b.count} in {x.c} · {formatINR(x.b.amount, x.c)}
-            </Text>
-          ))}
+          {showCountries &&
+            abroad.map((x) => (
+              <Text key={x.c} style={styles.abroadLine} numberOfLines={1}>
+                {displayView ? "Includes" : "+"} {FLAG[x.c]} {x.b.count} from {x.c} · {formatINR(x.b.amount, x.c)}
+              </Text>
+            ))}
         </View>
       </View>
 
@@ -229,7 +239,7 @@ export function FolderDetailScreen() {
             {CURRENT_MONTH.toUpperCase()}
           </Text>
           <Text style={styles.varianceValue} numberOfLines={1} adjustsFontSizeToFit>
-            {formatINR(monthData.current.amount)}
+            {fmtTotal(monthData.current.amount)}
           </Text>
         </View>
         <View style={[styles.varianceStat, styles.varianceDivider]}>
@@ -237,7 +247,7 @@ export function FolderDetailScreen() {
             {PREVIOUS_MONTH.toUpperCase()}
           </Text>
           <Text style={styles.varianceValue} numberOfLines={1} adjustsFontSizeToFit>
-            {formatINR(monthData.previous.amount)}
+            {fmtTotal(monthData.previous.amount)}
           </Text>
         </View>
         <View style={styles.varianceSpacer} />
@@ -323,11 +333,14 @@ export function FolderDetailScreen() {
                     {showCountries ? `${FLAG[inv.country]} ` : ""}
                     {inv.date}
                   </Text>
-                  <Text style={[styles.invAmt, transferred && styles.invAmtNegative]}>
-                    {transferred ? "−" : ""}
-                    {formatINR(inv.amount, inv.country)}
-                  </Text>
-                  {!transferred && travelling && <AboutText amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} />}
+                  <BillAmount
+                    amount={inv.amount}
+                    country={inv.country}
+                    paidAtMs={inv.paidAtMs}
+                    prefix={transferred ? "−" : ""}
+                    align="left"
+                    style={[styles.invAmt, transferred && styles.invAmtNegative]}
+                  />
                   {transferred ? (
                     <Text style={styles.transferToHint}>To {inv.transferredTo}</Text>
                   ) : (

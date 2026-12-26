@@ -12,7 +12,7 @@ import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { DatePickerModal } from "@/components/DatePickerModal";
 import { formatDDMonYYYY, parseDateLabel, startOfDay, endOfDay } from "@/utils/dateLabel";
 import { CountryCode, LOCALE, useLocaleCountry } from "@/config/locale";
-import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
+import { BillAmount, FLAG, useMoney, useShowCountries } from "@/components/TravelBits";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
@@ -42,6 +42,7 @@ export function SearchScreen() {
   const { showToast } = useToast();
   const { invoices, markSeen, travel, travelling, homeCountry } = useCombinedInvoices();
   const { show: showCountries } = useShowCountries(travelling);
+  const money = useMoney();
   // Travel view: the COUNTRY field cycles All countries / home / each country
   // visited this year. For everyone else it just names the home country.
   const COUNTRY_OPTIONS: (CountryCode | null)[] = useMemo(
@@ -303,10 +304,7 @@ export function SearchScreen() {
                         {inv.location} · {inv.date}
                       </Text>
                     </View>
-                    <View style={styles.matchAmtCol}>
-                      <Text style={styles.matchAmt}>{formatINR(inv.amount, inv.country)}</Text>
-                      {travelling && <AboutText amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} />}
-                    </View>
+                    <BillAmount amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} style={styles.matchAmt} />
                   </View>
                 );
                 return hasCopy ? (
@@ -317,7 +315,7 @@ export function SearchScreen() {
                       setOpen(inv.detail!);
                     }}
                     accessibilityRole="button"
-                    accessibilityLabel={`Open ${inv.store} invoice, ${formatINR(inv.amount, inv.country)}`}
+                    accessibilityLabel={`Open ${inv.store} invoice, ${money.bill(inv.amount, inv.country, inv.paidAtMs)}`}
                   >
                     {row}
                   </Pressable>

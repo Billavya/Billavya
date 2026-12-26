@@ -11,7 +11,7 @@ import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
 import { CountryCode } from "@/config/locale";
-import { AboutText, FLAG, useShowCountries } from "@/components/TravelBits";
+import { BillAmount, FLAG, useMoney, useShowCountries } from "@/components/TravelBits";
 
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -31,15 +31,19 @@ export function LatestBillsScreen() {
       .sort((a, b) => b.detail.createdAtMs - a.detail.createdAtMs);
   }, [invoices]);
 
-  // One total per currency — rupees and dollars are never added together.
-  const totals = useMemo(() => {
+  // In the display currency, each bill at its own day's rate; until rates
+  // load, one total per currency (rupees and dollars are never added raw).
+  const money = useMoney();
+  const totals = (() => {
+    const converted = money.total(bills);
+    if (converted) return converted;
     const by = new Map<CountryCode, number>([[homeCountry, 0]]);
     for (const inv of bills) by.set(inv.country, (by.get(inv.country) ?? 0) + inv.amount);
     return Array.from(by.entries())
       .filter(([c, v]) => c === homeCountry || v > 0)
       .map(([c, v]) => formatINR(v, c))
       .join(" + ");
-  }, [bills, homeCountry]);
+  })();
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>
@@ -81,10 +85,7 @@ export function LatestBillsScreen() {
               </Text>
             </View>
             {inv.unseen && <View style={styles.newDot} />}
-            <View style={styles.amountCol}>
-              <Text style={styles.amount}>{formatINR(inv.amount, inv.country)}</Text>
-              {travelling && <AboutText amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} />}
-            </View>
+            <BillAmount amount={inv.amount} country={inv.country} paidAtMs={inv.paidAtMs} style={styles.amount} />
           </Pressable>
         ))}
       </ScrollView>

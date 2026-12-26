@@ -15,7 +15,7 @@ import { OtherFolderPickerModal } from "@/components/OtherFolderPickerModal";
 import { Contact } from "@/data/contacts";
 import { useToast } from "@/components/Toast";
 import { CountryCode, LOCALES, useLocaleCountry } from "@/config/locale";
-import { useFx } from "@/services/fxRates";
+import { formatCurrency, useFx } from "@/services/fxRates";
 
 /** The country a bill was paid in — its amounts are in that country's currency. */
 function billCountry(inv: { country?: string } | null | undefined): CountryCode {
@@ -162,11 +162,15 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
   // in, not the account's home currency (the travel view).
   const invCountry = billCountry(invoice);
   const homeCountry = useLocaleCountry();
-  const { estimate } = useFx();
+  const fx = useFx();
+  // Paid in another currency than the one the shopper views amounts in
+  // (Profile → Show amounts in; the home currency by default): show what it
+  // came to, at the rate on the day it was paid.
+  const displayCode = fx.displayCode ?? LOCALES[homeCountry].currencyCode;
   const fmt = (n: number) => formatINR(n, invCountry);
   const aboutHome =
-    invoice && invCountry !== homeCountry && invoice.createdAtMs
-      ? estimate(invoice.total, invCountry, homeCountry, invoice.createdAtMs)
+    invoice && LOCALES[invCountry].currencyCode !== displayCode && invoice.createdAtMs
+      ? fx.convert(invoice.total, LOCALES[invCountry].currencyCode, displayCode, invoice.createdAtMs)
       : null;
   // On any iPhone without a physical home button, the gesture bar sits in a
   // ~34pt safe area that isn't part of Dimensions.get("window") at all — a
@@ -719,7 +723,7 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                     Bank of Canada rate for the day it was paid. */}
                 {aboutHome != null && (
                   <View style={styles.aboutBox}>
-                    <Text style={styles.aboutBig}>About {formatINR(aboutHome, homeCountry)}</Text>
+                    <Text style={styles.aboutBig}>About {formatCurrency(aboutHome, displayCode)}</Text>
                     <Text style={styles.aboutNote}>
                       At the exchange rate on the day you paid. Your card statement may show a slightly different amount.
                     </Text>

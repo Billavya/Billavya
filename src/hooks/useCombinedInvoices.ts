@@ -6,6 +6,7 @@ import { ALL_INVOICES, FOLDERS, Folder, FolderIconKey } from "@/data/folders";
 import { getDefaultLocation, inferLocation } from "@/utils/location";
 import { useSeenInvoices } from "@/utils/seenInvoices";
 import { parseDateLabel } from "@/utils/dateLabel";
+import { convertAmount, useFx } from "@/services/fxRates";
 
 export interface CombinedInvoice {
   key: string;
@@ -83,6 +84,16 @@ export interface CombinedInvoicesResult {
   travelling: boolean;
   /** The foreign country of the most recent bill, if the shopper's latest bill was abroad. */
   currentlyAbroad: CountryCode | null;
+
+  // ---- Display currency ----
+  /** The currency "All" is shown in: the one picked in Profile, else the home currency. */
+  displayCode: string;
+  /** Every bill, all countries, converted into `displayCode` at the rate on
+   *  the day it was paid. Null until rates have loaded (first launch offline),
+   *  in which case screens fall back to the home-country totals. */
+  displayView: Aggregate | null;
+  /** One amount converted into `displayCode`; null when no rate is available. */
+  toDisplay: (amount: number, country: CountryCode, paidAtMs?: number) => number | null;
 }
 
 export interface Aggregate {
@@ -242,6 +253,8 @@ function useCombinedInvoicesSource(): CombinedInvoicesResult {
   const homeCountry = useLocaleCountry();
   const [live, setLive] = useState<LiveInvoice[]>([]);
   const { isSeen, markSeen } = useSeenInvoices();
+  const fx = useFx();
+  const displayCode = fx.displayCode ?? LOCALES[homeCountry].currencyCode;
 
   useEffect(() => {
     if (!myId) return;
@@ -330,6 +343,18 @@ function useCombinedInvoicesSource(): CombinedInvoicesResult {
     const latestCountry = (latest as CombinedInvoice | null)?.country;
     const currentlyAbroad = latestCountry && latestCountry !== homeCountry ? latestCountry : null;
 
+    // "All": every bill in one currency, each at its own day's rate. Sample
+    // bills have no payment time, so they use today's rate.
+    const toDisplay = (amount: number, country: CountryCode, paidAtMs?: number): number | null =>
+      convertAmount(amount, LOCALES[country].currencyCode, displayCode, paidAtMs ?? Date.now(), fx.days);
+    let convertible = true;
+    const converted = invoices.map((inv) => {
+      const v = toDisplay(inv.amount, inv.country, inv.paidAtMs);
+      if (v == null) convertible = false;
+      return { ...inv, amount: v ?? 0 };
+    });
+    const displayView = convertible ? aggregate(converted) : null;
+
     return {
       invoices,
       ...home,
@@ -339,8 +364,11 @@ function useCombinedInvoicesSource(): CombinedInvoicesResult {
       travel,
       travelling: travel.length > 0,
       currentlyAbroad,
+      displayCode,
+      displayView,
+      toDisplay,
     };
-  }, [live, isSeen, markSeen, homeCountry]);
+  }, [live, isSeen, markSeen, homeCountry, displayCode, fx.days]);
 }
 
 const CombinedInvoicesContext = createContext<CombinedInvoicesResult | null>(null);

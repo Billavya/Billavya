@@ -8,9 +8,10 @@ import { useAmountVisibility } from "@/components/AmountVisibility";
 import { IS_IOS, material } from "@/components/Glass";
 import { CountryCode } from "@/config/locale";
 
-function subText(folder: Folder, hidden: boolean, country?: CountryCode): string {
-  if (!hidden) return `${folder.count} · ${formatINR(folder.amount, country)}`;
-  return `${maskDigits(String(folder.count))} · ${maskDigits(formatINR(folder.amount, country))}`;
+function subText(folder: Folder, hidden: boolean, country?: CountryCode, formatAmount?: (n: number) => string): string {
+  const amount = formatAmount ? formatAmount(folder.amount) : formatINR(folder.amount, country);
+  if (!hidden) return `${folder.count} · ${amount}`;
+  return `${maskDigits(String(folder.count))} · ${maskDigits(amount)}`;
 }
 
 export interface FolderSpotlight {
@@ -43,12 +44,14 @@ interface CardProps {
   country?: CountryCode;
   /** Travel view: spending abroad in this folder, e.g. "+ ₹8,400.00 in India". */
   extraLine?: string | null;
+  /** Formats `folder.amount` when it's in a currency that isn't a country's, e.g. the Profile display currency. */
+  formatAmount?: (n: number) => string;
 }
 
 /** Only these two folders are wired up to real, live campaign matching today — every other folder shows greyed-out and non-interactive until it is. */
 const ACTIVE_FOLDERS = new Set(["Groceries", "Food"]);
 
-export function FolderCard({ folder, onPress, spotlight, country, extraLine }: CardProps) {
+export function FolderCard({ folder, onPress, spotlight, country, extraLine, formatAmount }: CardProps) {
   const { hidden } = useAmountVisibility();
   const festival = spotlight?.badgeLabel === "FESTIVAL";
   const isActive = ACTIVE_FOLDERS.has(folder.name);
@@ -82,7 +85,7 @@ export function FolderCard({ folder, onPress, spotlight, country, extraLine }: C
           )}
         </View>
         <Text style={styles.sub} numberOfLines={1}>
-          {subText(folder, hidden, country)}
+          {subText(folder, hidden, country, formatAmount)}
         </Text>
         {!!extraLine && (
           <Text style={styles.extra} numberOfLines={1}>

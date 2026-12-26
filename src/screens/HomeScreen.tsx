@@ -15,7 +15,8 @@ import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoice
 import { useAccount } from "@/utils/account";
 import { LiveInvoice } from "@/services/invoices";
 import { CountryCode, LOCALES } from "@/config/locale";
-import { CountryChips, CountryFilter, FLAG, useAboutTotal, useShowCountries } from "@/components/TravelBits";
+import { CountryChips, CountryFilter, FLAG, useMoney, useShowCountries } from "@/components/TravelBits";
+import { CURRENCIES, formatCurrency } from "@/services/fxRates";
 import { useActiveSpotlights } from "@/hooks/useActiveSpotlights";
 import { useTabBarInset } from "@/navigation/CustomTabBar";
 import { CARD_RADIUS, Glass, IS_IOS, Sheen } from "@/components/Glass";
@@ -36,10 +37,10 @@ export function HomeScreen() {
 
   const combined = useCombinedInvoices();
   const { invoices, homeCountry, byCountry, travel, travelling, currentlyAbroad } = combined;
-  const aboutTotal = useAboutTotal();
   // The eye button on the stat strip hides amounts; the travel lines follow it.
+  const money = useMoney({ masked: true });
   const { hidden } = useAmountVisibility();
-  const money = (n: number, c: CountryCode) => (hidden ? maskDigits(formatINR(n, c)) : formatINR(n, c));
+  const inCountry = (n: number, c: CountryCode) => (hidden ? maskDigits(formatINR(n, c)) : formatINR(n, c));
 
   // Travel view: All / home / each country visited this calendar year. Only
   // shown while `travelling`; snaps back to All when that country drops out
@@ -52,25 +53,20 @@ export function HomeScreen() {
   useEffect(() => {
     if (chosenFilter !== "All" && chosenFilter !== homeCountry && !travelCountries.includes(chosenFilter)) setFilter("All");
   }, [chosenFilter, homeCountry, travelCountries]);
-  // Which country's figures the strip and folder cards show. "All" shows
-  // home, with spending abroad added as separate lines — never summed in.
-  const viewCountry: CountryCode = filter === "All" ? homeCountry : filter;
-  const view = byCountry[viewCountry] ?? combined;
+  // What the strip and folder cards show:
+  // - "All" (and everyone who hasn't been abroad): every bill from every
+  //   country, converted into the display currency (Profile → Show amounts
+  //   in; the home currency by default), each at the rate on the day it was
+  //   paid. Until rates have loaded, it falls back to home-country totals.
+  // - One country's chip: just that country's bills, in its own currency.
+  const allView = combined.displayView;
+  const singleCountry: CountryCode | null = filter === "All" ? (allView ? null : homeCountry) : filter;
+  const view = singleCountry ? byCountry[singleCountry] ?? combined : allView!;
+  const viewCode = singleCountry ? LOCALES[singleCountry].currencyCode : combined.displayCode;
+  const formatView = (n: number) => formatCurrency(n, viewCode);
+  const viewSymbol = CURRENCIES.find((c) => c.code === viewCode)?.symbol ?? "";
   const { folders: allFolders, currentMonthCount, currentMonthAmount, trendPercent } = view;
 
-  // Spending abroad per folder, shown as an extra line on each card in "All".
-  const abroadLine = (folderName: string): string | null => {
-    if (filter !== "All" || !show) return null;
-    const parts = travel
-      .map((t) => {
-        const amt = byCountry[t.country]?.byFolder[folderName]?.amount ?? 0;
-        return amt > 0 ? `+ ${formatINR(amt, t.country)} ${t.country}` : null;
-      })
-      .filter(Boolean);
-    return parts.length ? parts.join(" · ") : null;
-  };
-
-  const startOfThisMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
   const { account } = useAccount();
   const name = account?.firstName ?? "there";
 
@@ -138,8 +134,7 @@ export function HomeScreen() {
           return (
             <FolderCard
               folder={item}
-              country={viewCountry}
-              extraLine={abroadLine(item.name)}
+              formatAmount={formatView}
               onPress={() => navigation.navigate("FolderDetail", { folderName: item.name })}
               spotlight={spot ? { badgeLabel: spot.badgeLabel } : undefined}
             />
@@ -166,22 +161,20 @@ export function HomeScreen() {
 
             <StatStrip
               invoiceCount={currentMonthCount}
-              totalTracked={formatINR(currentMonthAmount, viewCountry)}
-              totalTrackedMasked={`${LOCALES[viewCountry].currencySymbol}••,•••`}
+              totalTracked={formatView(currentMonthAmount)}
+              totalTrackedMasked={`${viewSymbol}••,•••`}
               monthLabel={new Date().toLocaleString("en-US", { month: "short" })}
               trendPercent={trendPercent}
             />
 
-            {/* Spending abroad this month, in its own currency — never added
-                into the home total above. */}
+            {/* What the "All" total above includes from abroad this month, in
+                the currency it was paid in. Tap to see just that country. */}
             {show &&
               filter === "All" &&
+              !!allView &&
               travel
                 .filter((t) => t.currentMonth.count > 0)
                 .map((t) => {
-                  const about = aboutTotal(
-                    invoices.filter((i) => i.live && !i.transferredTo && i.country === t.country && (i.paidAtMs ?? 0) >= startOfThisMonth)
-                  );
                   return (
                     <Pressable
                       key={t.country}
@@ -190,9 +183,8 @@ export function HomeScreen() {
                       accessibilityLabel={`Show only bills from ${t.country}`}
                     >
                       <Text style={styles.abroadText} numberOfLines={1}>
-                        {FLAG[t.country]} {t.country} this month · {t.currentMonth.count} bill{t.currentMonth.count === 1 ? "" : "s"} ·{" "}
-                        <Text style={styles.abroadAmt}>{money(t.currentMonth.amount, t.country)}</Text>
-                        {about ? ` · ${about}` : ""}
+                        Includes {FLAG[t.country]} {t.country} · {t.currentMonth.count} bill{t.currentMonth.count === 1 ? "" : "s"} ·{" "}
+                        <Text style={styles.abroadAmt}>{inCountry(t.currentMonth.amount, t.country)}</Text>
                       </Text>
                     </Pressable>
                   );
@@ -205,7 +197,7 @@ export function HomeScreen() {
               travel
                 .filter((t) => t.country !== currentlyAbroad)
                 .map((t) => {
-                  const about = aboutTotal(
+                  const about = money.total(
                     invoices.filter((i) => i.live && !i.transferredTo && i.country === t.country && (i.paidAtMs ?? 0) >= t.firstMs)
                   );
                   const range = `${shortDate(t.firstMs)} to ${shortDate(t.lastMs)}`;
@@ -230,13 +222,13 @@ export function HomeScreen() {
                         <Text style={styles.tripTitle}>
                           {FLAG[t.country]} {t.country} trip
                         </Text>
-                        <Text style={styles.tripAmt}>{money(t.thisYear.amount, t.country)}</Text>
+                        <Text style={styles.tripAmt}>{inCountry(t.thisYear.amount, t.country)}</Text>
                       </View>
                       <View style={styles.tripTop}>
                         <Text style={styles.tripSub} numberOfLines={1}>
                           {range} · {t.thisYear.count} bill{t.thisYear.count === 1 ? "" : "s"}
                         </Text>
-                        {!!about && <Text style={styles.tripSub}>{about}</Text>}
+                        {!!about && LOCALES[t.country].currencyCode !== combined.displayCode && <Text style={styles.tripSub}>≈ {about}</Text>}
                       </View>
                     </Pressable>
                   );

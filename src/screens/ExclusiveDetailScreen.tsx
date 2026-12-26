@@ -5,7 +5,7 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
-import { formatINR } from "@/data/folders";
+import { BillAmount } from "@/components/TravelBits";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
@@ -232,10 +232,13 @@ export function ExclusiveDetailScreen() {
               {/* item.amount already IS your share for a split invoice — see
                   effectiveAmount() in useCombinedInvoices.ts — so no special
                   case needed here the way "transferred" needs one. */}
-              <Text style={[styles.amount, transferred && styles.amountNegative]}>
-                {transferred ? "−" : ""}
-                {formatINR(item.amount, item.country)}
-              </Text>
+              <BillAmount
+                amount={item.amount}
+                country={item.country}
+                paidAtMs={item.paidAtMs}
+                prefix={transferred ? "−" : ""}
+                style={[styles.amount, transferred && styles.amountNegative]}
+              />
             </View>
           );
           return hasCopy ? <Pressable onPress={handlePress}>{row}</Pressable> : row;
