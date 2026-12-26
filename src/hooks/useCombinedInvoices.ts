@@ -76,11 +76,11 @@ export interface CombinedInvoicesResult {
   homeCountry: CountryCode;
   /** The same totals as above, worked out for each country that has bills. */
   byCountry: Partial<Record<CountryCode, Aggregate>>;
-  /** Other countries with bills paid THIS calendar year, most recent first.
-   *  Empty for anyone who hasn't shopped abroad this year — and on 1 January
-   *  last year's trips drop out, so the travel labels go away too. */
+  /** Other countries with bills paid in the LAST 12 MONTHS, most recent first.
+   *  Empty for anyone who hasn't shopped abroad in that time; a trip drops
+   *  out a year after its last bill, and the country chips go with it. */
   travel: TravelCountry[];
-  /** True when `travel` isn't empty: show country chips, labels and estimates. */
+  /** True when `travel` isn't empty: show the country chips and labels. */
   travelling: boolean;
   /** The foreign country of the most recent bill, if the shopper's latest bill was abroad. */
   currentlyAbroad: CountryCode | null;
@@ -111,11 +111,11 @@ export interface Aggregate {
 
 export interface TravelCountry {
   country: CountryCode;
-  /** Bills paid there this calendar year (transferred ones excluded). */
-  thisYear: Bucket;
+  /** Bills paid there in the last 12 months (transferred ones excluded). */
+  last12Months: Bucket;
   /** Bills paid there in the current calendar month. */
   currentMonth: Bucket;
-  /** First and last bill there this year — the dates on the trip card. */
+  /** First and last bill there in the last 12 months — the dates on the trip card. */
   firstMs: number;
   lastMs: number;
 }
@@ -312,26 +312,27 @@ function useCombinedInvoicesSource(): CombinedInvoicesResult {
     for (const c of Object.keys(groups) as CountryCode[]) byCountry[c] = aggregate(groups[c]!);
     const home = byCountry[homeCountry]!;
 
-    // Travel this calendar year only. A trip last December doesn't count in
-    // January — the labels appear again the next time the shopper pays abroad.
+    // Travel in the last 12 months only (rolling). A trip drops out exactly a
+    // year after its last bill, and the country chips go with it; they come
+    // back the next time the shopper pays abroad.
     const now = new Date();
-    const yearStart = new Date(now.getFullYear(), 0, 1).getTime();
+    const windowStart = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const travelMap: Partial<Record<CountryCode, TravelCountry>> = {};
     let latest: CombinedInvoice | null = null;
     for (const inv of liveFlat) {
-      if (inv.transferredTo || !inv.paidAtMs || inv.paidAtMs < yearStart) continue;
+      if (inv.transferredTo || !inv.paidAtMs || inv.paidAtMs < windowStart) continue;
       if (!latest || inv.paidAtMs > (latest.paidAtMs ?? 0)) latest = inv;
       if (inv.country === homeCountry) continue;
       const t = (travelMap[inv.country] ||= {
         country: inv.country,
-        thisYear: { count: 0, amount: 0 },
+        last12Months: { count: 0, amount: 0 },
         currentMonth: { count: 0, amount: 0 },
         firstMs: inv.paidAtMs,
         lastMs: inv.paidAtMs,
       });
-      t.thisYear.count += 1;
-      t.thisYear.amount += inv.amount;
+      t.last12Months.count += 1;
+      t.last12Months.amount += inv.amount;
       if (inv.paidAtMs >= monthStart) {
         t.currentMonth.count += 1;
         t.currentMonth.amount += inv.amount;

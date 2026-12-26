@@ -42,7 +42,7 @@ export function HomeScreen() {
   const { hidden } = useAmountVisibility();
   const inCountry = (n: number, c: CountryCode) => (hidden ? maskDigits(formatINR(n, c)) : formatINR(n, c));
 
-  // Travel view: All / home / each country visited this calendar year. Only
+  // Travel view: All / home / each country visited in the last 12 months. Only
   // shown while `travelling`; snaps back to All when that country drops out
   // (e.g. on 1 January).
   const [chosenFilter, setFilter] = useState<CountryFilter>("All");
@@ -190,7 +190,7 @@ export function HomeScreen() {
                   );
                 })}
 
-            {/* Back home: each trip this year gets a card that opens just
+            {/* Back home: each trip in the last 12 months gets a card that opens just
                 those bills. Not shown while the shopper is still there. */}
             {show &&
               filter === "All" &&
@@ -216,17 +216,17 @@ export function HomeScreen() {
                           title: `${t.country} trip`,
                         })
                       }
-                      accessibilityLabel={`${t.country} trip, ${t.thisYear.count} bills, ${range}`}
+                      accessibilityLabel={`${t.country} trip, ${t.last12Months.count} bills, ${range}`}
                     >
                       <View style={styles.tripTop}>
                         <Text style={styles.tripTitle}>
                           {FLAG[t.country]} {t.country} trip
                         </Text>
-                        <Text style={styles.tripAmt}>{inCountry(t.thisYear.amount, t.country)}</Text>
+                        <Text style={styles.tripAmt}>{inCountry(t.last12Months.amount, t.country)}</Text>
                       </View>
                       <View style={styles.tripTop}>
                         <Text style={styles.tripSub} numberOfLines={1}>
-                          {range} · {t.thisYear.count} bill{t.thisYear.count === 1 ? "" : "s"}
+                          {range} · {t.last12Months.count} bill{t.last12Months.count === 1 ? "" : "s"}
                         </Text>
                         {!!about && LOCALES[t.country].currencyCode !== combined.displayCode && <Text style={styles.tripSub}>≈ {about}</Text>}
                       </View>

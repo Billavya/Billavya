@@ -59,7 +59,7 @@ export function effectiveCountry(x: { country?: string }): string {
 export function subscribeOffers(
   avyayaId: string,
   folder: string,
-  /** One country, or several — the travel view adds the countries visited this year. */
+  /** One country, or several — the travel view adds the countries visited in the last 12 months. */
   country: string | string[],
   onChange: (offers: LiveOffer[]) => void
 ): () => void {

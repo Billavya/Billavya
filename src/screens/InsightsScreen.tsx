@@ -41,7 +41,7 @@ export function InsightsScreen() {
             !!displayView &&
             travel.map((t) => (
               <Text key={t.country} style={styles.abroad}>
-                Includes {FLAG[t.country]} {t.thisYear.count} from {t.country} this year ({formatINR(t.thisYear.amount, t.country)}), converted at the rate on the day paid
+                Includes {FLAG[t.country]} {t.last12Months.count} from {t.country} in the last 12 months ({formatINR(t.last12Months.amount, t.country)}), each converted at the rate on the day it was paid
               </Text>
             ))}
         </View>

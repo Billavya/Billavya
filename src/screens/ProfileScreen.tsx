@@ -92,7 +92,7 @@ export function ProfileScreen() {
   const [showIdText, setShowIdText] = useState(false);
   const activeCountry = useLocaleCountry();
   // Travel view: the estimate switch only appears once there are bills from
-  // another country this calendar year.
+  // another country in the last 12 months.
   // Profile → Show amounts in: the currency every total and bill is shown in,
   // across all countries (each bill converted at its own day's rate). Null
   // means the home currency chosen at sign-up.

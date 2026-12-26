@@ -15,7 +15,17 @@ import { OtherFolderPickerModal } from "@/components/OtherFolderPickerModal";
 import { Contact } from "@/data/contacts";
 import { useToast } from "@/components/Toast";
 import { CountryCode, LOCALES, useLocaleCountry } from "@/config/locale";
-import { formatCurrency, useFx } from "@/services/fxRates";
+import { formatCurrency, formatRate, useFx } from "@/services/fxRates";
+
+function isoDay(ms: number): string {
+  const t = new Date(ms);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+/** "2026-02-03" -> "Feb 3, 2026" */
+function rateDay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
 
 /** The country a bill was paid in — its amounts are in that country's currency. */
 function billCountry(inv: { country?: string } | null | undefined): CountryCode {
@@ -172,6 +182,8 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
     invoice && LOCALES[invCountry].currencyCode !== displayCode && invoice.createdAtMs
       ? fx.convert(invoice.total, LOCALES[invCountry].currencyCode, displayCode, invoice.createdAtMs)
       : null;
+  const aboutRate =
+    aboutHome != null && invoice ? fx.rate(LOCALES[invCountry].currencyCode, displayCode, invoice.createdAtMs) : null;
   // On any iPhone without a physical home button, the gesture bar sits in a
   // ~34pt safe area that isn't part of Dimensions.get("window") at all — a
   // flat guessed paddingBottom left the last row (Share/Split/Transfer, or
@@ -725,7 +737,12 @@ export function InvoiceDetailModal({ invoice, onClose }: Props) {
                   <View style={styles.aboutBox}>
                     <Text style={styles.aboutBig}>About {formatCurrency(aboutHome, displayCode)}</Text>
                     <Text style={styles.aboutNote}>
-                      At the exchange rate on the day you paid. Your card statement may show a slightly different amount.
+                      {aboutRate
+                        ? `At ${formatRate(LOCALES[invCountry].currencyCode, displayCode, aboutRate.rate)}, the Bank of Canada rate for ${rateDay(aboutRate.rateDate)}${
+                            aboutRate.rateDate !== isoDay(invoice.createdAtMs) ? " (the last business day before you paid)" : ", the day you paid"
+                          }. `
+                        : "At the exchange rate on the day you paid. "}
+                      Your card statement may show a slightly different amount.
                     </Text>
                   </View>
                 )}

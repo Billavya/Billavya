@@ -44,7 +44,7 @@ export function SearchScreen() {
   const { show: showCountries } = useShowCountries(travelling);
   const money = useMoney();
   // Travel view: the COUNTRY field cycles All countries / home / each country
-  // visited this year. For everyone else it just names the home country.
+  // visited in the last 12 months. For everyone else it just names the home country.
   const COUNTRY_OPTIONS: (CountryCode | null)[] = useMemo(
     () => (travelling ? [null, homeCountry, ...travel.map((t) => t.country)] : [homeCountry]),
     [travelling, homeCountry, travel]

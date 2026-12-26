@@ -100,9 +100,9 @@ async function load(): Promise<void> {
   }
 }
 
-/** Canadian dollars per one unit of `code`, on or just before `iso`. */
-function cadPer(code: string, iso: string, days: DayRates[]): number | null {
-  if (code === "CAD") return 1;
+/** Canadian dollars per one unit of `code`, on or just before `iso`, and the date of that rate. */
+function cadPerOn(code: string, iso: string, days: DayRates[]): { v: number; d: string } | null {
+  if (code === "CAD") return { v: 1, d: iso };
   if (!days.length) return null;
   // Latest business day on or before the purchase date.
   let lo = 0;
@@ -117,15 +117,40 @@ function cadPer(code: string, iso: string, days: DayRates[]): number | null {
   }
   for (let i = found; i >= 0; i--) {
     const v = days[i].r[code];
-    if (v) return v;
+    if (v) return { v, d: days[i].d };
   }
   // Paid before the earliest rate held (over a year ago): the earliest rate
   // is the closest honest estimate there is.
   for (let i = 0; i < days.length; i++) {
     const v = days[i].r[code];
-    if (v) return v;
+    if (v) return { v, d: days[i].d };
   }
   return null;
+}
+function cadPer(code: string, iso: string, days: DayRates[]): number | null {
+  return cadPerOn(code, iso, days)?.v ?? null;
+}
+
+/**
+ * The rate a bill was converted at: one unit of `from` in `to`, and the
+ * Bank of Canada date it comes from — the day paid, or the last business day
+ * before it (no weekend or holiday rates).
+ */
+export function rateFor(from: string, to: string, paidAtMs: number, days = state.days): { rate: number; rateDate: string } | null {
+  const iso = localISO(paidAtMs);
+  const a = cadPerOn(from, iso, days);
+  const b = cadPerOn(to, iso, days);
+  if (!a || !b) return null;
+  // The rate date is whichever side isn't CAD (CAD is always 1 on the day).
+  const rateDate = from === "CAD" ? b.d : a.d;
+  return { rate: a.v / b.v, rateDate };
+}
+
+/** "₹1 = $0.01511", "$1 = ₹66.18" */
+export function formatRate(from: string, to: string, rate: number): string {
+  const sym = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? code + " ";
+  const shown = rate >= 100 ? rate.toFixed(2) : rate >= 1 ? rate.toFixed(4).replace(/0+$/, "").replace(/\.$/, "") : Number(rate.toPrecision(4)).toString();
+  return `${sym(from)}1 = ${sym(to)}${shown}`;
 }
 
 /** `amount` in currency `from`, converted to `to` at the rate on the day paid. Null when no rate is available. */
@@ -173,5 +198,6 @@ export function useFx() {
     displayCode: snap.displayCode,
     ratesReady: snap.days.length > 0,
     convert: (amount: number, from: string, to: string, paidAtMs: number) => convertAmount(amount, from, to, paidAtMs, snap.days),
+    rate: (from: string, to: string, paidAtMs: number) => rateFor(from, to, paidAtMs, snap.days),
   };
 }

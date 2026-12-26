@@ -57,7 +57,7 @@ export function FolderDetailScreen() {
   const money = useMoney();
   const { show: showCountries } = useShowCountries(travelling);
 
-  // Travel view: offers from the countries visited this year show too, and
+  // Travel view: offers from the countries visited in the last 12 months show too, and
   // while the shopper is abroad, that country's offers come first.
   const offerCountries = useMemo(() => [country, ...travel.map((t) => t.country)], [country, travel]);
   const offerKey = offerCountries.join("|");
@@ -108,7 +108,7 @@ export function FolderDetailScreen() {
   // Same source the home screen and Insights use, so the count/total shown
   // here always matches what's shown on the folder card and top summary.
   // Travel view: what the header total includes from each country visited
-  // this year, in the currency it was paid in.
+  // in the last 12 months, in the currency it was paid in.
   const abroad = travel
     .map((t) => ({ c: t.country, b: byCountry[t.country]?.byFolder[folderName] }))
     .filter((x): x is { c: CountryCode; b: { count: number; amount: number } } => !!x.b && x.b.count > 0);
