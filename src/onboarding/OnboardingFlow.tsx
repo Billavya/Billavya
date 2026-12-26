@@ -16,9 +16,8 @@ import {
 } from "@firebase/auth";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
-import { getOrCreateProfileId, setProfileId } from "@/utils/profileId";
 import { Account, accountFromProfile } from "@/utils/account";
-import { createProfile, findProfile, ProfileRecord } from "@/services/profiles";
+import { createProfile, findProfile } from "@/services/profiles";
 import { auth, isFirebaseConfigured } from "@/config/firebase";
 import { getDeviceInfo } from "@/utils/device";
 import { buildLabel, useUpdateCheck } from "@/utils/updateCheck";
@@ -297,17 +296,7 @@ export function OnboardingFlow({ onComplete }: Props) {
       // gets its own message (and its own log line) instead of falling into
       // the same generic connection-error text.
       try {
-        const avyayaId = await getOrCreateProfileId();
-        const record: ProfileRecord = {
-          userId: cleanEmail,
-          email: cleanEmail,
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          avyayaId,
-          createdAtMs: Date.now(),
-          device: getDeviceInfo(),
-        };
-        await createProfile(record);
+        await createProfile(credential.user, { firstName: firstName.trim(), lastName: lastName.trim(), device: getDeviceInfo() });
       } catch (err) {
         console.error("[signup] account created but profile setup failed:", (err as any)?.code, (err as any)?.message ?? err);
         setSignupError("Your account was created, but we couldn't finish setting up your profile. Try logging in — if that doesn't work, contact support.");
@@ -352,12 +341,9 @@ export function OnboardingFlow({ onComplete }: Props) {
         return;
       }
 
-      const profile = await findProfile(cleanEmail);
-      if (!profile) {
-        setLoginError("Couldn't find your account details — try signing up again.");
-        return;
-      }
-      await setProfileId(profile.avyayaId);
+      // No profile means the last step of signing up failed. Finish it now;
+      // they can add their name in Personal details.
+      const profile = (await findProfile(cleanEmail)) ?? (await createProfile(credential.user, { firstName: "", lastName: "", device: getDeviceInfo() }));
       onComplete(accountFromProfile(profile));
     } catch (err) {
       setLoginError(authErrorMessage(err, "Couldn't log in — check your connection and try again."));

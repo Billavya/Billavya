@@ -1,9 +1,12 @@
 // From the standalone @firebase/firestore package, not the "firebase"
 // wrapper's own bundled copy — see the long comment in src/config/firebase.ts
 // for why mixing the two is the root cause of a real, confirmed launch crash.
-import { collection, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from "@firebase/firestore";
+import { collection, deleteField, doc, getDoc, getDocs, query, updateDoc, where } from "@firebase/firestore";
 import { db, isFirebaseConfigured } from "@/config/firebase";
+import type { User } from "@firebase/auth";
 import { DeviceInfo } from "@/utils/device";
+
+const CREATE_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/createProfile";
 
 export interface LoyaltyCard {
   /** Stable local id so a card can be removed without matching on its
@@ -75,9 +78,23 @@ export async function isUserIdAvailable(email: string): Promise<boolean> {
   return !snap.exists();
 }
 
-export async function createProfile(profile: ProfileRecord): Promise<void> {
-  if (!isFirebaseConfigured || !db) throw new Error("Firebase isn't configured on this build.");
-  await setDoc(doc(db, "profiles", key(profile.email)), profile);
+/**
+ * Sets up the profile of the account that is signed in. The server makes the
+ * Avyaya ID, so an ID can't be reused from this phone or taken from someone
+ * else. Safe to repeat: an account that has a profile gets it back.
+ */
+export async function createProfile(
+  user: User,
+  details: { firstName: string; lastName: string; device?: DeviceInfo }
+): Promise<ProfileRecord> {
+  const res = await fetch(CREATE_URL, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" },
+    body: JSON.stringify(details),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.profile?.avyayaId) throw new Error(json?.error ?? `createProfile ${res.status}`);
+  return json.profile as ProfileRecord;
 }
 
 /** Looks a profile up by email (which is also the document key). */

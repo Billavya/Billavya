@@ -26,7 +26,10 @@ service cloud.firestore {
     // Auth too, so request.auth.token.email is already in that same form.
     match /profiles/{email} {
       allow read: if request.auth != null && request.auth.token.email == email;
-      allow create: if request.auth != null && request.auth.token.email == email;
+      // createProfile (functions/index.js) makes every profile, because it
+      // makes the avyayaId. A client that could write its own could name
+      // someone else's ID here and read that person's receipts and offers.
+      allow create: if false;
       // avyayaId/email/userId are identity, not settings — letting a
       // signed-in user rewrite their own avyayaId would let them silently
       // inherit read/write access to a DIFFERENT person's invoices and

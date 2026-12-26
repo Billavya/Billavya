@@ -88,6 +88,7 @@ const { readPlan, pricedCount, chooseAudience, buildOffer, merchantTimeZone, zon
 const { merchantHistory } = require("./merchantHistory");
 const { orderLines, campaignSummary, subscriptionSummary, campaignSummaryPdf } = require("./campaignSummary");
 const subscription = require("./subscription");
+const { newProfileId, profileFields } = require("./profileId");
 const { planRedemption, explain: explainRedemption } = require("./loyaltyRedemption");
 const { newCharge: newPendingCharge, applyEvent: applyChargeEvent,
         effectiveState: effectiveChargeState, tillInstruction } = require("./pendingCharge");
@@ -2451,6 +2452,46 @@ exports.verifyBookingAttestation = onRequest({ cors: true, secrets: [QR_SIGNING_
   // The merchant-facing response, by design: a yes/no and the booking id —
   // never the customer's real name, license number, or avyayaId's full identity.
   return res.status(200).json({ valid: true, bookingId, licenseValid: !!record.licenseValid });
+});
+
+// =============================================================================
+// POST /createProfile: the last step of signing up in the app. Auth is the
+// new account's own Firebase ID token. The ID is made here and checked against
+// every profile and receipt, so two accounts can never share one. Asking again
+// returns the profile already there.
+// =============================================================================
+exports.createProfile = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const m = (req.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
+  if (!m) return badRequest(res, 401, "Missing Firebase ID token.");
+  let decoded;
+  try {
+    decoded = await admin.auth().verifyIdToken(m[1].trim());
+  } catch {
+    return badRequest(res, 401, "Invalid or expired sign-in token.");
+  }
+  const email = String(decoded.email || "").trim().toLowerCase();
+  if (!email) return badRequest(res, 401, "Signed-in account has no email.");
+  const ref = db.collection("profiles").doc(email);
+  try {
+    const profile = await db.runTransaction(async (tx) => {
+      const mine = await tx.get(ref);
+      if (mine.exists) return mine.data();
+      for (let tries = 0; tries < 5; tries++) {
+        const avyayaId = newProfileId();
+        const used = async (name) => !(await tx.get(db.collection(name).where("avyayaId", "==", avyayaId).limit(1))).empty;
+        if ((await used("profiles")) || (await used("invoices"))) continue;
+        const record = { userId: email, email, ...profileFields(req.body), avyayaId, createdAtMs: Date.now() };
+        tx.set(ref, record);
+        return record;
+      }
+      throw new Error("No free profile ID found");
+    });
+    return res.status(200).json({ success: true, profile });
+  } catch (e) {
+    console.error("createProfile failed", e);
+    return badRequest(res, 500, "Couldn't set up your profile. Please try again.");
+  }
 });
 
 // =============================================================================
