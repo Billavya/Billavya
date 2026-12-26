@@ -1,7 +1,7 @@
 // From the standalone @firebase/firestore package, not the "firebase"
 // wrapper's own bundled copy — see the long comment in src/config/firebase.ts
 // for why mixing the two is the root cause of a real, confirmed launch crash.
-import { collection, deleteField, doc, getDoc, getDocs, query, updateDoc, where } from "@firebase/firestore";
+import { deleteField, doc, getDoc, updateDoc } from "@firebase/firestore";
 import { db, isFirebaseConfigured } from "@/config/firebase";
 import type { User } from "@firebase/auth";
 import { DeviceInfo } from "@/utils/device";
@@ -81,35 +81,29 @@ export async function isUserIdAvailable(email: string): Promise<boolean> {
 /**
  * Sets up the profile of the account that is signed in. The server makes the
  * Avyaya ID, so an ID can't be reused from this phone or taken from someone
- * else. Safe to repeat: an account that has a profile gets it back.
+ * else. Safe to repeat: an account that has a profile gets it back, including
+ * one of the first accounts, whose profile only the server can find. Null means
+ * there is such a profile and the email has to be confirmed first.
  */
 export async function createProfile(
   user: User,
   details: { firstName: string; lastName: string; device?: DeviceInfo }
-): Promise<ProfileRecord> {
+): Promise<ProfileRecord | null> {
   const res = await fetch(CREATE_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${await user.getIdToken()}`, "Content-Type": "application/json" },
     body: JSON.stringify(details),
   });
   const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.profile?.avyayaId) throw new Error(json?.error ?? `createProfile ${res.status}`);
-  return json.profile as ProfileRecord;
+  if (!res.ok || !json?.success) throw new Error(json?.error ?? `createProfile ${res.status}`);
+  return json.profile as ProfileRecord | null;
 }
 
-/** Looks a profile up by email (which is also the document key). */
-export async function findProfile(identifier: string): Promise<ProfileRecord | null> {
+/** The signed-in account's own profile, by email, which is its document key. firestore.rules allow no other lookup. */
+export async function findProfile(email: string): Promise<ProfileRecord | null> {
   if (!isFirebaseConfigured || !db) return null;
-  const trimmed = identifier.trim();
-
-  const byId = await getDoc(doc(db, "profiles", key(trimmed)));
-  if (byId.exists()) return byId.data() as ProfileRecord;
-
-  const q = query(collection(db, "profiles"), where("email", "==", trimmed.toLowerCase()));
-  const snap = await getDocs(q);
-  if (!snap.empty) return snap.docs[0].data() as ProfileRecord;
-
-  return null;
+  const snap = await getDoc(doc(db, "profiles", key(email)));
+  return snap.exists() ? (snap.data() as ProfileRecord) : null;
 }
 
 /**

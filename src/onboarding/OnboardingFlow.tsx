@@ -341,12 +341,20 @@ export function OnboardingFlow({ onComplete }: Props) {
         return;
       }
 
-      // No profile means the last step of signing up failed. Finish it now;
-      // they can add their name in Personal details.
-      const profile = (await findProfile(cleanEmail)) ?? (await createProfile(credential.user, { firstName: "", lastName: "", device: getDeviceInfo() }));
+      // Not found by email: one of the first accounts, or the last step of
+      // signing up failed. The server finds the first and finishes the second.
+      const profile =
+        (await findProfile(cleanEmail).catch(() => null)) ??
+        (await createProfile(credential.user, { firstName: "", lastName: "", device: getDeviceInfo() }));
+      if (!profile) {
+        setLoginError("Verify your email first — check your inbox for the activation link, then log in again.");
+        return;
+      }
       onComplete(accountFromProfile(profile));
     } catch (err) {
-      setLoginError(authErrorMessage(err, "Couldn't log in — check your connection and try again."));
+      console.error("[login] failed:", (err as any)?.code, (err as any)?.message ?? err);
+      const code = (err as { code?: string })?.code;
+      setLoginError(authErrorMessage(err, "Couldn't log in — check your connection and try again." + (code ? ` (${code})` : "")));
     } finally {
       setLoginBusy(false);
     }
