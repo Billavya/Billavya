@@ -16,9 +16,8 @@ import {
 } from "@firebase/auth";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
-import { getOrCreateProfileId, setProfileId } from "@/utils/profileId";
 import { Account, accountFromProfile } from "@/utils/account";
-import { createProfile, findProfile, ProfileRecord } from "@/services/profiles";
+import { createProfile, findProfile, updateProfileCountry } from "@/services/profiles";
 import { auth, isFirebaseConfigured } from "@/config/firebase";
 import { getDeviceInfo } from "@/utils/device";
 import { buildLabel, useUpdateCheck } from "@/utils/updateCheck";
@@ -317,18 +316,19 @@ export function OnboardingFlow({ onComplete }: Props) {
       // gets its own message (and its own log line) instead of falling into
       // the same generic connection-error text.
       try {
-        const avyayaId = await getOrCreateProfileId();
-        const record: ProfileRecord = {
-          userId: cleanEmail,
-          email: cleanEmail,
+        // The server makes the profile and its ID (so no two accounts share
+        // one). It saves only name and device today, so the home country
+        // chosen above is saved on the new profile right after. Sent along
+        // too, for when the server starts accepting it.
+        const created = await createProfile(credential.user, {
           firstName: firstName.trim(),
           lastName: lastName.trim(),
-          avyayaId,
-          country: signupCountry,
-          createdAtMs: Date.now(),
           device: getDeviceInfo(),
-        };
-        await createProfile(record);
+          country: signupCountry,
+        });
+        if (created && created.country !== signupCountry) {
+          await updateProfileCountry(cleanEmail, signupCountry);
+        }
       } catch (err) {
         console.error("[signup] account created but profile setup failed:", (err as any)?.code, (err as any)?.message ?? err);
         setSignupError("Your account was created, but we couldn't finish setting up your profile. Try logging in — if that doesn't work, contact support.");
@@ -373,15 +373,20 @@ export function OnboardingFlow({ onComplete }: Props) {
         return;
       }
 
-      const profile = await findProfile(cleanEmail);
+      // Not found by email: one of the first accounts, or the last step of
+      // signing up failed. The server finds the first and finishes the second.
+      const profile =
+        (await findProfile(cleanEmail).catch(() => null)) ??
+        (await createProfile(credential.user, { firstName: "", lastName: "", device: getDeviceInfo() }));
       if (!profile) {
-        setLoginError("Couldn't find your account details — try signing up again.");
+        setLoginError("Verify your email first — check your inbox for the activation link, then log in again.");
         return;
       }
-      await setProfileId(profile.avyayaId);
       onComplete(accountFromProfile(profile));
     } catch (err) {
-      setLoginError(authErrorMessage(err, "Couldn't log in — check your connection and try again."));
+      console.error("[login] failed:", (err as any)?.code, (err as any)?.message ?? err);
+      const code = (err as { code?: string })?.code;
+      setLoginError(authErrorMessage(err, "Couldn't log in — check your connection and try again." + (code ? ` (${code})` : "")));
     } finally {
       setLoginBusy(false);
     }
