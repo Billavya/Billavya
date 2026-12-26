@@ -37,3 +37,22 @@ test("only a signed-in account can ask", async () => {
   assert.equal((await call(fns.createProfile, {}, { apiKey: "nonsense" })).status, 401);
   assert.equal((await call(fns.createProfile, {}, { apiKey: "id:" })).status, 401);
 });
+
+test("an older profile, stored under a user name, moves to its owner's email with everything in it", async () => {
+  const old = { userId: "fay", email: "fay@x.com", firstName: "Fay", avyayaId: "AVY-FAYE-2222", createdAtMs: 5, city: "Toronto", loyaltyCards: [{ id: "1" }] };
+  col("profiles").set("fay", old);
+  // Signing up isn't proof that the email is theirs.
+  assert.deepEqual((await signUp("fay@x.com?new", { firstName: "Thief" })).body, { success: true, profile: null });
+  assert.deepEqual([col("profiles").has("fay@x.com"), col("profiles").get("fay")], [false, old]);
+  const got = (await signUp("Fay@x.com", { firstName: "" })).body.profile;
+  assert.deepEqual(got, { ...old, movedFrom: "fay" });
+  assert.deepEqual([col("profiles").has("fay"), col("profiles").get("fay@x.com").avyayaId], [false, "AVY-FAYE-2222"]);
+  assert.deepEqual((await signUp("fay@x.com")).body.profile, got);
+});
+
+test("two older profiles with one email: the newer moves and the other is left alone", async () => {
+  col("profiles").set("gus1", { email: "gus@x.com", avyayaId: "AVY-GUSA-2222", createdAtMs: 1 });
+  col("profiles").set("gus2", { email: "gus@x.com", avyayaId: "AVY-GUSB-2222", createdAtMs: 2 });
+  assert.equal((await signUp("gus@x.com")).body.profile.avyayaId, "AVY-GUSB-2222");
+  assert.equal(col("profiles").get("gus1").avyayaId, "AVY-GUSA-2222");
+});

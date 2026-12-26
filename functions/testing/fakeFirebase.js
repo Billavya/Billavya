@@ -42,7 +42,7 @@ const db = {
     add: async (v) => { const r = docRef(c, "m" + nextId++); await r.set(v); return r; },
   }),
   runTransaction: (fn) => {
-    const run = queue.then(() => fn({ get: (r) => r.get(), set: (r, v) => r.set(v), update: (r, v) => r.update(v) }));
+    const run = queue.then(() => fn({ get: (r) => r.get(), set: (r, v) => r.set(v), update: (r, v) => r.update(v), delete: (r) => r.delete() }));
     queue = run.catch(() => {});
     return run;
   },
@@ -50,7 +50,7 @@ const db = {
 };
 const firestore = Object.assign(() => db, { FieldValue: { delete: () => DEL } });
 const stub = (name, exports) => { const f = require.resolve(name); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
-stub("firebase-admin", { initializeApp() {}, firestore, auth: () => ({ verifyIdToken: async (t) => { if (!t.startsWith("id:")) throw new Error("bad token"); return { email: t.slice(3) }; }, createCustomToken: async () => "tok", revokeRefreshTokens: async () => {} }), messaging: () => ({}), storage: () => ({}) });
+stub("firebase-admin", { initializeApp() {}, firestore, auth: () => ({ verifyIdToken: async (t) => { if (!t.startsWith("id:")) throw new Error("bad token"); const [email, unverified] = t.slice(3).split("?"); return { email, email_verified: unverified === undefined }; }, createCustomToken: async () => "tok", revokeRefreshTokens: async () => {} }), messaging: () => ({}), storage: () => ({}) });
 stub("firebase-functions/v2/https", { onRequest: (...a) => a.at(-1) });
 stub("firebase-functions/v2/scheduler", { onSchedule: (...a) => a.at(-1) });
 stub("firebase-functions/v2/firestore", { onDocumentCreated: (...a) => a.at(-1), onDocumentWritten: (...a) => a.at(-1) });

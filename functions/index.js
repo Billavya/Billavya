@@ -2459,6 +2459,11 @@ exports.verifyBookingAttestation = onRequest({ cors: true, secrets: [QR_SIGNING_
 // new account's own Firebase ID token. The ID is made here and checked against
 // every profile and receipt, so two accounts can never share one. Asking again
 // returns the profile already there.
+//
+// The app also asks when it logs in and finds no profile. The first accounts
+// were stored under a short user name, which firestore.rules can't match to
+// its owner. Theirs is moved to their email, with its ID and everything in it,
+// once they have shown the email is theirs.
 // =============================================================================
 exports.createProfile = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
   if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
@@ -2477,6 +2482,15 @@ exports.createProfile = onRequest({ cors: true, invoker: "public" }, async (req,
     const profile = await db.runTransaction(async (tx) => {
       const mine = await tx.get(ref);
       if (mine.exists) return mine.data();
+      const old = (await tx.get(db.collection("profiles").where("email", "==", email))).docs.sort((a, b) => (b.data().createdAtMs || 0) - (a.data().createdAtMs || 0))[0];
+      if (old) {
+        if (!decoded.email_verified) return null;
+        const record = { ...old.data(), movedFrom: old.id };
+        tx.set(ref, record);
+        tx.delete(old.ref);
+        console.log(`Moved profile ${old.id} to its owner's email`);
+        return record;
+      }
       for (let tries = 0; tries < 5; tries++) {
         const avyayaId = newProfileId();
         const used = async (name) => !(await tx.get(db.collection(name).where("avyayaId", "==", avyayaId).limit(1))).empty;
@@ -2487,6 +2501,7 @@ exports.createProfile = onRequest({ cors: true, invoker: "public" }, async (req,
       }
       throw new Error("No free profile ID found");
     });
+    // Null: there is an older profile, and it is theirs once they confirm the email.
     return res.status(200).json({ success: true, profile });
   } catch (e) {
     console.error("createProfile failed", e);
