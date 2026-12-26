@@ -1619,7 +1619,8 @@ async function runPaidCampaign(session, { refresh } = {}) {
       const state = (await tx.get(subscriptionRef(campaign.merchantEmail))).data();
       for (const { i, at } of all) {
         const payment = subscription.paymentAt(payments, at);
-        if (!payment && !(state && state.endsAtMs > at)) cancelled.push(i);
+        if (lines[i].cancelledAtMs) cancelled.push(i); // by the merchant, see cancelCampaign
+        else if (!payment && !(state && state.endsAtMs > at)) cancelled.push(i);
         else lines[i] = { ...subscription.capPlan({ lines: [lines[i]] }, state || payment, merchant, now).lines[0], ...(payment && { subscriptionId: payment.id }) };
       }
     }
@@ -1696,7 +1697,7 @@ async function runPaidCampaign(session, { refresh } = {}) {
         totalCustomers: due.length ? totalCustomers : (record.results && record.results.totalCustomers) || 0,
         // sent is null for a campaign still waiting for its start date.
         lines: plan.lines.map((l, i) => (!chosen.has(i) && !cancelled.includes(i) && before[i]) || {
-          name: l.name || l.criteria[0].label, code: l.code, ...(cancelled.includes(i) && { cancelled: true }),
+          name: l.name || l.criteria[0].label, code: l.code, ...(cancelled.includes(i) && { cancelled: true, ...(l.cancelledAtMs && { cancelledBy: "merchant" }) }),
           sent: chosen.has(i) ? chosen.get(i).matched.length : cancelled.includes(i) ? 0 : null, unsupported: chosen.has(i) ? chosen.get(i).unsupported : [],
           discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount,
         }),
@@ -1717,8 +1718,10 @@ async function runPaidCampaign(session, { refresh } = {}) {
  * day in India starts on the half hour. Also finishes a send that failed or
  * stopped partway, for up to a week.
  */
-exports.sendDueCampaigns = onSchedule({ schedule: "5,35 * * * *", timeoutSeconds: 540, memory: "1GiB" }, async () => {
+exports.sendDueCampaigns = onSchedule({ schedule: "5,35 * * * *", timeoutSeconds: 540, memory: "1GiB", secrets: [STRIPE_SECRET_KEY] }, async () => {
   const now = Date.now();
+  const owed = await db.collection("subscriptions").where("refundDue", "==", true).get();
+  for (const d of owed.docs) await payRefund(d.id).catch((e) => console.error("Could not refund cancelled subscription", d.id, e));
   const snap = await db.collection("campaigns").where("nextAtMs", "<=", now).where("nextAtMs", ">", now - 7 * 86400000).get();
   for (const d of snap.docs) {
     const o = d.data();
@@ -1756,7 +1759,7 @@ async function activateSubscription(session) {
     const terms = { version: termsVersion, agreedAtMs: Number(agreedAtMs) };
     const payment = {
       merchantEmail: email, businessName: merchantDoc.businessName, country: merchantDoc.country, periods: Number(periods),
-      ...when, terms, createdAtMs: now, stripeSessionId: session.id, amountPaidSmallestUnit: session.amount_total,
+      ...when, renewal: when.startsAtMs > now, terms, createdAtMs: now, stripeSessionId: session.id, amountPaidSmallestUnit: session.amount_total,
       ...(cart && { chosen: cart.lines }),
     };
     tx.set(ref, payment);
@@ -1782,16 +1785,27 @@ async function refundSubscription(session, charge) {
   if (!(await activateSubscription(session))) return;
   const { email } = session.metadata;
   const merchantDoc = (await db.collection("merchants").where("email", "==", email).limit(1).get()).docs[0].data();
-  const changed = await db.runTransaction(async (tx) => {
+  await changePayments(merchantDoc, (payments) => subscription.afterRefund(payments, session.id, charge.amount_refunded, merchantDoc, Date.now()));
+  console.log(`Refund on subscription ${session.id} applied.`);
+}
+
+/**
+ * Saves the payments that `change(payments, campaigns)` returns, then brings
+ * the end date, the Campaign table and waiting campaigns into line. `change`
+ * may throw to stop. Launches read the same records, so one can't slip in.
+ */
+async function changePayments(merchantDoc, change) {
+  const { email } = merchantDoc;
+  await db.runTransaction(async (tx) => {
     const payments = await subscriptionPayments(email, (q) => tx.get(q)), state = (await tx.get(subscriptionRef(email))).data();
-    const changes = subscription.afterRefund(payments, session.id, charge.amount_refunded, merchantDoc, Date.now());
+    const campaigns = await subscribedCampaigns(merchantDoc, (q) => tx.get(q));
+    const changes = change(payments, campaigns);
     const now = payments.map((p) => changes.find((c) => c.id === p.id) || p);
     for (const { id, ...record } of changes) tx.set(db.collection("subscriptions").doc(id), record);
     if (changes.length) {
       const last = now.reduce((a, b) => (b.endsAtMs > a.endsAtMs ? b : a));
       tx.set(subscriptionRef(email), { ...state, merchantEmail: email, endsAtMs: last.endsAtMs, endsOn: last.endsOn });
     }
-    return changes;
   });
   // Every row, not just the changed ones, so a retry after a failure here catches up.
   for (const { id, ...record } of await subscriptionPayments(email)) await campaignTable.saveSubscription(id, record);
@@ -1800,7 +1814,24 @@ async function refundSubscription(session, charge) {
     const o = d.data();
     if (o.viaSubscription && o.status === "scheduled") await runPaidCampaign(subscribedOrder(d.id), { refresh: true });
   }
-  console.log(`Refund on subscription ${session.id}: ${changed.length} payment(s) changed.`);
+}
+
+/** When a merchant's subscription campaigns run, leaving out cancelled ones. */
+async function subscribedCampaigns(merchantDoc, get = (q) => q.get()) {
+  const snap = await get(db.collection("campaigns").where("merchantEmail", "==", merchantDoc.email));
+  return snap.docs.flatMap((d) => subscription.campaignTimes(d.data(), merchantDoc, Date.now()));
+}
+
+/** Sends back the money for a period its merchant cancelled. Safe to repeat: Stripe pays a refund once per key. */
+async function payRefund(id) {
+  const ref = db.collection("subscriptions").doc(id), payment = (await ref.get()).data();
+  if (!payment || !payment.refundDue) return;
+  const stripe = new Stripe(STRIPE_SECRET_KEY.value());
+  const session = await stripe.checkout.sessions.retrieve(id);
+  // No amount means everything not refunded yet.
+  await stripe.refunds.create({ payment_intent: session.payment_intent, metadata: { reason: "Cancelled by the merchant" } }, { idempotencyKey: "cancel_" + id })
+    .catch((e) => { if (e.code !== "charge_already_refunded") throw e; });
+  await ref.update({ refundDue: false });
 }
 
 // =============================================================================
@@ -1858,12 +1889,17 @@ exports.subscriptionStatus = onRequest({ cors: true, invoker: "public" }, async 
   try {
     const sub = await currentSubscription(merchantDoc);
     const now = Date.now(), active = !!sub && sub.endsAtMs > now;
+    const campaigns = active ? await subscribedCampaigns(merchantDoc) : [];
     const periods = (active ? await subscriptionPayments(merchantDoc.email) : []).sort((a, b) => a.startsAtMs - b.startsAtMs)
-      .map((p) => ({ ...subscription.paidPeriod(p, merchantDoc, now), amount: p.amountPaidSmallestUnit / 100 }))
+      .map((p, _, all) => ({
+        ...subscription.paidPeriod(p, merchantDoc, now), amount: p.amountPaidSmallestUnit / 100, paymentId: p.id, renewal: subscription.isRenewal(p),
+        cantCancel: subscription.cancelProblem(all, p.id, campaigns, merchantDoc, now),
+      }))
       .filter((p) => p.state === "Active" || p.state === "Upcoming");
     return res.status(200).json({
-      success: true, price: subscription.PRICE[merchantDoc.country] || null, days: subscription.DAYS, maxPeriods: subscription.MAX_PERIODS,
-      // Where 1, 2, 3… periods bought now would end.
+      success: true, price: subscription.PRICE[merchantDoc.country] || null, days: subscription.DAYS, noticeDays: subscription.NOTICE_DAYS,
+      // Where 30 days bought now would start and end. A list, as pages opened before today expect.
+      nextStartsOn: subscription.paidPeriod({ ...subscription.period(1, sub ? sub.endsAtMs : 0, merchantDoc, now), amountPaidSmallestUnit: 1 }, merchantDoc, now).startsOn,
       ends: Array.from({ length: subscription.MAX_PERIODS }, (_, i) => subscription.period(i + 1, sub ? sub.endsAtMs : 0, merchantDoc, Date.now()).endsOn),
       used: active ? await usedThisCycle(merchantDoc) : [], periods,
       active, endsAtMs: sub ? sub.endsAtMs : null, endsOn: sub ? sub.endsOn : null,
@@ -1881,7 +1917,7 @@ exports.createSubscriptionCheckout = onRequest({ cors: true, invoker: "public", 
   const { periods, termsVersion, returnUrl, cart } = req.body || {};
   const price = subscription.PRICE[merchantDoc.country];
   if (!price || !["Food", "Groceries"].includes(merchantDoc.category)) return badRequest(res, 422, "Subscriptions aren't available for your business yet.");
-  if (!Number.isInteger(periods) || periods < 1 || periods > subscription.MAX_PERIODS) return badRequest(res, 422, "Please choose how long to subscribe for.");
+  if (!Number.isInteger(periods) || periods < 1 || periods > subscription.MAX_PERIODS) return badRequest(res, 422, "Each payment is for 30 days. Please refresh the page and try again.");
   if (!TERMS_VERSION_RE.test(termsVersion)) return badRequest(res, 422, "Please agree to the GiN Campaign Terms before you pay.");
   if (!returnUrl || typeof returnUrl !== "string") return badRequest(res, 422, "returnUrl is required.");
   try {
@@ -1932,8 +1968,8 @@ exports.launchSubscribedCampaign = onRequest({ cors: true, invoker: "public", ti
   try {
     if ((await db.collection("campaigns").doc(id).get()).exists) return res.status(200).json({ success: true, sessionId: id });
     const sub = await currentSubscription(merchantDoc), now = Date.now();
-    if (!sub || sub.endsAtMs <= now) return badRequest(res, 422, "Your subscription has ended. Please refresh the page to extend it or pay for this campaign.");
-    if (plan.lines.some((l) => l.startsOn && l.startsOn > sub.endsOn)) return badRequest(res, 422, "Your subscription ends before one of these campaigns starts. Please choose an earlier start date, or extend your subscription.");
+    if (!sub || sub.endsAtMs <= now) return badRequest(res, 422, "Your subscription has ended. Please refresh the page to renew it or pay for this campaign.");
+    if (plan.lines.some((l) => l.startsOn && l.startsOn > sub.endsOn)) return badRequest(res, 422, "Your subscription ends before one of these campaigns starts. Please choose an earlier start date, or renew your subscription.");
     await db.collection("pendingCampaignCheckouts").doc(id).set({
       campaign: { ...campaign, viaSubscription: true, terms: sub.terms },
       plan: subscription.capPlan(plan, sub, merchantDoc, now),
@@ -1947,6 +1983,67 @@ exports.launchSubscribedCampaign = onRequest({ cors: true, invoker: "public", ti
   // From here the order exists. If sending fails, the page's next request for the result tries again.
   await runPaidCampaign(subscribedOrder(id)).catch((e) => console.error("Could not send subscribed campaign", id, e));
   return res.status(200).json({ success: true, sessionId: id });
+});
+
+class Refusal extends Error {} // its message is for the merchant
+
+/** Cancels a paid period and refunds it. Rules: cancelProblem in subscription.js. */
+exports.cancelSubscription = onRequest({ cors: true, invoker: "public", secrets: [STRIPE_SECRET_KEY], timeoutSeconds: 300, memory: "1GiB" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const id = String((req.body && req.body.paymentId) || "");
+  if (!ORDER_ID_RE.test(id)) return badRequest(res, 422, "paymentId is required.");
+  let refund = 0, again = false;
+  try {
+    await changePayments(merchantDoc, (payments, campaigns) => {
+      const now = Date.now(), paid = payments.find((p) => p.id === id);
+      if (!paid) throw new Refusal("We couldn't find that payment.");
+      again = !!paid.cancelledAtMs; // a second click, or a retry after a lost connection
+      refund = (again ? paid.cancelRefundSmallestUnit : paid.amountPaidSmallestUnit - (paid.refundedSmallestUnit || 0)) / 100;
+      if (again) return [];
+      const problem = subscription.cancelProblem(payments, id, campaigns, merchantDoc, now);
+      if (problem) throw new Refusal(problem);
+      return subscription.afterRefund(payments, id, paid.amountPaidSmallestUnit, merchantDoc, now)
+        .map((p) => (p.id === id ? { ...p, cancelledAtMs: now, cancelRefundSmallestUnit: Math.round(refund * 100), refundDue: true } : p));
+    });
+  } catch (e) {
+    if (e instanceof Refusal) return badRequest(res, 422, e.message);
+    console.error("cancelSubscription failed", id, e);
+    return badRequest(res, 500, "Couldn't cancel. Please try again.");
+  }
+  // The cancellation stands from here. If Stripe can't be reached, sendDueCampaigns tries the refund again.
+  await payRefund(id).catch((e) => console.error("Could not refund cancelled subscription yet", id, e));
+  return res.status(200).json({ success: true, refund });
+});
+
+/** Cancels one subscription campaign that hasn't started. `line` is its place in the order, from 0. */
+exports.cancelCampaign = onRequest({ cors: true, invoker: "public", timeoutSeconds: 300, memory: "1GiB" }, async (req, res) => {
+  if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const id = String((req.body && req.body.orderId) || ""), line = req.body && req.body.line;
+  if (!ORDER_ID_RE.test(id) || !Number.isInteger(line)) return badRequest(res, 422, "orderId and line are required.");
+  try {
+    await db.runTransaction(async (tx) => {
+      const order = (await tx.get(db.collection("campaigns").doc(id))).data();
+      if (!order || order.merchantEmail !== merchantDoc.email || !order.viaSubscription || !order.lines || !order.lines[line]) throw new Refusal("We couldn't find that campaign.");
+      const done = order.results && order.results.lines[line];
+      if (done && done.cancelled) return;
+      const starts = zoneClock(merchantTimeZone(merchantDoc)).startOfDay(order.lines[line].startsOn || "1970-01-01");
+      if ((done && done.sent !== null) || starts <= Date.now()) throw new Refusal("This campaign has already started, so it can't be cancelled.");
+      if (order.status !== "scheduled") throw new Refusal("Another campaign in this order is being sent. Please try again in a few minutes.");
+      const ref = db.collection("pendingCampaignCheckouts").doc(order.pendingId), pending = (await tx.get(ref)).data();
+      const lines = pending.plan.lines.map((l, i) => (i === line ? { ...l, cancelledAtMs: Date.now() } : l));
+      tx.set(ref, { ...pending, plan: { ...pending.plan, lines } });
+    });
+    await runPaidCampaign(subscribedOrder(id), { refresh: true });
+    return res.status(200).json({ success: true });
+  } catch (e) {
+    if (e instanceof Refusal) return badRequest(res, 422, e.message);
+    console.error("cancelCampaign failed", id, line, e);
+    return badRequest(res, 500, "Couldn't cancel the campaign. Please try again.");
+  }
 });
 
 /** The merchant's next campaign number, used in its discount codes. */

@@ -56,7 +56,7 @@ stub("firebase-functions/v2/scheduler", { onSchedule: (...a) => a.at(-1) });
 stub("firebase-functions/v2/firestore", { onDocumentCreated: (...a) => a.at(-1), onDocumentWritten: (...a) => a.at(-1) });
 stub("firebase-functions/params", { defineSecret: () => ({ value: () => "test" }) });
 
-const stripe = { sessions: new Map() };
+const stripe = { sessions: new Map(), refunds: [], refundError: null };
 stub("stripe", class {
   checkout = { sessions: {
     create: async (o) => {
@@ -66,6 +66,11 @@ stub("stripe", class {
     },
     list: async ({ payment_intent }) => ({ data: [...stripe.sessions.values()].filter((s) => s.payment_intent === payment_intent) }),
     retrieve: async (id) => { if (!stripe.sessions.has(id)) throw Object.assign(new Error("no such session"), { statusCode: 404 }); return { ...stripe.sessions.get(id) }; },
+  } };
+  refunds = { create: async (o, { idempotencyKey }) => {
+    if (stripe.refundError) throw stripe.refundError;
+    if (!stripe.refunds.some((r) => r.idempotencyKey === idempotencyKey)) stripe.refunds.push({ ...o, idempotencyKey });
+    return { id: "re_" + idempotencyKey };
   } };
   webhooks = { constructEvent: (raw) => JSON.parse(raw) };
 });

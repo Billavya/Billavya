@@ -7,7 +7,7 @@ const { campaignSummary, orderLines } = require("./campaignSummary");
 const { DAYS } = require("./subscription");
 
 const TABLE = "Campaign table";
-const STATUS = { sending: "Sending", sent: "Sent", failed: "Failed, will be retried", scheduled: "Scheduled", cancelled: "Cancelled, subscription refunded", submitted: "Received, set up by hand", paid: "Paid, no record of offers sent" };
+const STATUS = { sending: "Sending", sent: "Sent", failed: "Failed, will be retried", scheduled: "Scheduled", cancelled: "Cancelled, subscription refunded", merchantCancelled: "Cancelled by the merchant", submitted: "Received, set up by hand", paid: "Paid, no record of offers sent" };
 const ALREADY_EXISTS = 6;
 
 const date = (ms) => (ms ? new Date(ms) : null);
@@ -43,7 +43,7 @@ function campaignRows(orderId, order) {
     id: `${key}-${i + 1}`,
     row: {
       // An order's campaigns can start on different days, so one may be sent while another waits.
-      ...shared, status: l.cancelled ? STATUS.cancelled : l.sent != null ? STATUS.sent : status, orderTotal: total,
+      ...shared, status: l.cancelled ? (l.cancelledBy ? STATUS.merchantCancelled : STATUS.cancelled) : l.sent != null ? STATUS.sent : status, orderTotal: total,
       campaignNumber: i + 1, campaignsInOrder: lines.length,
       campaign: l.name || "Campaign", parameters: parameters(l.criteria) || null, message: l.message || null, code: l.code || null,
       discountPct: l.discountPct ?? null, maxOff: l.capAmount ?? null, minimumBill: l.minBill ?? null,

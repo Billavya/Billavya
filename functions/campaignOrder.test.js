@@ -146,9 +146,9 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
 
   assert.deepEqual([(await status()).active, (await status()).price], [false, 200]);
   assert.equal((await launch()).status, 422);
-  for (const bad of [{ periods: 0 }, { periods: 13 }, { periods: 1.5 }, { periods: "1" }, { termsVersion: "" }]) assert.equal((await buy(bad)).status, 422, JSON.stringify(bad));
-  assert.equal((await buy({ periods: 3 })).status, 200);
-  assert.equal([...stripe.sessions.values()].at(-1).amount_total, 60000);
+  for (const bad of [{ periods: 0 }, { periods: 2 }, { periods: 1.5 }, { periods: "1" }, { termsVersion: "" }]) assert.equal((await buy(bad)).status, 422, JSON.stringify(bad));
+  assert.equal((await buy()).status, 200);
+  assert.equal([...stripe.sessions.values()].at(-1).amount_total, 20000);
   // The cart they had is kept with the order. One that can't be read doesn't stop the purchase.
   assert.equal((await buy({ cart: [{ name: "Broken" }, null] })).status, 200);
   assert.equal([...stripe.sessions.values()].at(-1).metadata.cartId, "");

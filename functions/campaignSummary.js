@@ -38,7 +38,7 @@ function campaignSummary(order) {
       price: share === undefined || order.viaSubscription ? null : Math.round(amount * share * 100) / 100,
       sent: results ? results.lines[i].sent : null,
       unsupported: results ? results.lines[i].unsupported : [],
-      ...(results && results.lines[i].cancelled && { cancelled: true }),
+      ...(results && results.lines[i].cancelled && { cancelled: true, ...(results.lines[i].cancelledBy && { cancelledBy: results.lines[i].cancelledBy }) }),
     })),
   };
 }
@@ -137,7 +137,7 @@ function campaignSummaryPdf(s, merchant) {
       }
       room(24);
       rule(); y += 6;
-      const went = l.waiting ? "Not launched yet." : l.cancelled ? "Cancelled before its start date, because the subscription was refunded. No offers were sent." : (l.launchedAtMs ? `Launched ${shortDay(l.launchedAtMs, merchantTimeZone(merchant))}. ` : "") + (l.sent == null ? "Offers are being sent." : `Sent to ${l.sent.toLocaleString("en-US")} ${l.sent === 1 ? "customer" : "customers"}.`) + ` Code ${l.code}`;
+      const went = l.waiting ? "Not launched yet." : l.cancelled ? `${l.cancelledBy ? "You cancelled this before its start date." : "Cancelled before its start date, because the subscription was refunded."} No offers were sent.` : (l.launchedAtMs ? `Launched ${shortDay(l.launchedAtMs, merchantTimeZone(merchant))}. ` : "") + (l.sent == null ? "Offers are being sent." : `Sent to ${l.sent.toLocaleString("en-US")} ${l.sent === 1 ? "customer" : "customers"}.`) + ` Code ${l.code}`;
       y += write(went, L + 12, W - 24, { size: 9, color: MUTED }) + 18;
     });
 

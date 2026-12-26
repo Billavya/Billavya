@@ -1,10 +1,13 @@
-// The campaign subscription: a fixed price for each 30 days, paid up front,
-// covering any number of campaigns. Nothing renews by itself. Pure date and
+// The campaign subscription: a fixed price for 30 days, paid up front, covering
+// any number of campaigns. A renewal is another 30 days, starting when the
+// subscription ends. Nothing renews by itself. Pure date and
 // price rules only; index.js does the payments and storage.
 const { merchantTimeZone, zoneClock } = require("./campaignAudience");
 
 const DAYS = 30;
-const MAX_PERIODS = 12;
+const MAX_PERIODS = 1; // each payment is for one period; older ones may hold more
+/** A paid renewal can be cancelled up to this many days before it starts. */
+const NOTICE_DAYS = 7;
 /** Price of 30 days, in whole currency units. A country that isn't here can't subscribe. */
 const PRICE = { Canada: 200 };
 const DAY_MS = 86400000;
@@ -56,6 +59,44 @@ function afterRefund(payments, id, refunded, merchant, now) {
   return changed;
 }
 
+/** Paid for while the subscription was still running, so it started, or will start, when that ended. */
+const isRenewal = (p) => p.renewal !== undefined ? p.renewal : p.startsAtMs > p.createdAtMs;
+
+/** A subscriber's campaigns in one order that aren't cancelled: when each runs, and whether it's yet to go out. */
+function campaignTimes(order, merchant, now) {
+  const clock = zoneClock(merchantTimeZone(merchant)), results = (order.results && order.results.lines) || [];
+  return !order.viaSubscription || !Array.isArray(order.lines) ? [] : order.lines.flatMap((l, i) => {
+    const sent = results[i] && results[i].sent !== null;
+    if (results[i] && results[i].cancelled) return [];
+    const startsAtMs = Math.max(order.createdAtMs, l.startsOn ? clock.startOfDay(l.startsOn) : 0);
+    return [{ name: l.name, startsAtMs, endsAtMs: l.validUntil ? clock.endOfDay(l.validUntil) : startsAtMs + 14 * DAY_MS, planned: !sent && startsAtMs > now }];
+  });
+}
+
+/**
+ * Why a merchant can't cancel a payment now, or null if they can. A period can
+ * be cancelled only while no campaign runs in it, and a renewal only up to a
+ * week before it starts. `campaigns` come from campaignTimes.
+ */
+function cancelProblem(payments, id, campaigns, merchant, now) {
+  const p = payments.find((x) => x.id === id);
+  if (!p || p.endsAtMs <= now || (p.refundedSmallestUnit || 0) >= p.amountPaidSmallestUnit) return "This subscription period is already over.";
+  if (isRenewal(p) && dayAt(now, merchant) > addDays(dayAt(p.startsAtMs + 1000, merchant), -NOTICE_DAYS)) {
+    return "A renewal can only be cancelled at least one week before it starts.";
+  }
+  const names = (list) => list.map((c) => `"${c.name}"`).join(", ");
+  const inside = campaigns.filter((c) => c.startsAtMs < p.endsAtMs && c.endsAtMs > p.startsAtMs), gone = inside.filter((c) => !c.planned);
+  if (gone.length) return `You have already run a campaign in this period: ${names(gone)}. A period with a campaign in it can't be cancelled or refunded.`;
+  if (inside.length) return `You have a campaign planned in this period: ${names(inside)}. Cancel the campaign first, then you can cancel this period.`;
+  // Later paid time moves earlier, which mustn't leave a planned campaign without cover.
+  const after = afterRefund(payments, id, p.amountPaidSmallestUnit, merchant, now);
+  const left = payments.map((x) => after.find((c) => c.id === x.id) || x).filter((x) => x.endsAtMs > x.startsAtMs);
+  const end = Math.max(0, ...left.map((x) => x.endsAtMs));
+  const stranded = campaigns.filter((c) => c.planned && (!paymentAt(left, c.startsAtMs) || c.endsAtMs > end));
+  if (stranded.length) return `Your later renewal would move earlier, and it would no longer cover a campaign you have planned: ${names(stranded)}. Cancel the campaign first, then you can cancel this period.`;
+  return null;
+}
+
 /** The payment whose days include this moment, or undefined. */
 const paymentAt = (payments, ms) => payments.find((p) => p.startsAtMs <= ms && ms < p.endsAtMs);
 
@@ -74,4 +115,4 @@ function capPlan(plan, sub, merchant, now) {
   return { ...plan, lines: plan.lines.map((l) => (endOf(l) >= sub.endsAtMs ? { ...l, validUntil: sub.endsOn, endsWithSubscription: true } : l)) };
 }
 
-module.exports = { DAYS, MAX_PERIODS, PRICE, period, capPlan, afterRefund, paymentAt, paidPeriod };
+module.exports = { NOTICE_DAYS, isRenewal, campaignTimes, cancelProblem, DAYS, MAX_PERIODS, PRICE, period, capPlan, afterRefund, paymentAt, paidPeriod };

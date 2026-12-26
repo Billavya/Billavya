@@ -50,9 +50,9 @@ test("through the real endpoints", async (t) => {
   col("invoices").set("i1", { avyayaId: "GONE", createdAtMs: at("2026-10-20T12:00:00-04:00"), total: 50, items: [], merchant: "R Store", country: "Canada", folder: "Groceries" });
   const hook = (type, object) => call(fns.stripeWebhook, null, { rawBody: JSON.stringify({ type, data: { object } }) });
   const purchase = async (periods) => {
-    await call(fns.createSubscriptionCheckout, { periods, termsVersion: "2026-12-24", returnUrl: "https://ginapp.ca/" }, K);
+    await call(fns.createSubscriptionCheckout, { periods: 1, termsVersion: "2026-12-24", returnUrl: "https://ginapp.ca/" }, K);
     const s = [...stripe.sessions.values()].at(-1);
-    s.payment_status = "paid"; s.amount_total = periods * pay;
+    s.payment_status = "paid"; s.amount_total = periods * pay; s.metadata.periods = String(periods); // older payments held several
     await hook("checkout.session.completed", s);
     return s;
   };

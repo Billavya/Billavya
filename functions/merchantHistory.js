@@ -7,7 +7,7 @@ const { STATUS } = require("./campaignTable");
 
 /** What a campaign is doing today. `today` is the shop's own date, YYYY-MM-DD. */
 function stateOf(row, status, today) {
-  if (row.status === STATUS.cancelled) return "Cancelled";
+  if (row.status === STATUS.cancelled || row.status === STATUS.merchantCancelled) return "Cancelled";
   const sent = status === "sent" || row.offersSent !== null;
   if (!sent && row.startsOn && row.startsOn > today) return "Scheduled";
   if (status === "scheduled" && !sent) return "Sending"; // its day has come; the next hourly run sends it
@@ -21,8 +21,10 @@ function stateOf(row, status, today) {
 function merchantHistory(orders, payments, today, merchant, now) {
   const newest = (a, b) => b.at - a.at;
   const reference = (id, o) => o.submissionReference || String(id).slice(-12).toUpperCase();
-  const campaigns = orders.flatMap(({ id, data }) => campaignRows(id, data).map(({ row }) => ({
-    orderId: id, reference: reference(id, data), at: data.createdAtMs || 0, state: stateOf(row, data.status, today),
+  const campaigns = orders.flatMap(({ id, data }) => campaignRows(id, data).map(({ row }, line) => ({ row, line, state: stateOf(row, data.status, today) })).map(({ row, line, state }) => ({
+    orderId: id, reference: reference(id, data), at: data.createdAtMs || 0, state,
+    ...(state === "Scheduled" && data.viaSubscription && { line }), // cancelCampaign takes it
+    ...(state === "Cancelled" && row.status === STATUS.merchantCancelled && { cancelledBy: "merchant" }),
     method: row.method, name: row.campaign, parameters: row.parameters, message: row.message, code: row.code,
     discountPct: row.discountPct, maxOff: row.maxOff, minimumBill: row.minimumBill, startsOn: row.startsOn, runsUntil: row.runsUntil,
     price: row.price, sent: row.offersSent, summary: Array.isArray(data.lines),

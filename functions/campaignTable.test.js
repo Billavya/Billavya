@@ -69,8 +69,9 @@ test("a failed send shows as failed, then sent", async () => {
 test("subscription: a row for the payment and for every campaign launched with it", async () => {
   clear();
   const cart = order().campaign.plan.lines.map(({ code, ...l }) => l);
-  assert.equal((await call(fns.createSubscriptionCheckout, { periods: 2, termsVersion: "2026-12-24", returnUrl: "https://ginapp.ca/", cart }, C)).status, 200);
+  assert.equal((await call(fns.createSubscriptionCheckout, { periods: 1, termsVersion: "2026-12-24", returnUrl: "https://ginapp.ca/", cart }, C)).status, 200);
   const s = last(); s.payment_status = "paid";
+  Object.assign(s, { amount_total: 40000 }); s.metadata.periods = "2"; // as sold before each payment was 30 days
   await webhook(s);
   await created(fns.campaignTableSubscription, "subscriptions", s.id);
   const l = await call(fns.launchSubscribedCampaign, order("form1"), C);

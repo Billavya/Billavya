@@ -380,10 +380,10 @@
   .sub-periods li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 9px 0; border-top: 1px solid #F3D3B8; }
   .sub-periods .hs-state { background: var(--card); }
   .sub-periods .hs-state.Active { background: #E7F3EA; }
+  .sub-band .sub-cancel { flex-basis: auto; margin: 0; min-height: 32px; padding: 4px 0; font-size: 13.5px; }
+  .sub-right { display: flex; align-items: center; gap: 14px; }
   .sub-now { margin: 0 0 20px; padding: 14px 18px 6px; border-radius: 14px; background: var(--teal-tint); }
   .sub-now h2 { margin: 0 0 8px; font: 700 15.5px "Sora", sans-serif; }
-  .sub-pick { display: block; margin: 0 0 18px; font: 600 14px "Inter", sans-serif; }
-  .sub-pick select { display: block; width: 100%; height: 50px; margin-top: 7px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--card); color: var(--navy); font: 600 16px "Inter", sans-serif; }
   .sub-list { margin: 0 0 20px; padding-left: 20px; font-size: 14.5px; line-height: 1.7; }
   .ct-terms { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 18px; background: var(--card); color: var(--navy); }
   .ct-terms[open] { display: flex; flex-direction: column; }
@@ -824,13 +824,13 @@
   <h1 id="sub-title" tabindex="-1"></h1>
   <p class="pb-lead" id="sub-lead"></p>
   <section class="sub-now" id="sub-now" aria-labelledby="sub-now-title" hidden><h2 id="sub-now-title">What you've paid for</h2><ul class="sub-periods" id="sub-now-periods"></ul></section>
-  <label class="sub-pick">How long?<select id="sub-periods"></select></label>
   <ul class="sub-list">
     <li id="sub-dates"></li>
     <li id="sub-cart"></li>
     <li>Run as many campaigns as you want, from all the ready-made ones.</li>
     <li>A campaign that would run longer stops on the day your subscription ends.</li>
-    <li>It doesn't renew by itself, so you won't be charged again unless you extend it.</li>
+    <li>It doesn't renew by itself, so you won't be charged again unless you renew it.</li>
+    <li id="sub-cancel-rule"></li>
   </ul>
   <div class="ct-total"><span>Total</span><span id="sub-total"></span></div>
   <p class="ct-hint" id="sub-hint"></p>
@@ -866,10 +866,14 @@
     <p>You are responsible for your products, prices, taxes, refunds and any complaint about what you sell.</p>
     <h3>Price and payment</h3>
     <p>The total is shown before you pay. Stripe takes the card payment, and GiN doesn't receive your full card number. A campaign paid for on its own is priced by the week, and part of a week counts as a week. Each payment is for one order and doesn't renew. The discount you give shoppers is your own cost, on top of the price of the campaign.</p>
-    <h3>Subscription</h3>
-    <p>A subscription lets you run any number of campaigns for the days you pay for. Each 30 days start on the day you pay, or when your current subscription ends. It doesn't renew by itself.</p>
-    <p>Every campaign stops by the end of the last day of your subscription, even if you chose a later date. If you extend after a campaign has gone out, that campaign keeps its end date, and you can launch it again.</p>
-    <p>You can cancel for a full refund before you launch your first campaign. After that, we don't refund unused days, except where we made an error or the law requires it.</p>
+    <h3>Subscription and renewal</h3>
+    <p>A subscription lets you run any number of campaigns for 30 days, starting on the day you pay. It doesn't renew by itself, and a running subscription can't be extended. You can renew it instead. A renewal starts when your current subscription ends and lasts 30 days. Each renewal is paid for separately.</p>
+    <p>Every campaign stops by the end of the last day of your subscription, even if you chose a later date. If you renew after a campaign has gone out, that campaign keeps its end date, and you can launch it again.</p>
+    <h3>Cancelling a subscription</h3>
+    <p>You can cancel a subscription period for a full refund only if there is no campaign in it. Once a campaign has run on any day of the period, we don't cancel or refund that period.</p>
+    <p>You can cancel a renewal for a full refund only if you do it at least one week before it starts, and there is no campaign in it.</p>
+    <p>You can cancel a subscription campaign at any time before its start date. A campaign you cancel this way no longer counts as a campaign in the period.</p>
+    <p>A cancelled period ends at once. If you have paid for later periods, they move earlier. The refund goes back to the card you paid with. We will still refund you where we made an error or the law requires it.</p>
     <h3>Refunds</h3>
     <p>If you paid for a single campaign, you can cancel for a full refund if no offers have gone out. If we can't send a campaign, we will refund it. If a campaign reaches nobody, you can choose a refund or a new campaign of the same price.</p>
     <p>We don't refund a campaign that has gone out, except where we made an error or the law requires it.</p>
@@ -883,6 +887,12 @@
     <p>Email avyayasolutionscorporation@gmail.com.</p>
   </div>
   <div class="ct-terms-foot"><button class="ct-pay" id="ct-terms-close" type="button">Close</button></div>
+</dialog>
+
+<dialog class="ct-terms" id="cx" aria-labelledby="cx-title" aria-describedby="cx-text">
+  <h2 id="cx-title"></h2>
+  <div class="ct-terms-text"><p id="cx-text" role="status"></p><div class="pb-msg" id="cx-msg" role="alert"></div></div>
+  <div class="ct-terms-foot"><button class="ct-pay" id="cx-yes" type="button"></button><button class="ct-pay ct-second" id="cx-no" type="button"></button></div>
 </dialog>
 
 
@@ -1272,9 +1282,9 @@
     $("sub-band").hidden = !on;
     if (on) {
       $("sub-band-text").innerHTML = "<b>Subscribed until " + subDay(sub.endsOn) + "</b>Run as many campaigns as you want.";
-      $("sub-band").querySelector("button").textContent = "Extend";
-      $("sub-band-periods").innerHTML = subPeriods();
-      $("sub-band-periods").hidden = $("sub-band-periods").children.length < 2; // one period says no more than the line above
+      $("sub-band").querySelector("button").textContent = "Renew";
+      $("sub-band-periods").innerHTML = subPeriods(true);
+      $("sub-band-periods").hidden = !$("sub-band-periods").children.length;
     }
     $("sr-note").textContent = on ? "No offers go out until you launch. The campaign stops by " + subDay(sub.endsOn) + ", when your subscription ends."
       : "Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.";
@@ -1286,9 +1296,76 @@
   }
   function subDates(p) { return p.startsOn.slice(0, 4) === p.endsOn.slice(0, 4) ? subDay(p.startsOn).replace(/, \d+$/, "") + " to " + subDay(p.endsOn) : subDay(p.startsOn) + " to " + subDay(p.endsOn); }
   /** The running period, then any already paid for. */
-  function subPeriods() {
-    return (sub.periods || []).map((p) => "<li><span>" + subDates(p) + " · " + hsMoney(p.amount) + (p.refunded ? ", " + hsMoney(p.refunded) + " refunded" : "") + '</span><span class="hs-state ' + p.state + '">' + (p.state === "Upcoming" ? "Paid, starts later" : "Active now") + "</span></li>").join("");
+  function subPeriods(canCancel) {
+    return (sub.periods || []).map((p, i) => "<li><span>" + subDates(p) + " · " + hsMoney(p.amount) + (p.refunded ? ", " + hsMoney(p.refunded) + " refunded" : "") + '</span><span class="sub-right"><span class="hs-state ' + p.state + '">' + (p.state === "Upcoming" ? "Paid, starts later" : "Active now") + "</span>" +
+      (canCancel && p.paymentId ? '<button type="button" class="ct-link sub-cancel" data-sub-cancel="' + i + '" aria-label="' + subCancelName(p) + ", " + subDates(p) + '">' + subCancelName(p) + "</button>" : "") + "</span></li>").join("");
   }
+  function subCancelName(p) { return p.renewal ? "Cancel renewal" : "Cancel subscription"; }
+  // ---- Cancelling a period or a planned campaign. Both ask first, in the same box.
+  let cxRun = null;
+  /** `run` returns the message to show when it's done. Without it, the box only explains. */
+  function cxAsk(title, text, yes, run) {
+    cxRun = run || null;
+    $("cx-title").textContent = title;
+    $("cx-text").textContent = text;
+    $("cx-msg").textContent = "";
+    $("cx-yes").hidden = !run;
+    $("cx-yes").disabled = false;
+    $("cx-yes").textContent = yes || "";
+    $("cx-no").textContent = run ? "Go back" : "Close";
+    if (!$("cx").open) $("cx").showModal();
+  }
+  async function cxYes() {
+    const run = cxRun, who = merchant, title = $("cx-title").textContent, was = $("cx-yes").textContent;
+    if (!run) return;
+    cxRun = null;
+    $("cx-yes").disabled = true;
+    $("cx-yes").textContent = "Cancelling…";
+    $("cx-msg").textContent = "";
+    try {
+      const done = await run();
+      if (merchant !== who) return;
+      if ($("cx").open) cxAsk("Cancelled", done);
+      subLoad();
+      hsLoad();
+    } catch (e) {
+      if (merchant !== who) return;
+      if ($("cx").open && $("cx-title").textContent === title) {
+        cxRun = run;
+        $("cx-msg").textContent = e.forMerchant || "We couldn't confirm the cancellation. Please try again.";
+        $("cx-yes").disabled = false;
+        $("cx-yes").textContent = was;
+      }
+    }
+  }
+  async function cxCall(name, body) {
+    const res = await fetch("https://us-central1-letsgetdirty.cloudfunctions.net/" + name, {
+      method: "POST", headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(120000),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(name + " " + res.status), { forMerchant: res.status === 422 && json.error });
+    return json;
+  }
+  function subCancel(p) {
+    const what = p.renewal ? "renewal" : "subscription", back = hsMoney(p.amount - p.refunded);
+    if (p.cantCancel) return cxAsk("This " + what + " can't be cancelled", p.cantCancel);
+    const later = sub.periods.some((x) => x.startsOn > p.startsOn);
+    cxAsk("Cancel this " + what + "?", subDates(p) + ". " + back + " will be refunded to the card you paid with. " +
+      (p.state === "Active" ? "This period ends right away." : "Your current subscription isn't affected.") + (later ? " The later period you have paid for will move earlier." : ""), subCancelName(p),
+      async () => { const r = await cxCall("cancelSubscription", { paymentId: p.paymentId }); return "Your " + what + " is cancelled. " + hsMoney(r.refund) + " is on its way back to your card. Banks usually take 5 to 10 business days to show it."; });
+  }
+  function campaignCancel(orderId, line) {
+    const c = past.campaigns.find((x) => x.orderId === orderId && x.line === line);
+    if (c) cxAsk("Cancel this campaign?", '"' + c.name + '" was due to start on ' + subDay(c.startsOn) + ". No offers will be sent. You can't undo this, but you can set it up again.", "Cancel campaign",
+      async () => { await cxCall("cancelCampaign", { orderId, line }); return '"' + c.name + '" is cancelled. No offers will be sent.'; });
+  }
+  $("cx-yes").addEventListener("click", cxYes);
+  $("cx-no").addEventListener("click", () => $("cx").close());
+  document.addEventListener("click", (e) => {
+    const s = e.target.closest("[data-sub-cancel]"), c = e.target.closest("[data-hs-cancel]");
+    if (s) subCancel(sub.periods[s.dataset.subCancel]);
+    if (c) campaignCancel(c.dataset.hsCancel, Number(c.dataset.line));
+  });
   /** The first screen: subscribe or pay per use. A subscriber goes straight to the campaigns. */
   function subChoices(on, sold) {
     const food = merchant.category === "Food", rate = currencySymbol(merchant.country || "India") + CUSTOM_PER_CRITERION_WEEKLY[merchant.country || "India"];
@@ -1310,9 +1387,8 @@
   function subOpen() {
     const on = subOn();
     subFrom = $("cart-wrap").hidden ? "chooser-wrap" : "cart-wrap";
-    $("sub-title").textContent = on ? "Extend your subscription" : "Run unlimited campaigns";
-    $("sub-lead").textContent = "One price for every campaign you run. $" + sub.price + " for each " + sub.days + " days.";
-    $("sub-periods").innerHTML = sub.ends.map((_, i) => '<option value="' + (i + 1) + '">' + sub.days * (i + 1) + " days, $" + (sub.price * (i + 1)).toLocaleString() + "</option>").join("");
+    $("sub-title").textContent = on ? "Renew your subscription" : "Run unlimited campaigns";
+    $("sub-lead").textContent = "One price for every campaign you run. $" + sub.price + " for " + sub.days + " days.";
     $("sub-now-periods").innerHTML = on ? subPeriods() : "";
     $("sub-now").hidden = !$("sub-now-periods").children.length;
     $("sub-terms-ok").checked = false;
@@ -1327,10 +1403,12 @@
     window.scrollTo(0, 0);
   }
   function subTotal() {
-    const n = Number($("sub-periods").value), end = subDay(sub.ends[n - 1]);
-    $("sub-dates").textContent = subOn() ? "Adds " + sub.days * n + " days to your subscription, so it runs until " + end + "." : "Starts when you pay and runs until " + end + ".";
-    $("sub-total").textContent = "$" + (sub.price * n).toLocaleString() + " CAD";
-    $("sub-hint").textContent = "One payment for the whole " + sub.days * n + " days.";
+    const on = subOn(), end = subDay(sub.ends[0]);
+    $("sub-dates").textContent = on ? "Your renewal starts " + (sub.nextStartsOn ? "on " + subDay(sub.nextStartsOn) + ", " : "") + "when your current subscription ends, and lasts " + sub.days + " days, until " + end + "." : "Starts when you pay and lasts " + sub.days + " days, until " + end + ".";
+    const late = on && sub.nextStartsOn && (Date.parse(sub.nextStartsOn) - Date.parse(new Date().toLocaleDateString("en-CA"))) / 864e5 < sub.noticeDays;
+    $("sub-cancel-rule").textContent = late ? "This renewal starts in less than a week, so you can't cancel it or get a refund after you pay." : on ? "You can cancel this renewal for a full refund up to one week before it starts, if it has no campaign in it." : "You can cancel for a full refund as long as there is no campaign in it.";
+    $("sub-total").textContent = "$" + sub.price.toLocaleString() + " CAD";
+    $("sub-hint").textContent = "One payment for " + sub.days + " days.";
   }
   /** The campaigns in the cart, ready for the server. Empty if there's no cart. */
   function subCart() {
@@ -1359,7 +1437,7 @@
       const res = await fetch("https://us-central1-letsgetdirty.cloudfunctions.net/createSubscriptionCheckout", {
         method: "POST",
         headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ periods: Number($("sub-periods").value), termsVersion: CAMPAIGN_TERMS_VERSION, cart: subCart(), returnUrl: window.location.origin + window.location.pathname }),
+        body: JSON.stringify({ periods: 1, termsVersion: CAMPAIGN_TERMS_VERSION, cart: subCart(), returnUrl: window.location.origin + window.location.pathname }),
       });
       const json = await res.json();
       if (!res.ok || !json.url) throw Object.assign(new Error(json.error || "Could not start checkout."), { forMerchant: res.status === 422 && json.error });
@@ -1374,7 +1452,6 @@
   }
   function subPayReset() { $("sub-pay").disabled = false; $("sub-pay").textContent = "Continue to payment"; }
   document.querySelectorAll("[data-sub-open]").forEach((b) => b.addEventListener("click", subOpen));
-  $("sub-periods").addEventListener("change", subTotal);
   $("sub-terms-ok").addEventListener("change", () => subProblem(""));
   $("sub-pay").addEventListener("click", subPay);
 
@@ -1474,6 +1551,7 @@
     hsShow();
     subPayReset();
     if ($("ct-terms").open) $("ct-terms").close();
+    if ($("cx").open) $("cx").close();
     $("chooser-wrap").hidden = true;
     $("overview-wrap").hidden = true;
     $("tierpick-wrap").hidden = true;
@@ -2321,7 +2399,7 @@
   const CAMPAIGN_RESULT_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/campaignResult";
   const DOWNLOAD_SUMMARY_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/downloadCampaignSummary";
   // Change this whenever the wording in #ct-terms changes. It is saved with each order.
-  const CAMPAIGN_TERMS_VERSION = "2026-12-25";
+  const CAMPAIGN_TERMS_VERSION = "2026-12-26";
   const PENDING_EXEC_KEY = "avyaya_pending_campaign_exec";
 
   // Was a cosmetic setTimeout + immediate addDoc — nothing was ever actually
@@ -2715,7 +2793,7 @@
       [order.viaSubscription ? "Launched on" : "Paid on", new Date(order.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })]]
       .map((x) => "<dt>" + x[0] + "</dt><dd>" + escapeHtml(x[1]) + "</dd>").join("");
     $("paid-lines").innerHTML = !order.lines.length ? "" : campaignTable(order.lines.map((l) => Object.assign({}, l, {
-      result: l.waiting ? "Not launched yet" : l.cancelled ? "Cancelled, because the subscription was refunded" : l.sent == null ? (order.status === "scheduled" ? "Offers go out on " + subDay(l.startsOn) : "") : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
+      result: l.waiting ? "Not launched yet" : l.cancelled ? (l.cancelledBy ? "You cancelled this campaign" : "Cancelled, because the subscription was refunded") : l.sent == null ? (order.status === "scheduled" ? "Offers go out on " + subDay(l.startsOn) : "") : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
     })), order.symbol);
     $("paid-total").textContent = total;
     hsLoad(); // the main page and the history now include this order
@@ -2785,12 +2863,13 @@
   function hsPdf(r) { return r.summary ? '<button type="button" class="ct-link" data-hs-pdf="' + escapeHtml(r.orderId) + '" aria-label="Download order summary ' + escapeHtml(r.reference) + '">Download order summary (PDF)</button>' : ""; }
   function hsCampaign(c, full) {
     const offer = c.discountPct == null ? "" : c.discountPct + "% off" + (c.maxOff == null ? "" : ", up to " + hsMoney(c.maxOff) + " a bill") + (c.minimumBill ? ", on bills over " + hsMoney(c.minimumBill) : "");
-    const sent = c.state === "Cancelled" ? "No offers sent, because the subscription was refunded" : c.sent == null ? "" : "Sent to " + c.sent.toLocaleString() + (c.sent === 1 ? " customer" : " customers");
+    const sent = c.state === "Cancelled" ? (c.cancelledBy ? "You cancelled it, so no offers were sent" : "No offers sent, because the subscription was refunded") : c.sent == null ? "" : "Sent to " + c.sent.toLocaleString() + (c.sent === 1 ? " customer" : " customers");
     const until = c.state === "Cancelled" ? (c.startsOn ? "Was to start " + subDay(c.startsOn) : "") : c.runsUntil ? c.startsOn && c.state !== "Active" ? (c.state === "Ended" ? "Ran " : "Runs ") + subDay(c.startsOn) + " to " + subDay(c.runsUntil) : (c.state === "Ended" ? "Ended " : "Runs until ") + subDay(c.runsUntil) : "";
     const line = (parts, dim) => { const t = parts.filter(Boolean).join(" · "); return t ? "<p" + (dim ? ' class="hs-dim"' : "") + ">" + escapeHtml(t) + "</p>" : ""; };
     return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(c.name) + '</b><span class="hs-state ' + c.state + '">' + c.state + "</span></div>" +
       line([offer, until, sent]) + (full ? line([c.parameters]) : "") +
-      (full ? line(["Ordered " + hsDate(c.at), c.method === "Subscription" ? "Included in your subscription" : c.price == null ? "Pay per use" : hsMoney(c.price), c.code && "Code " + c.code, "Reference " + c.reference], true) + hsPdf(c) : "") + "</article>";
+      (full ? line(["Ordered " + hsDate(c.at), c.method === "Subscription" ? "Included in your subscription" : c.price == null ? "Pay per use" : hsMoney(c.price), c.code && "Code " + c.code, "Reference " + c.reference], true) + hsPdf(c) : "") +
+      (c.line === undefined ? "" : (full ? " " : "") + '<button type="button" class="ct-link" data-hs-cancel="' + escapeHtml(c.orderId) + '" data-line="' + c.line + '" aria-label="Cancel campaign ' + escapeHtml(c.name) + '">Cancel campaign</button>') + "</article>";
   }
   function hsPayment(p) {
     const dates = !p.endsOn || p.state === "Refunded" ? "" : ", " + (p.startsOn ? subDates(p) : "until " + subDay(p.endsOn));
@@ -3572,7 +3651,7 @@
     if (!start || !end) return "Choose a start date and an end date.";
     if (start < pbPlus("", 0)) return "The start date has passed. Choose today or later.";
     if (end < start) return "The end date must be on or after the start date.";
-    if (subOn()) return end > sub.endsOn ? "Your subscription ends on " + subDay(sub.endsOn) + ". Choose dates up to then, or extend it." : "";
+    if (subOn()) return end > sub.endsOn ? "Your subscription ends on " + subDay(sub.endsOn) + ". Choose dates up to then, or renew it." : "";
     if (start > pbLastStart()) return "Choose a start date in the next " + PB_MAX_AHEAD + " days.";
     return end > pbLastEnd(start) ? "A campaign can run for up to " + PB_MAX_WEEKS + " weeks. Choose an end date up to " + subDay(pbLastEnd(start)) + "." : "";
   }
