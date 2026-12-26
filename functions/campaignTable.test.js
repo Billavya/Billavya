@@ -46,7 +46,7 @@ test("pay per use: one row per campaign, from checkout to sent", async () => {
     id: id + "-1", type: "Campaign", method: "Pay per use", orderId: s.id, reference: "REF-1", merchantEmail: "a@x.com", businessName: "My Store", category: "Groceries",
     country: "Canada", city: "Toronto", currency: "CAD", termsVersion: "2026-12-23", status: "Sent", orderTotal: 30, campaignNumber: 1, campaignsInOrder: 2,
     campaign: "Win back", parameters: first.parameters, message: "Come back soon.", code: "AVY-MYS-DEC-52-01-01", discountPct: 15, maxOff: 10, minimumBill: 30,
-    weeks: 1, startsOn: null, runsUntil: day(7), price: 10, offersSent: 2,
+    weeks: 1, startsOn: null, runsUntil: day(7), price: 10, offersSent: 2, subscriptionId: null,
   });
   assert.match(first.parameters, /: 30 days$/);
   assert.equal(/GONE|REGULAR|undefined/.test(JSON.stringify(rows())), false); // never which shoppers

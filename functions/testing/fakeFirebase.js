@@ -60,10 +60,11 @@ const stripe = { sessions: new Map() };
 stub("stripe", class {
   checkout = { sessions: {
     create: async (o) => {
-      const s = { id: "cs_test_" + String(nextId++).padStart(12, "0"), url: "https://stripe.test", payment_status: "unpaid", metadata: o.metadata, amount_total: o.line_items[0].price_data.unit_amount * o.line_items[0].quantity, currency: o.line_items[0].price_data.currency };
+      const s = { id: "cs_test_" + String(nextId++).padStart(12, "0"), url: "https://stripe.test", payment_status: "unpaid", payment_intent: "pi_" + nextId, metadata: o.metadata, amount_total: o.line_items[0].price_data.unit_amount * o.line_items[0].quantity, currency: o.line_items[0].price_data.currency };
       stripe.sessions.set(s.id, s);
       return s;
     },
+    list: async ({ payment_intent }) => ({ data: [...stripe.sessions.values()].filter((s) => s.payment_intent === payment_intent) }),
     retrieve: async (id) => { if (!stripe.sessions.has(id)) throw Object.assign(new Error("no such session"), { statusCode: 404 }); return { ...stripe.sessions.get(id) }; },
   } };
   webhooks = { constructEvent: (raw) => JSON.parse(raw) };

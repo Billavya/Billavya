@@ -2,10 +2,12 @@
 // screen. Read from the orders themselves, so a campaign shows up the moment
 // it is launched. Built from the same rows as the Campaign table.
 const { campaignRows } = require("./campaignTable");
-const { DAYS } = require("./subscription");
+const { DAYS, paidPeriod } = require("./subscription");
+const { STATUS } = require("./campaignTable");
 
 /** What a campaign is doing today. `today` is the shop's own date, YYYY-MM-DD. */
 function stateOf(row, status, today) {
+  if (row.status === STATUS.cancelled) return "Cancelled";
   const sent = status === "sent" || row.offersSent !== null;
   if (!sent && row.startsOn && row.startsOn > today) return "Scheduled";
   if (status === "scheduled" && !sent) return "Sending"; // its day has come; the next hourly run sends it
@@ -16,7 +18,7 @@ function stateOf(row, status, today) {
 }
 
 /** `orders` and `payments` are [{ id, data }] from `campaigns` and `subscriptions`. Newest first. */
-function merchantHistory(orders, payments, today) {
+function merchantHistory(orders, payments, today, merchant, now) {
   const newest = (a, b) => b.at - a.at;
   const reference = (id, o) => o.submissionReference || String(id).slice(-12).toUpperCase();
   const campaigns = orders.flatMap(({ id, data }) => campaignRows(id, data).map(({ row }) => ({
@@ -32,7 +34,7 @@ function merchantHistory(orders, payments, today) {
     }),
     ...payments.map(({ id, data }) => ({
       orderId: id, reference: "SUB-" + String(data.stripeSessionId || id).slice(-10).toUpperCase(), at: data.createdAtMs || 0, type: "Subscription",
-      amount: data.amountPaidSmallestUnit / 100, names: [`${data.periods * DAYS} days of unlimited campaigns`], endsOn: data.endsOn || null, summary: true,
+      amount: data.amountPaidSmallestUnit / 100, names: [`${data.periods * DAYS} days of unlimited campaigns`], ...paidPeriod(data, merchant, now), summary: true,
     })),
   ];
   return { campaigns: campaigns.sort(newest), payments: paid.sort(newest) };

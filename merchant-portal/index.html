@@ -375,6 +375,13 @@
   .sub-band button { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 11px; background: var(--navy); color: #fff; font: 700 14px "Inter", sans-serif; cursor: pointer; }
   .sub-band .ct-link { flex-basis: 100%; min-height: 0; padding: 0; background: none; color: var(--teal-dark); text-align: left; }
   .sub-band button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+  /* Each period paid for, in order. */
+  .sub-periods { flex-basis: 100%; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  .sub-periods li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 9px 0; border-top: 1px solid #F3D3B8; }
+  .sub-periods .hs-state { background: var(--card); }
+  .sub-periods .hs-state.Active { background: #E7F3EA; }
+  .sub-now { margin: 0 0 20px; padding: 14px 18px 6px; border-radius: 14px; background: var(--teal-tint); }
+  .sub-now h2 { margin: 0 0 8px; font: 700 15.5px "Sora", sans-serif; }
   .sub-pick { display: block; margin: 0 0 18px; font: 600 14px "Inter", sans-serif; }
   .sub-pick select { display: block; width: 100%; height: 50px; margin-top: 7px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: 11px; background: var(--card); color: var(--navy); font: 600 16px "Inter", sans-serif; }
   .sub-list { margin: 0 0 20px; padding-left: 20px; font-size: 14.5px; line-height: 1.7; }
@@ -721,7 +728,7 @@
   <div class="chooser-card">
     <h2 id="choose-title"></h2>
     <p class="sub" id="choose-sub"></p>
-    <div class="sub-band" id="sub-band" hidden><span id="sub-band-text"></span><button type="button" data-sub-open></button><button type="button" class="ct-link" id="sub-order">Download order summary (PDF)</button></div>
+    <div class="sub-band" id="sub-band" hidden><span id="sub-band-text"></span><button type="button" data-sub-open></button><ul class="sub-periods" id="sub-band-periods" aria-label="Your paid periods" hidden></ul><button type="button" class="ct-link" id="sub-order">Download order summary (PDF)</button></div>
     <div class="chooser-grid" id="choose-grid" hidden>
       <button class="chooser-btn" id="choose-sub-btn" type="button" data-sub-open>
         <span class="chooser-title">Subscription</span>
@@ -816,6 +823,7 @@
 <main class="pb-wrap ct-wrap" id="sub-wrap" hidden>
   <h1 id="sub-title" tabindex="-1"></h1>
   <p class="pb-lead" id="sub-lead"></p>
+  <section class="sub-now" id="sub-now" aria-labelledby="sub-now-title" hidden><h2 id="sub-now-title">What you've paid for</h2><ul class="sub-periods" id="sub-now-periods"></ul></section>
   <label class="sub-pick">How long?<select id="sub-periods"></select></label>
   <ul class="sub-list">
     <li id="sub-dates"></li>
@@ -1265,6 +1273,8 @@
     if (on) {
       $("sub-band-text").innerHTML = "<b>Subscribed until " + subDay(sub.endsOn) + "</b>Run as many campaigns as you want.";
       $("sub-band").querySelector("button").textContent = "Extend";
+      $("sub-band-periods").innerHTML = subPeriods();
+      $("sub-band-periods").hidden = $("sub-band-periods").children.length < 2; // one period says no more than the line above
     }
     $("sr-note").textContent = on ? "No offers go out until you launch. The campaign stops by " + subDay(sub.endsOn) + ", when your subscription ends."
       : "Your submission is recorded with a timestamp. No payment has been taken yet, and no offers reach customers until payment completes.";
@@ -1273,6 +1283,11 @@
     if ($("pb-grid").children.length) { PLAYBOOK.forEach((p) => { pbFixDates(p, $("pb-" + p.id)); pbRefresh(p, $("pb-" + p.id)); }); pbShowCart(); }
     if (sob.merchant) sobRenderPrice();
     if (ctx && !$("builder-wrap").hidden) renderSummary(selectedTierKey);
+  }
+  function subDates(p) { return p.startsOn.slice(0, 4) === p.endsOn.slice(0, 4) ? subDay(p.startsOn).replace(/, \d+$/, "") + " to " + subDay(p.endsOn) : subDay(p.startsOn) + " to " + subDay(p.endsOn); }
+  /** The running period, then any already paid for. */
+  function subPeriods() {
+    return (sub.periods || []).map((p) => "<li><span>" + subDates(p) + " · " + hsMoney(p.amount) + (p.refunded ? ", " + hsMoney(p.refunded) + " refunded" : "") + '</span><span class="hs-state ' + p.state + '">' + (p.state === "Upcoming" ? "Paid, starts later" : "Active now") + "</span></li>").join("");
   }
   /** The first screen: subscribe or pay per use. A subscriber goes straight to the campaigns. */
   function subChoices(on, sold) {
@@ -1298,6 +1313,8 @@
     $("sub-title").textContent = on ? "Extend your subscription" : "Run unlimited campaigns";
     $("sub-lead").textContent = "One price for every campaign you run. $" + sub.price + " for each " + sub.days + " days.";
     $("sub-periods").innerHTML = sub.ends.map((_, i) => '<option value="' + (i + 1) + '">' + sub.days * (i + 1) + " days, $" + (sub.price * (i + 1)).toLocaleString() + "</option>").join("");
+    $("sub-now-periods").innerHTML = on ? subPeriods() : "";
+    $("sub-now").hidden = !$("sub-now-periods").children.length;
     $("sub-terms-ok").checked = false;
     subProblem("");
     subTotal();
@@ -2694,11 +2711,11 @@
         (order.status === "scheduled" ? " The rest will go out on their start dates." : "") +
         (unused.length ? " Not used, because GiN has no data for it yet: " + unused.join("; ") + "." : "");
     $("paid-facts").innerHTML = [["Business", order.businessName], ["Reference", order.reference],
-      ...(plan ? [["Subscription", plan.days + " days"], ["Runs until", subDay(plan.endsOn)]] : []),
+      ...(plan ? [["Subscription", plan.days + " days"], ["Runs until", subDay(plan.endsOn)]] : []), ...(order.refunded ? [["Refunded", order.symbol + Number(order.refunded).toLocaleString()]] : []),
       [order.viaSubscription ? "Launched on" : "Paid on", new Date(order.paidAtMs).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })]]
       .map((x) => "<dt>" + x[0] + "</dt><dd>" + escapeHtml(x[1]) + "</dd>").join("");
     $("paid-lines").innerHTML = !order.lines.length ? "" : campaignTable(order.lines.map((l) => Object.assign({}, l, {
-      result: l.waiting ? "Not launched yet" : l.sent == null ? (order.status === "scheduled" ? "Offers go out on " + subDay(l.startsOn) : "") : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
+      result: l.waiting ? "Not launched yet" : l.cancelled ? "Cancelled, because the subscription was refunded" : l.sent == null ? (order.status === "scheduled" ? "Offers go out on " + subDay(l.startsOn) : "") : "Sent to " + l.sent.toLocaleString() + (l.sent === 1 ? " customer" : " customers") + ". Code " + l.code,
     })), order.symbol);
     $("paid-total").textContent = total;
     hsLoad(); // the main page and the history now include this order
@@ -2768,15 +2785,16 @@
   function hsPdf(r) { return r.summary ? '<button type="button" class="ct-link" data-hs-pdf="' + escapeHtml(r.orderId) + '" aria-label="Download order summary ' + escapeHtml(r.reference) + '">Download order summary (PDF)</button>' : ""; }
   function hsCampaign(c, full) {
     const offer = c.discountPct == null ? "" : c.discountPct + "% off" + (c.maxOff == null ? "" : ", up to " + hsMoney(c.maxOff) + " a bill") + (c.minimumBill ? ", on bills over " + hsMoney(c.minimumBill) : "");
-    const sent = c.sent == null ? "" : "Sent to " + c.sent.toLocaleString() + (c.sent === 1 ? " customer" : " customers");
-    const until = c.runsUntil ? c.startsOn && c.state !== "Active" ? (c.state === "Ended" ? "Ran " : "Runs ") + subDay(c.startsOn) + " to " + subDay(c.runsUntil) : (c.state === "Ended" ? "Ended " : "Runs until ") + subDay(c.runsUntil) : "";
+    const sent = c.state === "Cancelled" ? "No offers sent, because the subscription was refunded" : c.sent == null ? "" : "Sent to " + c.sent.toLocaleString() + (c.sent === 1 ? " customer" : " customers");
+    const until = c.state === "Cancelled" ? (c.startsOn ? "Was to start " + subDay(c.startsOn) : "") : c.runsUntil ? c.startsOn && c.state !== "Active" ? (c.state === "Ended" ? "Ran " : "Runs ") + subDay(c.startsOn) + " to " + subDay(c.runsUntil) : (c.state === "Ended" ? "Ended " : "Runs until ") + subDay(c.runsUntil) : "";
     const line = (parts, dim) => { const t = parts.filter(Boolean).join(" · "); return t ? "<p" + (dim ? ' class="hs-dim"' : "") + ">" + escapeHtml(t) + "</p>" : ""; };
     return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(c.name) + '</b><span class="hs-state ' + c.state + '">' + c.state + "</span></div>" +
       line([offer, until, sent]) + (full ? line([c.parameters]) : "") +
       (full ? line(["Ordered " + hsDate(c.at), c.method === "Subscription" ? "Included in your subscription" : c.price == null ? "Pay per use" : hsMoney(c.price), c.code && "Code " + c.code, "Reference " + c.reference], true) + hsPdf(c) : "") + "</article>";
   }
   function hsPayment(p) {
-    return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(p.type) + "</b><b style=\"flex:none\">" + hsMoney(p.amount) + "</b></div><p>" + escapeHtml(p.names.join(", ") + (p.endsOn ? ", until " + subDay(p.endsOn) : "")) +
+    const dates = !p.endsOn || p.state === "Refunded" ? "" : ", " + (p.startsOn ? subDates(p) : "until " + subDay(p.endsOn));
+    return '<article class="hs-row"><div class="hs-top"><b>' + escapeHtml(p.type) + "</b>" + (p.state ? '<span class="hs-state ' + p.state + '">' + p.state + "</span>" : "") + "<b style=\"flex:none\">" + hsMoney(p.amount) + "</b></div><p>" + escapeHtml(p.names.join(", ") + dates + (p.refunded ? ". " + hsMoney(p.refunded) + " refunded." : "")) +
       '</p><p class="hs-dim">' + escapeHtml("Paid " + hsDate(p.at) + " · Reference " + p.reference) + "</p>" + hsPdf(p) + "</article>";
   }
   /** The chosen tab's rows that pass every filter, sorted. */
@@ -2820,13 +2838,14 @@
     $("hs-count").textContent = "";
     if (!ready) { $("hs-list").innerHTML = note(past ? retry : "Loading…"); return; }
     // Only the statuses this merchant has.
-    const states = ["Active", "Scheduled", "Sending", "Sent", "Ended", "Received"].filter((s) => past.campaigns.some((c) => c.state === s || (s === "Active" && c.state === "Sending"))), was = $("hs-state").value;
+    const states = ["Active", "Scheduled", "Sending", "Sent", "Ended", "Cancelled", "Received"].filter((s) => past.campaigns.some((c) => c.state === s || (s === "Active" && c.state === "Sending"))), was = $("hs-state").value;
     $("hs-state").innerHTML = '<option value="">All</option>' + states.map((s) => "<option>" + s + "</option>").join("");
     if (states.includes(was)) $("hs-state").value = was;
     if (!past[hsTab].length) { $("hs-list").innerHTML = note(pay ? "You haven't made any payments yet." : "You haven't launched any campaigns yet."); return; }
 
     const rows = hsFiltered();
-    const total = pay && rows.length ? ", " + hsMoney(rows.reduce((n, r) => n + r.amount, 0)) + " in total" : "";
+    const back = pay ? rows.reduce((n, r) => n + (r.refunded || 0), 0) : 0;
+    const total = pay && rows.length ? ", " + hsMoney(rows.reduce((n, r) => n + r.amount, 0)) + " in total" + (back ? ", " + hsMoney(back) + " refunded" : "") : "";
     $("hs-count").textContent = rows.length + (pay ? (rows.length === 1 ? " payment" : " payments") : rows.length === 1 ? " campaign" : " campaigns") + total;
     $("hs-clear").hidden = !["hs-search", "hs-state", "hs-method", "hs-date"].some((id) => $(id).value && !(pay && id === "hs-state"));
     $("hs-list").innerHTML = rows.length ? rows.slice(0, hsLimit).map((r) => (pay ? hsPayment(r) : hsCampaign(r, true))).join("") : note("Nothing matches these filters.");

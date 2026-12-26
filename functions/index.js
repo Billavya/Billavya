@@ -1592,7 +1592,7 @@ exports.createCampaignCheckout = onRequest({ cors: true, secrets: [STRIPE_SECRET
 const SENDING_TIMEOUT_MS = 6 * 60 * 1000; // a bit over the function's own time limit
 
 /** `session` must come from Stripe itself, not from a request. Returns the campaign record, or null if unknown. */
-async function runPaidCampaign(session) {
+async function runPaidCampaign(session, { refresh } = {}) {
   if (session.payment_status !== "paid") return null;
   const ref = db.collection("campaigns").doc(session.id);
   const pendingId = session.metadata && session.metadata.pendingCampaignId;
@@ -1604,32 +1604,49 @@ async function runPaidCampaign(session) {
     const mine = mineSnap.data(), now = Date.now();
     const busy = mine && mine.status === "sending" && now - mine.sendingAtMs < SENDING_TIMEOUT_MS;
     if (!pendingSnap.exists || busy || (mine && !["sending", "failed", "scheduled"].includes(mine.status))) return { record: mine || null };
-    const { campaign, plan, merchant } = pendingSnap.data();
+    const { campaign, plan: asked, merchant } = pendingSnap.data();
     const createdAtMs = mine ? mine.createdAtMs : now;
     // Campaigns not sent yet, and when each is due: its start date at the shop, or right away.
     const done = (mine && mine.results && mine.results.lines) || [];
     const clock = zoneClock(merchantTimeZone(merchant));
-    const waiting = !plan ? [] : plan.lines.map((l, i) => ({ i, at: Math.max(createdAtMs, l.startsOn ? clock.startOfDay(l.startsOn) : 0) }))
+    const all = !asked ? [] : asked.lines.map((l, i) => ({ i, at: Math.max(createdAtMs, l.startsOn ? clock.startOfDay(l.startsOn) : 0) }))
       .filter(({ i }) => !done[i] || done[i].sent === null);
+    // A subscriber's campaign belongs to the payment covering its start. A
+    // refund can leave one that hasn't started without cover: it's cancelled.
+    const lines = asked && [...asked.lines], cancelled = [];
+    if (asked && campaign.viaSubscription) {
+      const payments = (await tx.get(db.collection("subscriptions").where("merchantEmail", "==", campaign.merchantEmail))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const state = (await tx.get(subscriptionRef(campaign.merchantEmail))).data();
+      for (const { i, at } of all) {
+        const payment = subscription.paymentAt(payments, at);
+        if (!payment && !(state && state.endsAtMs > at)) cancelled.push(i);
+        else lines[i] = { ...subscription.capPlan({ lines: [lines[i]] }, state || payment, merchant, now).lines[0], ...(payment && { subscriptionId: payment.id }) };
+      }
+    }
+    const plan = asked && { ...asked, lines }, waiting = all.filter((w) => !cancelled.includes(w.i));
     const due = waiting.filter((w) => w.at <= now), later = waiting.filter((w) => w.at > now);
-    if (mine && mine.status === "scheduled" && !due.length) return { record: mine };
+    if (mine && mine.status === "scheduled" && !due.length && !cancelled.length && !refresh) return { record: mine };
     const first = (list) => Math.min(...list.map((w) => w.at));
     const { pricing, pricingModel, ...fields } = campaign;
     const record = {
       ...fields,
       // The two older campaign pages have no plan: we set those campaigns up by hand.
-      status: !plan ? "submitted" : due.length ? "sending" : "scheduled",
+      status: !plan ? "submitted" : due.length || cancelled.length ? "sending" : "scheduled",
       createdAtMs,
       paid: true,
       stripeSessionId: session.id,
       pendingId,
       amountPaidSmallestUnit: session.amount_total,
       // nextAtMs is what sendDueCampaigns looks for: a start date to come, or a send to finish.
-      ...(plan && { sendingAtMs: now, lines: orderLines(plan), nextAtMs: first(due.length ? due : later) }),
+      ...(plan && {
+        sendingAtMs: now, nextAtMs: due.length || cancelled.length ? Math.min(now, ...due.map((w) => w.at)) : first(later),
+        // A campaign that has already gone out keeps the details it went out with.
+        lines: orderLines(plan).map((l, i) => (mine && mine.lines && !all.some((w) => w.i === i) ? mine.lines[i] : l)),
+      }),
       ...(mine && mine.results && { results: mine.results }),
     };
     tx.set(ref, record);
-    return { record, plan, merchant, due, later, nextAtMs: later.length ? first(later) : null, claimed: !plan || due.length > 0 };
+    return { record, plan, merchant, due, later, cancelled, nextAtMs: later.length ? first(later) : null, claimed: !plan || due.length > 0 || cancelled.length > 0 };
   });
   if (!claim.claimed) return claim.record;
   if (!claim.plan) {
@@ -1638,8 +1655,8 @@ async function runPaidCampaign(session) {
   }
 
   try {
-    const { plan, merchant, record, due, later } = claim;
-    const [receipts, profiles] = await Promise.all([
+    const { plan, merchant, record, due, later, cancelled } = claim;
+    const [receipts, profiles] = !due.length ? [{ docs: [] }, { docs: [] }] : await Promise.all([
       db.collection("invoices").where("country", "==", merchant.country).where("folder", "==", merchant.category)
         .select("avyayaId", "merchant", "merchantAddress", "createdAtMs", "total", "items", "orderType", "discountCode", "discountPct").get(),
       db.collection("profiles").select("avyayaId", "city", "birthMonth").get(),
@@ -1676,11 +1693,11 @@ async function runPaidCampaign(session) {
       nextAtMs: claim.nextAtMs,
       sentAtMs: Date.now(),
       results: {
-        totalCustomers,
+        totalCustomers: due.length ? totalCustomers : (record.results && record.results.totalCustomers) || 0,
         // sent is null for a campaign still waiting for its start date.
-        lines: plan.lines.map((l, i) => (!chosen.has(i) && before[i]) || {
-          name: l.name || l.criteria[0].label, code: l.code,
-          sent: chosen.has(i) ? chosen.get(i).matched.length : null, unsupported: chosen.has(i) ? chosen.get(i).unsupported : [],
+        lines: plan.lines.map((l, i) => (!chosen.has(i) && !cancelled.includes(i) && before[i]) || {
+          name: l.name || l.criteria[0].label, code: l.code, ...(cancelled.includes(i) && { cancelled: true }),
+          sent: chosen.has(i) ? chosen.get(i).matched.length : cancelled.includes(i) ? 0 : null, unsupported: chosen.has(i) ? chosen.get(i).unsupported : [],
           discountPct: l.criteria[0].discountPct, capAmount: l.criteria[0].capAmount,
         }),
       },
@@ -1750,6 +1767,42 @@ async function activateSubscription(session) {
   return payment;
 }
 
+/** Every payment a merchant has made for a subscription, as [{ id, ...record }]. */
+async function subscriptionPayments(email, get = (q) => q.get()) {
+  return (await get(db.collection("subscriptions").where("merchantEmail", "==", email))).docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+/**
+ * Takes a refund off a subscription (rules: afterRefund in subscription.js).
+ * Offers shoppers already have stay good until the date they show. Campaigns
+ * that haven't started are cancelled if nothing covers them any more. Safe to
+ * call more than once; `charge` must come from Stripe itself.
+ */
+async function refundSubscription(session, charge) {
+  if (!(await activateSubscription(session))) return;
+  const { email } = session.metadata;
+  const merchantDoc = (await db.collection("merchants").where("email", "==", email).limit(1).get()).docs[0].data();
+  const changed = await db.runTransaction(async (tx) => {
+    const payments = await subscriptionPayments(email, (q) => tx.get(q)), state = (await tx.get(subscriptionRef(email))).data();
+    const changes = subscription.afterRefund(payments, session.id, charge.amount_refunded, merchantDoc, Date.now());
+    const now = payments.map((p) => changes.find((c) => c.id === p.id) || p);
+    for (const { id, ...record } of changes) tx.set(db.collection("subscriptions").doc(id), record);
+    if (changes.length) {
+      const last = now.reduce((a, b) => (b.endsAtMs > a.endsAtMs ? b : a));
+      tx.set(subscriptionRef(email), { ...state, merchantEmail: email, endsAtMs: last.endsAtMs, endsOn: last.endsOn });
+    }
+    return changes;
+  });
+  // Every row, not just the changed ones, so a retry after a failure here catches up.
+  for (const { id, ...record } of await subscriptionPayments(email)) await campaignTable.saveSubscription(id, record);
+  const orders = await db.collection("campaigns").where("merchantEmail", "==", email).get();
+  for (const d of orders.docs) {
+    const o = d.data();
+    if (o.viaSubscription && o.status === "scheduled") await runPaidCampaign(subscribedOrder(d.id), { refresh: true });
+  }
+  console.log(`Refund on subscription ${session.id}: ${changed.length} payment(s) changed.`);
+}
+
 // =============================================================================
 // The "Campaign table" (campaignTable.js), kept up to date by the database
 // itself. A problem here can't stop a payment or a launch, and is retried.
@@ -1762,11 +1815,16 @@ exports.campaignTableCampaign = onDocumentWritten({ document: "campaigns/{id}", 
 exports.campaignTableSubscription = onDocumentCreated({ document: "subscriptions/{id}", retry: true }, (event) =>
   campaignTable.saveSubscription(event.params.id, event.data.data()));
 
-/** The campaigns launched during the days a subscription payment paid for, oldest first. */
+/**
+ * The orders with campaigns a subscription payment covers, oldest first.
+ * Orders from before campaigns kept their payment's ID go by launch date.
+ */
 async function ordersUnder(payment) {
   const snap = await db.collection("campaigns").where("merchantEmail", "==", payment.merchantEmail).get();
   return snap.docs.map((d) => d.data())
-    .filter((o) => o.viaSubscription && Array.isArray(o.lines) && o.createdAtMs >= payment.startsAtMs && o.createdAtMs <= payment.endsAtMs)
+    .filter((o) => o.viaSubscription && Array.isArray(o.lines) && (o.lines.some((l) => l.subscriptionId)
+      ? o.lines.some((l) => l.subscriptionId === payment.stripeSessionId)
+      : o.createdAtMs >= payment.startsAtMs && o.createdAtMs <= payment.endsAtMs))
     .sort((a, b) => a.createdAtMs - b.createdAtMs);
 }
 
@@ -1780,7 +1838,9 @@ async function usedThisCycle(merchantDoc) {
   try {
     const payment = await runningPayment(merchantDoc);
     if (!payment) return [];
-    return (await ordersUnder(payment)).flatMap((o) => o.lines.map((l) => ({ name: l.name, launchedAtMs: o.createdAtMs, criteria: l.criteria })));
+    return (await ordersUnder(payment)).flatMap((o) => o.lines
+      .filter((l, i) => (!l.subscriptionId || l.subscriptionId === payment.stripeSessionId) && !(o.results && o.results.lines[i] && o.results.lines[i].cancelled))
+      .map((l) => ({ name: l.name, launchedAtMs: o.createdAtMs, criteria: l.criteria })));
   } catch (e) {
     console.error("usedThisCycle failed", e);
     return [];
@@ -1789,8 +1849,7 @@ async function usedThisCycle(merchantDoc) {
 
 /** The payment that covers today, or undefined. */
 async function runningPayment(merchantDoc) {
-  const snap = await db.collection("subscriptions").where("merchantEmail", "==", merchantDoc.email).get(), now = Date.now();
-  return snap.docs.map((d) => d.data()).find((p) => p.startsAtMs <= now && now < p.endsAtMs);
+  return subscription.paymentAt(await subscriptionPayments(merchantDoc.email), Date.now());
 }
 
 exports.subscriptionStatus = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
@@ -1798,12 +1857,15 @@ exports.subscriptionStatus = onRequest({ cors: true, invoker: "public" }, async 
   if (!merchantDoc) return;
   try {
     const sub = await currentSubscription(merchantDoc);
-    const active = !!sub && sub.endsAtMs > Date.now();
+    const now = Date.now(), active = !!sub && sub.endsAtMs > now;
+    const periods = (active ? await subscriptionPayments(merchantDoc.email) : []).sort((a, b) => a.startsAtMs - b.startsAtMs)
+      .map((p) => ({ ...subscription.paidPeriod(p, merchantDoc, now), amount: p.amountPaidSmallestUnit / 100 }))
+      .filter((p) => p.state === "Active" || p.state === "Upcoming");
     return res.status(200).json({
       success: true, price: subscription.PRICE[merchantDoc.country] || null, days: subscription.DAYS, maxPeriods: subscription.MAX_PERIODS,
       // Where 1, 2, 3… periods bought now would end.
       ends: Array.from({ length: subscription.MAX_PERIODS }, (_, i) => subscription.period(i + 1, sub ? sub.endsAtMs : 0, merchantDoc, Date.now()).endsOn),
-      used: active ? await usedThisCycle(merchantDoc) : [],
+      used: active ? await usedThisCycle(merchantDoc) : [], periods,
       active, endsAtMs: sub ? sub.endsAtMs : null, endsOn: sub ? sub.endsOn : null,
     });
   } catch (e) {
@@ -1957,7 +2019,7 @@ exports.merchantOrders = onRequest({ cors: true, invoker: "public" }, async (req
     const mine = async (name) => (await db.collection(name).where("merchantEmail", "==", merchantDoc.email).get()).docs.map((d) => ({ id: d.id, data: d.data() }));
     const [orders, payments] = await Promise.all([mine("campaigns"), mine("subscriptions")]);
     const today = new Date(Date.now()).toLocaleDateString("en-CA", { timeZone: merchantTimeZone(merchantDoc) });
-    return res.status(200).json({ success: true, ...merchantHistory(orders, payments, today) });
+    return res.status(200).json({ success: true, ...merchantHistory(orders, payments, today, merchantDoc, Date.now()) });
   } catch (e) {
     console.error("merchantOrders failed", e);
     return badRequest(res, 500, "Couldn't load your orders.");
@@ -2016,6 +2078,17 @@ exports.stripeWebhook = onRequest({ cors: true, secrets: [STRIPE_SECRET_KEY, STR
     } catch (e) {
       // Anything but a 2xx makes Stripe try again later, for up to three days.
       console.error("Could not send campaign for Stripe session", session.id, e);
+      return res.status(500).json({ received: false });
+    }
+  }
+
+  if (event.type === "charge.refunded") {
+    const charge = event.data.object;
+    try {
+      const [session] = charge.payment_intent ? (await stripe.checkout.sessions.list({ payment_intent: charge.payment_intent, limit: 1 })).data : [];
+      if (session && session.metadata && session.metadata.kind === "subscription") await refundSubscription(session, charge);
+    } catch (e) {
+      console.error("Could not apply refund for Stripe charge", charge.id, e);
       return res.status(500).json({ received: false });
     }
   }

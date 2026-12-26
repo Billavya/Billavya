@@ -18,9 +18,53 @@ const dayAt = (ms, merchant) => new Date(ms).toLocaleDateString("en-CA", { timeZ
  * day: paid on Dec 1, it covers campaigns through Dec 31.
  */
 function period(periods, currentEndMs, merchant, now) {
-  const startsAtMs = currentEndMs > now ? currentEndMs : now;
-  const lastDay = new Date(Date.parse(dayAt(startsAtMs, merchant)) + periods * DAYS * DAY_MS).toISOString().slice(0, 10);
-  return { startsAtMs, endsAtMs: zoneClock(merchantTimeZone(merchant)).endOfDay(lastDay), endsOn: lastDay };
+  return span(currentEndMs > now ? currentEndMs : now, periods * DAYS, merchant);
+}
+function span(startsAtMs, days, merchant) {
+  if (days <= 0) return { startsAtMs, endsAtMs: startsAtMs, endsOn: dayAt(startsAtMs, merchant) };
+  const endsOn = addDays(dayAt(startsAtMs, merchant), days);
+  return { startsAtMs, endsAtMs: zoneClock(merchantTimeZone(merchant)).endOfDay(endsOn), endsOn };
+}
+const addDays = (day, n) => new Date(Date.parse(day) + n * DAY_MS).toISOString().slice(0, 10);
+
+/**
+ * What a refund does to a merchant's payments ([{ id, ...subscriptions record }]).
+ * It takes back its share of the days it paid for: all of them for a full
+ * refund. Days already gone by stay used, and time bought after it moves
+ * earlier to close the gap. `refunded` is everything refunded so far, so the
+ * same refund reported twice changes nothing. Returns only the changed
+ * payments, whole.
+ */
+function afterRefund(payments, id, refunded, merchant, now) {
+  const paid = payments.find((p) => p.id === id);
+  if (!paid || refunded <= (paid.refundedSmallestUnit || 0)) return [];
+  const all = refunded >= paid.amountPaidSmallestUnit, bought = paid.periods * DAYS;
+  const daysRefunded = all ? bought : Math.floor((bought * refunded) / paid.amountPaidSmallestUnit);
+  const more = daysRefunded - (paid.daysRefunded || 0);
+  let endsOn = addDays(paid.endsOn, -more), endsAtMs = zoneClock(merchantTimeZone(merchant)).endOfDay(endsOn);
+  const earliest = Math.min(paid.endsAtMs, Math.max(now, paid.startsAtMs));
+  if (more <= 0 && !all) ({ endsOn, endsAtMs } = paid);
+  else if (all || endsAtMs < earliest) { endsAtMs = earliest; endsOn = dayAt(earliest, merchant); }
+  const changed = [{ ...paid, endsAtMs, endsOn, daysRefunded, refundedSmallestUnit: refunded, refundedAtMs: now }];
+  if (endsAtMs === paid.endsAtMs) return changed;
+  let end = endsAtMs;
+  for (const next of payments.filter((p) => p.id !== id && p.startsAtMs >= paid.endsAtMs).sort((a, b) => a.startsAtMs - b.startsAtMs)) {
+    const moved = { ...next, ...span(end, next.periods * DAYS - (next.daysRefunded || 0), merchant) };
+    changed.push(moved);
+    end = moved.endsAtMs;
+  }
+  return changed;
+}
+
+/** The payment whose days include this moment, or undefined. */
+const paymentAt = (payments, ms) => payments.find((p) => p.startsAtMs <= ms && ms < p.endsAtMs);
+
+/** A payment's days as the merchant sees them. Time bought early starts the day after the time before it. */
+function paidPeriod(p, merchant, now) {
+  const refunded = (p.refundedSmallestUnit || 0) / 100;
+  if (!p.startsAtMs) return { startsOn: null, endsOn: p.endsOn || null, refunded, state: null };
+  const state = refunded && p.refundedSmallestUnit >= p.amountPaidSmallestUnit ? "Refunded" : p.startsAtMs > now ? "Upcoming" : p.endsAtMs > now ? "Active" : "Ended";
+  return { startsOn: dayAt(p.startsAtMs + 1000, merchant), endsOn: p.endsOn, refunded, state };
 }
 
 /** Shortens any campaign that would run past the end of the subscription. */
@@ -30,4 +74,4 @@ function capPlan(plan, sub, merchant, now) {
   return { ...plan, lines: plan.lines.map((l) => (endOf(l) >= sub.endsAtMs ? { ...l, validUntil: sub.endsOn, endsWithSubscription: true } : l)) };
 }
 
-module.exports = { DAYS, MAX_PERIODS, PRICE, period, capPlan };
+module.exports = { DAYS, MAX_PERIODS, PRICE, period, capPlan, afterRefund, paymentAt, paidPeriod };

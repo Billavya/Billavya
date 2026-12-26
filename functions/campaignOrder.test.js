@@ -203,7 +203,7 @@ test("a subscription: paid once, counted once, then campaigns launch free and en
   assert.deepEqual((await call(fns.subscriptionStatus, null, { apiKey: "key-b", method: "GET" })).body.used, []);
   // A campaign from before this subscription doesn't count.
   const old = col("campaigns").get(l.body.sessionId);
-  col("campaigns").set("gs_old", { ...old, createdAtMs: now - 40 * DAY });
+  col("campaigns").set("gs_old", { ...old, lines: old.lines.map(({ subscriptionId, ...x }) => x), createdAtMs: now - 40 * DAY });
   assert.equal((await status()).used.length, 2);
   col("campaigns").delete("gs_old");
 

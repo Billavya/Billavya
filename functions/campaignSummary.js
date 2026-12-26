@@ -16,6 +16,8 @@ function orderLines(plan) {
     // A cart is priced campaign by campaign. Other plans have one price for everything.
     ...(plan.mode === "cart" && { weeks: l.weeks, share: (l.criteria.length * l.weeks) / total }),
     ...(l.endsWithSubscription && { endsWithSubscription: true }),
+    // The subscription payment (subscriptions/{id}) whose days cover this campaign's start.
+    ...(l.subscriptionId && { subscriptionId: l.subscriptionId }),
     criteria: l.criteria.map((c) => ({ code: c.code, label: c.short || c.label, value: c.value })),
   }));
 }
@@ -36,6 +38,7 @@ function campaignSummary(order) {
       price: share === undefined || order.viaSubscription ? null : Math.round(amount * share * 100) / 100,
       sent: results ? results.lines[i].sent : null,
       unsupported: results ? results.lines[i].unsupported : [],
+      ...(results && results.lines[i].cancelled && { cancelled: true }),
     })),
   };
 }
@@ -46,12 +49,15 @@ function campaignSummary(order) {
  * cart when it was bought.
  */
 function subscriptionSummary(p, orders = []) {
-  const launched = orders.flatMap((o) => campaignSummary(o).lines.map((l) => ({ ...l, launchedAtMs: o.createdAtMs })));
+  const launched = orders.flatMap((o) => campaignSummary(o).lines
+    .filter((l) => !l.subscriptionId || l.subscriptionId === p.stripeSessionId) // one order can span two payments
+    .map((l) => ({ ...l, launchedAtMs: o.createdAtMs })));
   const waiting = (p.chosen || []).filter((c) => !launched.some((l) => l.name === c.name));
   return {
     reference: "SUB-" + p.stripeSessionId.slice(-10).toUpperCase(), businessName: p.businessName, paidAtMs: p.createdAtMs, status: "sent",
     amount: p.amountPaidSmallestUnit / 100, currency: "CAD", symbol: "$", termsVersion: p.terms.version,
     lines: [...launched, ...waiting.map((l) => ({ ...l, price: null, sent: null, unsupported: [], waiting: true }))],
+    refunded: (p.refundedSmallestUnit || 0) / 100,
     subscription: { days: p.periods * DAYS, startsAtMs: p.startsAtMs, endsAtMs: p.endsAtMs, endsOn: p.endsOn },
   };
 }
@@ -89,6 +95,7 @@ function campaignSummaryPdf(s, merchant) {
       ...(s.subscription ? [["Subscription", `${s.subscription.days} days of unlimited campaigns`], ["Runs until", day(s.subscription.endsOn)]] : []),
       ...(s.viaSubscription ? [] : [["Paid by", "Card, through Stripe"]]),
       ["Amount paid", paid],
+      ...(s.refunded ? [["Refunded", `${money(s.refunded)} ${s.currency}`]] : []),
     ];
     for (const [k, v] of facts) {
       const last = k === "Amount paid";
@@ -130,7 +137,7 @@ function campaignSummaryPdf(s, merchant) {
       }
       room(24);
       rule(); y += 6;
-      const went = l.waiting ? "Not launched yet." : (l.launchedAtMs ? `Launched ${shortDay(l.launchedAtMs, merchantTimeZone(merchant))}. ` : "") + (l.sent == null ? "Offers are being sent." : `Sent to ${l.sent.toLocaleString("en-US")} ${l.sent === 1 ? "customer" : "customers"}.`) + ` Code ${l.code}`;
+      const went = l.waiting ? "Not launched yet." : l.cancelled ? "Cancelled before its start date, because the subscription was refunded. No offers were sent." : (l.launchedAtMs ? `Launched ${shortDay(l.launchedAtMs, merchantTimeZone(merchant))}. ` : "") + (l.sent == null ? "Offers are being sent." : `Sent to ${l.sent.toLocaleString("en-US")} ${l.sent === 1 ? "customer" : "customers"}.`) + ` Code ${l.code}`;
       y += write(went, L + 12, W - 24, { size: 9, color: MUTED }) + 18;
     });
 
