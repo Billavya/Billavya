@@ -30,7 +30,8 @@ export function SearchResultsScreen() {
       if (categories.length && !categories.includes(inv.folder)) return false;
       if (city && inv.location !== city) return false;
       if (fromMs != null || toMs != null) {
-        const ts = parseDateLabel(inv.date);
+        // The exact time paid when there is one: the date text often has no year.
+        const ts = inv.detail?.createdAtMs ?? parseDateLabel(inv.date);
         if (ts != null) {
           if (fromMs != null && ts < fromMs) return false;
           if (toMs != null && ts > toMs) return false;

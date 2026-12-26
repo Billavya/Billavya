@@ -82,7 +82,8 @@ export function SearchScreen() {
       if (inv.transferredTo) return false; // transferred invoices aren't counted anywhere
       if (selectedCount && !selected[inv.folder]) return false;
       if (selectedCity && inv.location !== selectedCity) return false;
-      const ts = parseDateLabel(inv.date);
+      // The exact time paid when there is one: the date text often has no year.
+      const ts = inv.detail?.createdAtMs ?? parseDateLabel(inv.date);
       if (ts != null && (ts < rangeStartMs || ts > rangeEndMs)) return false;
       return invoiceMatchesQuery(inv, query);
     });

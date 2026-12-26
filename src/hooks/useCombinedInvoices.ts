@@ -5,6 +5,7 @@ import { useLocaleCountry } from "@/config/locale";
 import { ALL_INVOICES, FOLDERS, Folder, FolderIconKey } from "@/data/folders";
 import { getDefaultLocation, inferLocation } from "@/utils/location";
 import { useSeenInvoices } from "@/utils/seenInvoices";
+import { parseDateLabel } from "@/utils/dateLabel";
 
 export interface CombinedInvoice {
   key: string;
@@ -66,8 +67,28 @@ export interface CombinedInvoicesResult {
 
 const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function monthOf(dateLabel: string): string {
-  return dateLabel.split(" ")[0] || "—";
+/**
+ * The month a bill belongs to, year included: "Dec" for this year, "Dec 2025"
+ * for any other year. Read from the exact time paid when the bill has one.
+ * It used to come from the date text alone ("Dec 23 · 7:14 PM", often with
+ * no year), so a bill from last December counted as THIS December in the
+ * Home strip, the folder's month comparison and the trend.
+ */
+function monthKeyOf(d: Date, now = new Date()): string {
+  const abbr = MONTH_ABBR[d.getMonth()];
+  return d.getFullYear() === now.getFullYear() ? abbr : `${abbr} ${d.getFullYear()}`;
+}
+function monthOf(dateLabel: string, paidAtMs?: number): string {
+  if (paidAtMs) return monthKeyOf(new Date(paidAtMs));
+  const t = parseDateLabel(dateLabel);
+  return t != null ? monthKeyOf(new Date(t)) : dateLabel.split(" ")[0] || "—";
+}
+/** This month's and last month's keys, matching monthOf (January's "last month" is "Dec <last year>"). */
+function currentAndPreviousKeys(now = new Date()): { current: string; previous: string } {
+  return {
+    current: monthKeyOf(now, now),
+    previous: monthKeyOf(new Date(now.getFullYear(), now.getMonth() - 1, 1), now),
+  };
 }
 
 /**
@@ -83,9 +104,7 @@ function effectiveAmount(li: LiveInvoice): number {
 
 /** Current month's spend vs. the previous month's, from the same data the Month chart uses. */
 function computeTrend(byMonth: Record<string, Bucket>): number {
-  const now = new Date();
-  const current = MONTH_ABBR[now.getMonth()];
-  const previous = MONTH_ABBR[(now.getMonth() + 11) % 12];
+  const { current, previous } = currentAndPreviousKeys();
   const currentAmount = byMonth[current]?.amount ?? 0;
   const previousAmount = byMonth[previous]?.amount ?? 0;
   if (previousAmount > 0) return Math.round(((currentAmount - previousAmount) / previousAmount) * 100);
@@ -115,7 +134,7 @@ export function useCombinedInvoices(): CombinedInvoicesResult {
       folder: li.folder as FolderIconKey,
       store: li.merchant,
       date: li.date,
-      month: monthOf(li.date),
+      month: monthOf(li.date, li.createdAtMs),
       amount: effectiveAmount(li),
       location: inferLocation(li.merchantAddress) || getDefaultLocation(country),
       live: true,
@@ -177,8 +196,7 @@ export function useCombinedInvoices(): CombinedInvoicesResult {
     const byMonth: Record<string, Bucket> = {};
     const byFolderMonth: Record<string, { current: Bucket; previous: Bucket }> = {};
     const now = new Date();
-    const currentMonthAbbr = MONTH_ABBR[now.getMonth()];
-    const previousMonthAbbr = MONTH_ABBR[(now.getMonth() + 11) % 12];
+    const { current: currentMonthAbbr, previous: previousMonthAbbr } = currentAndPreviousKeys(now);
     for (const inv of invoices) {
       if (inv.transferredTo) continue;
       const l = (byLocation[inv.location] ||= { count: 0, amount: 0 });
