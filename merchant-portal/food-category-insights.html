@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/shared/gin-type.css?v=1" />
 <link rel="icon" type="image/svg+xml" href="../shared/gin-mark.svg" />
 <title>Food Category Parameters — GiN</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
   :root{
     --bg:#F7F4EF; --surface:#FFFFFF; --surface-2:#F3ECDF;
@@ -26,14 +26,14 @@
   }
   .wrap{max-width:1040px; margin:0 auto; padding:48px 28px 96px;}
 
-  h1,h2,h3{font-family:"Fraunces",Georgia,serif; text-wrap:balance; margin:0;}
+  h1,h2,h3{font-family:"Sora","Inter",sans-serif; text-wrap:balance; margin:0;}
   a.back{
     display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--muted);
     text-decoration:none; margin-bottom:28px;
   }
   a.back:hover{color:var(--accent-ink);}
   .eyebrow{
-    font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.08em;
+    font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-size:11.5px; letter-spacing:.08em;
     text-transform:uppercase; color:var(--accent); font-weight:600;
   }
   header.top{margin-bottom:52px;}
@@ -46,7 +46,7 @@
     padding:9px 16px 9px 10px;
   }
   .dataset-badge .dot{width:8px; height:8px; border-radius:50%; background:var(--good);}
-  .dataset-badge strong{font-family:"IBM Plex Mono",monospace; font-size:13px;}
+  .dataset-badge strong{font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-size:13px;}
   .dataset-badge span{color:var(--muted); font-size:13px;}
 
   section{margin-top:64px;}
@@ -60,7 +60,7 @@
     background:var(--surface); border:1px solid var(--border); border-radius:14px;
     padding:18px 18px 20px; box-shadow:var(--shadow);
   }
-  .tier-card h3{font-size:12.5px; font-family:"IBM Plex Mono",monospace; letter-spacing:.06em;
+  .tier-card h3{font-size:12.5px; font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; letter-spacing:.06em;
     color:var(--muted); text-transform:uppercase; margin-bottom:12px; font-weight:600;}
   .tier-card ul{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px;}
   .tier-card li{font-size:13.5px; padding-bottom:10px; border-bottom:1px solid var(--border);}
@@ -74,7 +74,7 @@
     padding:20px; box-shadow:var(--shadow);
   }
   .tag{
-    display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:10.5px;
+    display:inline-block; font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-size:10.5px;
     letter-spacing:.05em; text-transform:uppercase; padding:3px 9px; border-radius:999px;
     background:var(--chip-bg); color:var(--accent-ink); font-weight:600; margin-bottom:10px;
   }
@@ -88,10 +88,10 @@
     padding:24px; box-shadow:var(--shadow); margin-bottom:20px;
   }
   .new-card .headrow{display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;}
-  .new-card h3{font-size:19px; font-weight:700; font-family:"Fraunces",serif;}
+  .new-card h3{font-size:19px; font-weight:700; font-family:"Sora","Inter",sans-serif;}
   .validated-badge{
     display:inline-flex; align-items:center; gap:6px; background:var(--good-bg); color:var(--good);
-    font-family:"IBM Plex Mono",monospace; font-size:11px; font-weight:600; letter-spacing:.04em;
+    font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-size:11px; font-weight:600; letter-spacing:.04em;
     padding:5px 11px; border-radius:999px; white-space:nowrap; text-transform:uppercase;
   }
   .new-card p.desc{color:var(--muted); font-size:14px; margin:10px 0 16px; max-width:70ch;}
@@ -106,7 +106,7 @@
   }
   @media (max-width:700px){ .data-panel{grid-template-columns:1fr;} }
   .data-panel .finding{font-size:13px; line-height:1.6;}
-  .data-panel .finding .stat{font-family:"IBM Plex Mono",monospace; font-weight:600; color:var(--accent-ink); font-size:14px;}
+  .data-panel .finding .stat{font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-weight:600; color:var(--accent-ink); font-size:14px;}
 
   .bar-chart{display:flex; flex-direction:column; gap:9px;}
   .bar-row{display:grid; grid-template-columns:110px 1fr 54px; align-items:center; gap:10px;}
@@ -114,7 +114,7 @@
   .bar-track{background:var(--border); border-radius:6px; height:16px; overflow:hidden;}
   .bar-fill{height:100%; border-radius:6px; background:var(--accent);}
   .bar-fill.alt{background:var(--teal);}
-  .bar-row .val{font-family:"IBM Plex Mono",monospace; font-size:12px; text-align:right; font-weight:600;}
+  .bar-row .val{font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-size:12px; text-align:right; font-weight:600;}
 
   .ruled-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:16px;}
   @media (max-width:760px){ .ruled-grid{grid-template-columns:1fr;} }
@@ -123,12 +123,12 @@
   }
   .ruled-badge{
     display:inline-flex; align-items:center; gap:6px; background:var(--bad-bg); color:var(--bad);
-    font-family:"IBM Plex Mono",monospace; font-size:11px; font-weight:600; letter-spacing:.04em;
+    font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; font-size:11px; font-weight:600; letter-spacing:.04em;
     padding:5px 11px; border-radius:999px; text-transform:uppercase; margin-bottom:10px;
   }
   .ruled-card h3{font-size:14.5px; font-weight:600; font-family:"Inter",sans-serif; margin-bottom:6px;}
   .ruled-card p{font-size:13px; color:var(--muted); margin:0;}
-  .ruled-card .num{font-family:"IBM Plex Mono",monospace; color:var(--ink); font-weight:600;}
+  .ruled-card .num{font-family:"Inter",sans-serif;font-variant-numeric:tabular-nums; color:var(--ink); font-weight:600;}
 
   footer{margin-top:72px; padding-top:22px; border-top:1px solid var(--border); color:var(--muted); font-size:12.5px;}
   .page-nav { display: flex; gap: 10px; margin: 0 0 16px; }

@@ -3,11 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/shared/gin-type.css?v=1" />
 <link rel="icon" type="image/svg+xml" href="../shared/gin-mark.svg" />
 <title>Reach Your Restaurant Customers</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Figtree:wght@500&family=Sora:wght@600;700;800&display=swap" />
 <style>
   :root {
     /* GiN brand palette: matches the app icon and avyayasolutionscorp.com. */
@@ -27,12 +25,12 @@
   .brand-mark { width: calc(var(--logo) * 1.891); height: var(--logo); position: relative; top: calc(var(--logo) * .181); display: block; flex: none; }
   @media (max-width: 640px) { .brand { --logo: 48px; } }
   /* The thin line is centred on the height of the GiN letters. */
-  .brand-name { position: relative; margin-left: 5px; padding-left: 15px; font-family: "Figtree", sans-serif; font-weight: 500; letter-spacing: -.008em; font-size: 1em; color: #4A1620; white-space: nowrap; }
+  .brand-name { position: relative; margin-left: 5px; padding-left: 15px; font-family: "Inter", sans-serif; font-weight: 500; letter-spacing: -.008em; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .brand-name::before { content: ""; position: absolute; left: 0; bottom: calc(.16em + 1px); width: 1.5px; height: calc(var(--logo) * .62); background: #CDBFAE; }
   /* White band edge to edge; the shadow is clipped, so it can't cause sideways scrolling. */
   .brand { margin: -36px 0 28px; padding: 16px 0; background: #fff; box-shadow: 0 0 0 100vmax #fff, 0 1px 0 100vmax var(--line); clip-path: inset(0 -100vmax -1px); }
 
-  h1 { font-family: "Sora", sans-serif; font-weight: 700; font-size: 25px; color: var(--navy2); margin: 0 0 6px; text-wrap: balance; }
+  h1 { font-family: "Sora", "Inter", sans-serif; font-weight: 700; font-size: 25px; color: var(--navy2); margin: 0 0 6px; text-wrap: balance; }
   .sub { font-size: 13px; line-height: 1.6; color: var(--muted); max-width: 62ch; margin: 0 0 18px; }
 
   /* ---- Auth gate ---- */
@@ -41,7 +39,7 @@
   .auth-tabs { display: flex; gap: 6px; background: var(--app-bg); border-radius: 11px; padding: 4px; margin-bottom: 18px; }
   .auth-tab { flex: 1; border: none; background: none; padding: 9px 0; border-radius: 8px; font: 700 12px "Inter", sans-serif; color: var(--muted); }
   .auth-tab.on { background: var(--card); color: var(--navy); box-shadow: 0 2px 6px rgba(74,22,32,.12); }
-  .auth-card h2 { margin: 0 0 4px; font-family: "Sora", sans-serif; font-size: 16px; color: var(--navy2); }
+  .auth-card h2 { margin: 0 0 4px; font-family: "Sora", "Inter", sans-serif; font-size: 16px; color: var(--navy2); }
   .auth-sub { margin: 0 0 16px; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
   .auth-field { margin-bottom: 12px; }
   .auth-field label { display: block; font: 600 10px "Inter", sans-serif; letter-spacing: .04em; text-transform: uppercase; color: var(--muted2); margin-bottom: 5px; }
@@ -63,7 +61,7 @@
   .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; overflow: hidden; height: 100%; display: flex; flex-direction: column; }
   .card.chosen { border-color: var(--tier-b); box-shadow: 0 0 0 2px var(--tier-b); }
   .card-head { padding: 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--tier-t); flex-wrap: wrap; }
-  .card-head .t { font-family: "Sora", sans-serif; font-weight: 700; font-size: 13.5px; color: var(--tier-i); }
+  .card-head .t { font-family: "Sora", "Inter", sans-serif; font-weight: 700; font-size: 13.5px; color: var(--tier-i); }
   .card-head .pill { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--card); color: var(--tier-i); }
   .head-right { display: flex; align-items: center; gap: 8px; }
   .use-tier-btn { font: 700 10.5px "Inter", sans-serif; padding: 6px 11px; border-radius: 999px; border: 1.5px solid var(--tier-b); background: var(--card); color: var(--tier-i); }

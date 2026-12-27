@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="/shared/gin-type.css?v=1" />
 <title>Avyaya — Privacy-Preserving Booking Verification Demo</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
@@ -14,14 +15,14 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--app-bg); font-family: "Inter", -apple-system, sans-serif; color: var(--navy2); }
   header { background: var(--navy); color: #fff; padding: 22px 24px; }
-  header h1 { margin: 0; font-size: 18px; font-family: "Sora", sans-serif; }
+  header h1 { margin: 0; font-size: 18px; font-family: "Sora", "Inter", sans-serif; }
   header p { margin: 4px 0 0; font-size: 12.5px; color: #E8C9CE; max-width: 720px; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 24px; }
   .note { background: #FFF8E6; border: 1.5px dashed #E6B800; border-radius: 12px; padding: 12px 16px; font-size: 12.5px; color: #7A5F00; margin-bottom: 20px; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
   @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
   .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 16px; padding: 20px; box-shadow: 0 16px 36px -28px rgba(74,22,32,.3); }
-  .card h2 { margin: 0 0 4px; font-size: 15px; font-family: "Sora", sans-serif; color: var(--navy); }
+  .card h2 { margin: 0 0 4px; font-size: 15px; font-family: "Sora", "Inter", sans-serif; color: var(--navy); }
   .card .sub { font-size: 12px; color: var(--muted); margin: 0 0 16px; }
   label { display: block; font-size: 11.5px; font-weight: 700; color: var(--muted); margin: 10px 0 4px; }
   input { width: 100%; padding: 9px 11px; border: 1.5px solid var(--line); border-radius: 9px; font-size: 13px; }
@@ -35,7 +36,7 @@
   .msg.ok { display: block; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
   .msg.err { display: block; background: #FEF2F2; color: #991B1B; border: 1px solid #FECACA; }
   #qrbox { margin: 16px auto 4px; width: 180px; height: 180px; display: none; background: #fff; padding: 10px; border-radius: 12px; border: 1.5px solid var(--line); }
-  .token-box { margin-top: 10px; font-family: ui-monospace, monospace; font-size: 10px; word-break: break-all; background: var(--app-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; color: var(--muted); max-height: 80px; overflow-y: auto; display: none; }
+  .token-box { margin-top: 10px; font-family: "Inter", sans-serif; font-variant-numeric: tabular-nums; font-size: 10px; word-break: break-all; background: var(--app-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; color: var(--muted); max-height: 80px; overflow-y: auto; display: none; }
   .result-pill { margin-top: 14px; padding: 14px; border-radius: 12px; text-align: center; font-weight: 700; display: none; }
   .result-pill.valid { display: block; background: #ECFDF5; color: #065F46; border: 1.5px solid var(--green); }
   .result-pill.invalid { display: block; background: #FEF2F2; color: #991B1B; border: 1.5px solid var(--danger); }

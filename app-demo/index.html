@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="stylesheet" href="/shared/gin-type.css?v=1" />
 <title>Avyaya Bookings — App Demo</title>
 <style>
   :root {
@@ -19,7 +20,7 @@
   .screen[hidden] { display: none; }
   .scroll { flex: 1; overflow-y: auto; padding: 16px; padding-bottom: 90px; }
   .topbar { padding: 16px 16px 10px; background: var(--navy); color: #fff; flex: none; }
-  .topbar h1 { margin: 0; font-size: 16px; font-family: "Sora", sans-serif; }
+  .topbar h1 { margin: 0; font-size: 16px; font-family: "Sora", "Inter", sans-serif; }
   .topbar p { margin: 3px 0 0; font-size: 11px; color: #E8C9CE; }
   .back { display: inline-flex; align-items: center; gap: 4px; color: #E8C9CE; font-size: 12px; cursor: pointer; margin-bottom: 6px; }
 
@@ -30,7 +31,7 @@
   .tab svg { width: 19px; height: 19px; }
 
   /* ---- generic bits ---- */
-  h2.sec { font-family: "Sora", sans-serif; font-size: 15px; color: var(--navy); margin: 4px 0 10px; }
+  h2.sec { font-family: "Sora", "Inter", sans-serif; font-size: 15px; color: var(--navy); margin: 4px 0 10px; }
   .card { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 13px; margin-bottom: 10px; box-shadow: 0 8px 20px -16px rgba(74,22,32,.3); }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
   .cat-tile { background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
@@ -56,7 +57,7 @@
   .msg { margin-top: 10px; font-size: 11.5px; padding: 8px 10px; border-radius: 8px; display: none; }
   .msg.ok { display: block; background: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; }
   .avyaya-id-chip { background: var(--navy); color: #fff; border-radius: 12px; padding: 14px; text-align: center; margin-bottom: 12px; }
-  .avyaya-id-chip .id { font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700; letter-spacing: .5px; margin-top: 4px; }
+  .avyaya-id-chip .id { font-family: "Inter", sans-serif; font-variant-numeric: tabular-nums; font-size: 15px; font-weight: 700; letter-spacing: .5px; margin-top: 4px; }
   .conn-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .conn-row:last-child { border-bottom: none; }
   .map-link { font-size: 11px; color: var(--teal-dark); font-weight: 700; text-decoration: none; }
@@ -72,7 +73,7 @@
     <div class="scroll" style="padding-top:70px; display:flex; flex-direction:column; justify-content:center;">
       <div style="text-align:center; margin-bottom:28px;">
         <div style="width:56px;height:56px;border-radius:16px;background:var(--navy);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:26px;">📅</div>
-        <div style="font-family:'Sora',sans-serif; font-size:20px; font-weight:800; color:var(--navy);">Avyaya Bookings</div>
+        <div style="font-family:"Sora", "Inter", sans-serif; font-size:20px; font-weight:800; color:var(--navy);">Avyaya Bookings</div>
         <div style="font-size:11.5px; color:var(--muted); margin-top:4px;">Book ahead. Stay private. One identity, everywhere Avyaya works.</div>
       </div>
       <div class="card">

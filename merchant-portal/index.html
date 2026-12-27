@@ -3,11 +3,9 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="stylesheet" href="/shared/gin-type.css?v=1" />
 <link rel="icon" type="image/svg+xml" href="../shared/gin-mark.svg" />
 <title>GiN for Merchants</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Figtree:wght@500&family=Sora:wght@600;700;800&display=swap" />
 <style>
   :root {
     /* GiN brand palette, Dec 2026: same maroon, orange, gold and cream as the
@@ -35,7 +33,7 @@
   .brand-mark { width: calc(var(--logo) * 1.891); height: var(--logo); position: relative; top: calc(var(--logo) * .181); display: block; flex: none; }
   @media (max-width: 640px) { .brand { --logo: min(54px, 14vw); font-size: 23px; } }
   /* The thin line is centred on the height of the GiN letters. */
-  .brand-name { position: relative; margin-left: 5px; padding-left: 15px; font-family: "Figtree", sans-serif; font-weight: 500; letter-spacing: -.008em; font-size: 1em; color: #4A1620; white-space: nowrap; }
+  .brand-name { position: relative; margin-left: 5px; padding-left: 15px; font-family: "Inter", sans-serif; font-weight: 500; letter-spacing: -.008em; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .brand-name::before { content: ""; position: absolute; left: 0; bottom: calc(.16em + 1px); width: 1.5px; height: calc(var(--logo) * .62); background: #CDBFAE; }
   .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .header-right b { color: #4A1620; }
@@ -54,11 +52,11 @@
   .page-nav button:hover { background: var(--teal-tint); }
   /* Active campaigns on the main page, and the history screen */
   .hs-active { margin-bottom: 36px; }
-  .hs-active h2, .hs-title { margin: 0 0 12px; font: 700 20px "Sora", sans-serif; }
+  .hs-active h2, .hs-title { margin: 0 0 12px; font: 700 20px "Sora", "Inter", sans-serif; }
   .hs-list { display: grid; gap: 10px; }
   .hs-row { padding: 15px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); font-size: 14px; line-height: 1.5; text-align: left; }
   .hs-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
-  .hs-top b { flex: 1 1 200px; font: 700 15.5px "Sora", sans-serif; overflow-wrap: anywhere; }
+  .hs-top b { flex: 1 1 200px; font: 700 15.5px "Sora", "Inter", sans-serif; overflow-wrap: anywhere; }
   .hs-state { padding: 3px 10px; border-radius: 999px; background: var(--app-bg); color: var(--muted); font: 700 12px "Inter", sans-serif; }
   .hs-state.Active { background: #E7F3EA; color: #1E6B3A; }
   .hs-state.Sending, .hs-state.Scheduled { background: var(--teal-tint); color: var(--teal-dark); }
@@ -89,7 +87,7 @@
   .tab { flex: 1; border: none; background: none; padding: 10px 0; border-radius: 9px; font: 700 12.5px "Inter", sans-serif; color: var(--muted); cursor: pointer; }
   .tab.on { background: var(--card); color: var(--navy); box-shadow: 0 2px 8px rgba(74,22,32,.12); }
 
-  h2 { margin: 0 0 4px; font-family: "Sora", sans-serif; font-size: 18px; color: var(--navy2); }
+  h2 { margin: 0 0 4px; font-family: "Sora", "Inter", sans-serif; font-size: 18px; color: var(--navy2); }
   .sub { margin: 0 0 20px; font-size: 12px; line-height: 1.55; color: var(--muted); }
 
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -117,12 +115,12 @@
   .no-tools-wrap { max-width: 560px; margin: 0 auto; padding: 60px 20px; }
   .no-tools-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 28px; text-align: center; }
   .no-tools-card .ic { width: 46px; height: 46px; border-radius: 13px; background: var(--gold-tint); color: var(--gold-dark); display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; }
-  .no-tools-card h3 { font-family: "Sora", sans-serif; font-size: 16px; color: var(--navy2); margin: 0 0 8px; }
+  .no-tools-card h3 { font-family: "Sora", "Inter", sans-serif; font-size: 16px; color: var(--navy2); margin: 0 0 8px; }
   .no-tools-card p { font-size: 12.5px; color: var(--muted); line-height: 1.6; margin: 0; }
 
   /* ---- campaign builder (unified: category + country aware) ---- */
   .camp-wrap { max-width: 1640px; margin: 0 auto; padding: 24px 24px 60px; }
-  .camp-h1 { font-family: "Sora", sans-serif; font-weight: 700; font-size: 23px; color: var(--navy2); margin: 0 0 6px; text-wrap: balance; }
+  .camp-h1 { font-family: "Sora", "Inter", sans-serif; font-weight: 700; font-size: 23px; color: var(--navy2); margin: 0 0 6px; text-wrap: balance; }
   .camp-sub { font-size: 12.5px; line-height: 1.6; color: var(--muted); max-width: 68ch; margin: 0 0 18px; }
 
   #sections { display: flex; gap: 16px; align-items: flex-start; overflow-x: auto; padding-bottom: 10px; }
@@ -135,7 +133,7 @@
   .tcard { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; overflow: hidden; height: 100%; display: flex; flex-direction: column; }
   .tcard.chosen { border-color: var(--tier-b); box-shadow: 0 0 0 2px var(--tier-b); }
   .tcard-head { padding: 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--tier-t); flex-wrap: wrap; }
-  .tcard-head .t { font-family: "Sora", sans-serif; font-weight: 700; font-size: 13.5px; color: var(--tier-i); }
+  .tcard-head .t { font-family: "Sora", "Inter", sans-serif; font-weight: 700; font-size: 13.5px; color: var(--tier-i); }
   .tcard-head .pill { font-size: 10.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--card); color: var(--tier-i); }
   .head-right { display: flex; align-items: center; gap: 8px; }
   .use-tier-btn { font: 700 10.5px "Inter", sans-serif; padding: 6px 11px; border-radius: 999px; border: 1.5px solid var(--tier-b); background: var(--card); color: var(--tier-i); cursor: pointer; }
@@ -174,7 +172,7 @@
   .chk svg { display: none; }
   .chk.on svg { display: block; }
   .crit-num {
-    flex: none; font: 800 10px ui-monospace, monospace; color: var(--muted2); background: var(--app-bg);
+    flex: none; font: 800 10px "Inter", sans-serif; color: var(--muted2); background: var(--app-bg);
     border: 1px solid var(--line); border-radius: 999px; padding: 2px 6px; min-width: 20px; text-align: center;
   }
   .crit-icon { width: 25px; height: 25px; border-radius: 8px; background: var(--navy); display: flex; align-items: center; justify-content: center; flex: none; }
@@ -247,7 +245,7 @@
   .pm-overlay { position: fixed; inset: 0; background: rgba(74,22,32,.5); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px; }
   .pm-card { width: 100%; max-width: 420px; background: var(--card); border-radius: 20px; overflow: hidden; box-shadow: 0 40px 90px -30px rgba(74,22,32,.5); }
   .pm-head { display: flex; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--line); }
-  .pm-title { font-family: "Sora", sans-serif; font-weight: 700; font-size: 14px; color: var(--navy); }
+  .pm-title { font-family: "Sora", "Inter", sans-serif; font-weight: 700; font-size: 14px; color: var(--navy); }
   .pm-close { margin-left: auto; width: 24px; height: 24px; border-radius: 999px; background: var(--app-bg); display: flex; align-items: center; justify-content: center; font-size: 11px; color: var(--muted2); cursor: pointer; }
   .pm-body { padding: 20px; }
   .pm-pay-btn { width: 100%; height: 46px; border: none; border-radius: 13px; background: var(--teal); color: #2E0D14; font: 800 13px "Inter", sans-serif; cursor: pointer; }
@@ -255,7 +253,7 @@
   @keyframes pm-spin { to { transform: rotate(360deg); } }
   .pm-processing-label { text-align: center; font: 700 12.5px "Inter", sans-serif; color: var(--muted); margin-bottom: 4px; }
   .qb-stats { background: var(--app-bg); border-radius: 12px; padding: 12px 14px; font-size: 11.5px; color: var(--muted); line-height: 1.8; margin-bottom: 10px; }
-  .qb-stats .mono { font-family: ui-monospace, monospace; letter-spacing: .02em; color: var(--navy); }
+  .qb-stats .mono { font-family: "Inter", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: .02em; color: var(--navy); }
   .qb-stats b { color: var(--navy2); }
   .qb-sample-title { font: 700 11px "Inter", sans-serif; color: var(--navy2); margin: 4px 0 8px; }
   .qb-sample { display: flex; flex-direction: column; gap: 6px; max-height: 160px; overflow-y: auto; margin-bottom: 16px; }
@@ -264,13 +262,13 @@
   /* ---- ready-made grocery campaigns ---- */
   /* Same width and side space as the header, so pages start under the logo and end under Sign out. */
   .pb-wrap { max-width: 1400px; margin: 0 auto; padding: 24px 24px 60px; }
-  .pb-wrap h1 { font-family: "Sora", sans-serif; font-size: 26px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
+  .pb-wrap h1 { font-family: "Sora", "Inter", sans-serif; font-size: 26px; line-height: 1.2; margin: 0 0 8px; text-wrap: balance; }
   .pb-viewonly { margin: 0 0 18px; padding: 12px 16px; border: 1px solid #F0C9A6; border-radius: 12px; background: #FFEEDF; color: #4A1620; font-weight: 600; font-size: 14px; line-height: 1.5; }
   .pb-viewonly[hidden] { display: none; }
   .pb-use:disabled { background: #EFEAE0; color: #6B5358; cursor: default; }
   .pb-lead { color: var(--muted); font-size: 14.5px; line-height: 1.6; margin: 0 0 22px; }
   .pb-first { background: var(--navy); color: #fff; border-radius: 16px; padding: 20px 22px; margin-bottom: 24px; }
-  .pb-first h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 12px; color: #fff; }
+  .pb-first h2 { font-family: "Sora", "Inter", sans-serif; font-size: 16px; margin: 0 0 12px; color: #fff; }
   .pb-first ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
   .pb-first a { color: #FFC08F; font: 700 14px "Inter", sans-serif; }
   .pb-first p { margin: 5px 0 0; font-size: 13px; line-height: 1.5; color: #F3E4E7; }
@@ -282,10 +280,10 @@
   .pb-goal { font: 700 12px "Inter", sans-serif; color: var(--teal-dark); }
   /* Category, then the campaign name to its right, in the same size */
   .pb-head { display: flex; align-items: baseline; gap: 9px; }
-  .pb-head .pb-goal { flex: none; font: 700 13.5px/1.35 "Sora", sans-serif; }
-  .pb-card h3 { flex: 1; min-width: 0; font: 700 13.5px/1.35 "Sora", sans-serif; margin: 0; padding-left: 9px; border-left: 1.5px solid var(--line); }
+  .pb-head .pb-goal { flex: none; font: 700 13.5px/1.35 "Sora", "Inter", sans-serif; }
+  .pb-card h3 { flex: 1; min-width: 0; font: 700 13.5px/1.35 "Sora", "Inter", sans-serif; margin: 0; padding-left: 9px; border-left: 1.5px solid var(--line); }
   .pb-offer { display: grid; grid-template-columns: 48px 1fr; gap: 8px 11px; align-items: center; background: var(--teal-tint); border-radius: 10px; padding: 10px 12px; }
-  .pb-pct { font: 800 16px/1.05 "Sora", sans-serif; color: var(--navy); }
+  .pb-pct { font: 800 16px/1.05 "Sora", "Inter", sans-serif; color: var(--navy); }
   .pb-offer .pb-terms { font-weight: 700; }
   .pb-who { grid-column: 1 / -1; border-top: 1px solid #F3D3B8; padding-top: 7px; }
   .pb-offer b { display: block; margin-bottom: 2px; font-size: 13px; color: var(--navy); }
@@ -347,13 +345,13 @@
   .ct-table thead th:first-child, .ct-table td:first-child { padding-left: 18px; }
   .ct-table thead th:last-child, .ct-table td:last-child { padding-right: 18px; }
   .ct-table .n { text-align: right; white-space: nowrap; }
-  .ct-name { display: block; font: 700 15.5px "Sora", sans-serif; }
+  .ct-name { display: block; font: 700 15.5px "Sora", "Inter", sans-serif; }
   .ct-note { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
   .ct-sent { display: block; margin-top: 6px; font-weight: 700; }
   .pb-used { display: block; margin: 8px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--teal-tint); color: var(--teal-dark); font: 600 13.5px/1.5 "Inter", sans-serif; }
   .pb-used:empty { display: none; }
   .ct-table button, .ct-link { min-height: 36px; margin-right: 16px; padding: 0; border: 0; background: none; color: var(--teal-dark); font: 700 13.5px "Inter", sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-  .ct-total { display: flex; justify-content: space-between; margin: 18px 18px 6px; font: 700 20px "Sora", sans-serif; gap: 20px; }
+  .ct-total { display: flex; justify-content: space-between; margin: 18px 18px 6px; font: 700 20px "Sora", "Inter", sans-serif; gap: 20px; }
   .ct-total span:last-child { text-align: right; }
   .ct-hint { margin: 0 18px 18px; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
   .ct-agree { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); font-size: 14.5px; line-height: 1.5; }
@@ -371,7 +369,7 @@
   .ct-status { margin: 0 0 18px; padding: 13px 16px; border-radius: 12px; background: var(--teal-tint); font-size: 14.5px; line-height: 1.5; font-weight: 600; }
   .sub-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; margin: 0 0 18px; padding: 15px 18px; border-radius: 14px; background: var(--teal-tint); color: var(--navy); font-size: 14.5px; line-height: 1.5; text-align: left; }
   .sub-band[hidden] { display: none; }
-  .sub-band b { display: block; font: 700 15.5px "Sora", sans-serif; }
+  .sub-band b { display: block; font: 700 15.5px "Sora", "Inter", sans-serif; }
   .sub-band button { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 11px; background: var(--navy); color: #fff; font: 700 14px "Inter", sans-serif; cursor: pointer; }
   .sub-band .ct-link { flex-basis: 100%; min-height: 0; padding: 0; background: none; color: var(--teal-dark); text-align: left; }
   .sub-band button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
@@ -383,14 +381,14 @@
   .sub-band .sub-cancel { flex-basis: auto; margin: 0; min-height: 32px; padding: 4px 0; font-size: 13.5px; }
   .sub-right { display: flex; align-items: center; gap: 14px; }
   .sub-now { margin: 0 0 20px; padding: 14px 18px 6px; border-radius: 14px; background: var(--teal-tint); }
-  .sub-now h2 { margin: 0 0 8px; font: 700 15.5px "Sora", sans-serif; }
+  .sub-now h2 { margin: 0 0 8px; font: 700 15.5px "Sora", "Inter", sans-serif; }
   .sub-list { margin: 0 0 20px; padding-left: 20px; font-size: 14.5px; line-height: 1.7; }
   .ct-terms { width: min(620px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 18px; background: var(--card); color: var(--navy); }
   .ct-terms[open] { display: flex; flex-direction: column; }
   .ct-terms::backdrop { background: rgba(43, 18, 24, .55); }
-  .ct-terms h2 { margin: 0; padding: 20px 22px 14px; font: 700 19px "Sora", sans-serif; }
+  .ct-terms h2 { margin: 0; padding: 20px 22px 14px; font: 700 19px "Sora", "Inter", sans-serif; }
   .ct-terms-text { padding: 0 22px 8px; overflow-y: auto; font-size: 14px; line-height: 1.6; }
-  .ct-terms-text h3 { margin: 16px 0 4px; font: 700 14.5px "Sora", sans-serif; }
+  .ct-terms-text h3 { margin: 16px 0 4px; font: 700 14.5px "Sora", "Inter", sans-serif; }
   .ct-terms-text p { margin: 0 0 8px; }
   .ct-terms-foot { padding: 6px 22px 20px; }
   @media (max-width: 560px) {
@@ -407,13 +405,13 @@
   }
   .pb-msg:empty { display: none; }
   .pb-rules { margin-top: 26px; border-top: 1px solid var(--line); padding-top: 20px; }
-  .pb-rules h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 10px; }
+  .pb-rules h2 { font-family: "Sora", "Inter", sans-serif; font-size: 16px; margin: 0 0 10px; }
   .pb-rules ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13.5px; line-height: 1.65; max-width: 74ch; }
   .pb-rules b { color: var(--navy); }
   .pb-wrap :focus-visible, .ct-terms :focus-visible, .chooser-btn:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
   @media (max-width: 480px) { .pb-set input, .pb-set select { padding-left: 9px; } .pb-set select { padding-right: 20px; background-position: right 7px center; } }
   .pb-later { margin-top: 30px; border-top: 1px solid var(--line); padding-top: 20px; }
-  .pb-later h2 { font-family: "Sora", sans-serif; font-size: 16px; margin: 0 0 6px; }
+  .pb-later h2 { font-family: "Sora", "Inter", sans-serif; font-size: 16px; margin: 0 0 6px; }
   .pb-later > p { margin: 0 0 18px; font-size: 13.5px; line-height: 1.6; color: var(--muted); max-width: 62ch; }
   #pb-later { columns: 2; column-gap: 32px; }
   #pb-later > div { break-inside: avoid; margin-bottom: 20px; }
@@ -438,7 +436,7 @@
   .chooser-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: left; }
   .chooser-btn { display: flex; flex-direction: column; gap: 8px; padding: 22px 20px; border-radius: 16px; border: 1.5px solid var(--line); background: var(--card); cursor: pointer; box-shadow: 0 20px 44px -28px rgba(74,22,32,.3); }
   .chooser-btn:hover { border-color: var(--teal); }
-  .chooser-title { font-family: "Sora", sans-serif; font-weight: 800; font-size: 17px; color: var(--navy2); }
+  .chooser-title { font-family: "Sora", "Inter", sans-serif; font-weight: 800; font-size: 17px; color: var(--navy2); }
   .chooser-price { font: 700 15px "Inter", sans-serif; color: var(--teal-dark); }
   .chooser-desc { font-size: 14px; line-height: 1.55; color: var(--muted); }
   .chooser-btn[hidden] + .chooser-btn { grid-column: 1 / -1; }
@@ -455,11 +453,11 @@
 
   /* ---- overview (names-only) + tier-picker screens, Demo 1's new first two steps ---- */
   .overview-wrap, .tierpick-wrap { max-width: 760px; margin: 0 auto; padding: 8px 20px 60px; }
-  .overview-card h2, .tierpick-card-wrap h2 { font-family: "Sora", sans-serif; font-size: 21px; color: var(--navy2); margin: 0 0 6px; }
+  .overview-card h2, .tierpick-card-wrap h2 { font-family: "Sora", "Inter", sans-serif; font-size: 21px; color: var(--navy2); margin: 0 0 6px; }
   .overview-card .sub, .tierpick-card-wrap .sub { color: var(--muted); font-size: 13px; max-width: 54ch; margin: 0 0 24px; }
   .ov-group { border: 1.5px solid var(--line); border-radius: 16px; margin-bottom: 14px; overflow: hidden; }
   .ov-group-head { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
-  .ov-group-name { font-family: "Sora", sans-serif; font-weight: 800; font-size: 14.5px; }
+  .ov-group-name { font-family: "Sora", "Inter", sans-serif; font-weight: 800; font-size: 14.5px; }
   .ov-group-count { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--card); }
   .ov-group-list { list-style: none; margin: 0; padding: 4px 16px 14px; display: flex; flex-direction: column; gap: 7px; }
   .ov-group-list li { font-size: 12.5px; line-height: 1.45; padding: 6px 10px; border-radius: 0 7px 7px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; background: rgba(255,255,255,.55); }
@@ -478,7 +476,7 @@
   .tierpick-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .tierpick-card { background: var(--card); text-align: left; padding: 20px 18px; border-radius: 16px; border: 1.5px solid var(--line); cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
   .tierpick-card:hover { box-shadow: 0 16px 36px -24px rgba(74,22,32,.35); }
-  .tierpick-name { font-family: "Sora", sans-serif; font-weight: 800; font-size: 16px; }
+  .tierpick-name { font-family: "Sora", "Inter", sans-serif; font-weight: 800; font-size: 16px; }
   .tierpick-count { font-size: 11.5px; font-weight: 700; }
   .tierpick-price { font-size: 13px; color: var(--navy2); margin-top: 4px; }
   .tierpick-price b { font-size: 16px; }
@@ -500,13 +498,13 @@
   .sob-root { max-width: 640px; }
   .sob-sentence-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 10px 26px -16px rgba(74,22,32,.18); }
   .sob-sentence-label { font: 700 10.5px "Inter", sans-serif; letter-spacing: .07em; text-transform: uppercase; color: var(--muted2); margin-bottom: 8px; }
-  .sob-sentence { font-family: "Sora", sans-serif; font-weight: 700; font-size: 17px; line-height: 1.45; margin: 0; color: var(--navy2); }
+  .sob-sentence { font-family: "Sora", "Inter", sans-serif; font-weight: 700; font-size: 17px; line-height: 1.45; margin: 0; color: var(--navy2); }
   .sob-sentence b { color: var(--teal-dark); }
 
   .sob-step { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px 20px; margin-bottom: 14px; box-shadow: 0 10px 26px -16px rgba(74,22,32,.12); }
   .sob-step-head { display: flex; align-items: center; gap: 10px; margin-bottom: 13px; }
   .sob-step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--teal-dark); color: #fff; font: 700 12px "Inter", sans-serif; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .sob-step-head h2 { font-family: "Sora", sans-serif; font-size: 14.5px; font-weight: 700; color: var(--navy2); margin: 0; }
+  .sob-step-head h2 { font-family: "Sora", "Inter", sans-serif; font-size: 14.5px; font-weight: 700; color: var(--navy2); margin: 0; }
 
   .sob-goal-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .sob-goal-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; padding: 13px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--app-bg); cursor: pointer; }
@@ -584,7 +582,7 @@
   .sob-price-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 16px; }
   .sob-price-label { font: 700 10.5px "Inter", sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .sob-price-sub { font-size: 11.5px; color: var(--muted); margin-top: 4px; max-width: 220px; }
-  .sob-price-amount { font-family: "Sora", sans-serif; font-weight: 800; font-size: 28px; color: var(--navy2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sob-price-amount { font-family: "Sora", "Inter", sans-serif; font-weight: 800; font-size: 28px; color: var(--navy2); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .sob-price-step .launch-row { display: block; }
   .sob-price-step .launch-btn { width: 100%; height: 50px; }
   .sob-price-step .launch-msg { margin-top: 10px; text-align: center; }
