@@ -142,15 +142,18 @@ test("a campaign running from one month into the next holds both", async (t) => 
   for (const s of [a, b]) assert.match((await m.cancel(s)).body.error, /planned in this period: "Across"/);
 });
 
-test("later paid months move earlier, but never away from a planned campaign", async (t) => {
+test("this month can be cancelled while next month keeps its dates and its planned campaign", async (t) => {
   const m = shop(t), a = await m.buy(), b = await m.buy();
   m.go("2026-12-05T10:00:00-05:00");
-  const id = await m.launch(["Late", "2027-01-20", "2027-01-28"]); // January; would lose cover if it ended Jan 4
-  assert.match((await m.cancel(a)).body.error, /no longer cover a campaign you have planned: "Late"/);
-  await m.cancelCampaign(id, 0);
+  await m.launch(["Late", "2027-01-20", "2027-01-28"]); // planned in January, inside b
+  const before = dates(await m.status());
   assert.equal((await m.cancel(a)).status, 200);
-  assert.deepEqual(dates(await m.status()), [["2026-12-05", "2027-01-04"]]);
+  assert.deepEqual(dates(await m.status()), [before[1]]); // b exactly as it was
   assert.deepEqual([refunds(a), refunds(b)], [1, 0]);
+  const late = (await m.history()).campaigns.find((c) => c.name === "Late");
+  assert.equal(late.state, "Scheduled");
+  // Nothing covers the gap before b starts, so nothing can be launched into it.
+  await assert.rejects(m.launch(["Gap", "2026-12-10", "2026-12-16"]), /No paid subscription period covers the start of/);
 });
 
 test("if Stripe can't be reached, the refund is sent later", async (t) => {
@@ -170,4 +173,53 @@ test("a part refund already given isn't paid twice", async (t) => {
   assert.deepEqual((await m.cancel(s)).body, { success: true, refund: 150 });
   assert.equal(stripe.refunds.at(-1).amount, undefined); // everything not refunded yet
   assert.equal((await m.history()).payments[0].refunded, 200);
+});
+
+// ---- More scenarios: which periods move, which campaigns keep running ----
+
+test("cancelling the middle of three periods keeps the third's dates and its campaign", async (t) => {
+  const m = shop(t), a = await m.buy(), b = await m.buy(), c = await m.buy();
+  m.go("2026-12-05T10:00:00-05:00");
+  await m.launch(["March", "2027-02-10", "2027-02-20"]); // inside c
+  assert.equal((await m.cancel(b)).status, 200);
+  assert.deepEqual(dates(await m.status()), [["2026-12-01", "2026-12-31"], ["2027-01-31", "2027-03-01"]]);
+  assert.deepEqual([refunds(a), refunds(b), refunds(c)], [0, 1, 0]);
+  assert.equal((await m.history()).campaigns.find((x) => x.name === "March").state, "Scheduled");
+});
+
+test("a campaign that would run into a gap stops where the paid time stops", async (t) => {
+  const m = shop(t); await m.buy(); const b = await m.buy(); await m.buy();
+  m.go("2026-12-05T10:00:00-05:00");
+  assert.equal((await m.cancel(b)).status, 200); // January is now a gap
+  const id = await m.launch(["Into the gap", "2026-12-25", "2027-01-10"]);
+  const line = (await call(fns.campaignResult, { sessionId: id }, m.K)).body.summary.lines[0];
+  assert.deepEqual([line.validUntil, !!line.endsWithSubscription], ["2026-12-31", true]);
+});
+
+test("after cancelling this month, buying again starts after the period still paid for", async (t) => {
+  const m = shop(t), a = await m.buy(); await m.buy();
+  m.go("2026-12-05T10:00:00-05:00");
+  assert.equal((await m.cancel(a)).status, 200);
+  assert.equal((await m.status()).nextStartsOn, "2027-01-31"); // shown before paying
+  await m.buy();
+  assert.deepEqual(dates(await m.status()), [["2027-01-01", "2027-01-30"], ["2027-01-31", "2027-03-01"]]);
+});
+
+test("cancelling the same period twice refunds it once", async (t) => {
+  const m = shop(t), a = await m.buy();
+  assert.equal((await m.cancel(a)).status, 200);
+  const again = await m.cancel(a); // a second click, or a retry after a lost connection
+  assert.deepEqual([again.status, again.body.refund], [200, 200]); // same answer...
+  assert.equal(refunds(a), 1); // ...and no second refund
+});
+
+test("cancelling the renewal and then this month leaves nothing active", async (t) => {
+  const m = shop(t), a = await m.buy(), b = await m.buy();
+  m.go("2026-12-05T10:00:00-05:00");
+  assert.equal((await m.cancel(b)).status, 200);
+  assert.equal((await m.cancel(a)).status, 200);
+  const st = await m.status();
+  assert.deepEqual([st.active, st.periods], [false, []]);
+  assert.deepEqual([refunds(a), refunds(b)], [1, 1]);
+  await assert.rejects(m.launch(["Late", "2026-12-10", "2026-12-16"]));
 });

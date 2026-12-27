@@ -33,10 +33,11 @@ const addDays = (day, n) => new Date(Date.parse(day) + n * DAY_MS).toISOString()
 /**
  * What a refund does to a merchant's payments ([{ id, ...subscriptions record }]).
  * It takes back its share of the days it paid for: all of them for a full
- * refund. Days already gone by stay used, and time bought after it moves
- * earlier to close the gap. `refunded` is everything refunded so far, so the
- * same refund reported twice changes nothing. Returns only the changed
- * payments, whole.
+ * refund. Days already gone by stay used. Periods paid for after it keep
+ * their dates: a merchant who cancels this month and keeps next month's
+ * period (and the campaign planned in it) gets exactly that, with a gap in
+ * between. `refunded` is everything refunded so far, so the same refund
+ * reported twice changes nothing. Returns only the changed payment, whole.
  */
 function afterRefund(payments, id, refunded, merchant, now) {
   const paid = payments.find((p) => p.id === id);
@@ -48,15 +49,7 @@ function afterRefund(payments, id, refunded, merchant, now) {
   const earliest = Math.min(paid.endsAtMs, Math.max(now, paid.startsAtMs));
   if (more <= 0 && !all) ({ endsOn, endsAtMs } = paid);
   else if (all || endsAtMs < earliest) { endsAtMs = earliest; endsOn = dayAt(earliest, merchant); }
-  const changed = [{ ...paid, endsAtMs, endsOn, daysRefunded, refundedSmallestUnit: refunded, refundedAtMs: now }];
-  if (endsAtMs === paid.endsAtMs) return changed;
-  let end = endsAtMs;
-  for (const next of payments.filter((p) => p.id !== id && p.startsAtMs >= paid.endsAtMs).sort((a, b) => a.startsAtMs - b.startsAtMs)) {
-    const moved = { ...next, ...span(end, next.periods * DAYS - (next.daysRefunded || 0), merchant) };
-    changed.push(moved);
-    end = moved.endsAtMs;
-  }
-  return changed;
+  return [{ ...paid, endsAtMs, endsOn, daysRefunded, refundedSmallestUnit: refunded, refundedAtMs: now }];
 }
 
 /** Paid for while the subscription was still running, so it started, or will start, when that ended. */
@@ -76,7 +69,9 @@ function campaignTimes(order, merchant, now) {
 /**
  * Why a merchant can't cancel a payment now, or null if they can. A period can
  * be cancelled only while no campaign runs in it, and a renewal only up to a
- * week before it starts. `campaigns` come from campaignTimes.
+ * week before it starts. Campaigns in other periods don't matter: those
+ * periods keep their dates (see afterRefund). `campaigns` come from
+ * campaignTimes.
  */
 function cancelProblem(payments, id, campaigns, merchant, now) {
   const p = payments.find((x) => x.id === id);
@@ -88,17 +83,29 @@ function cancelProblem(payments, id, campaigns, merchant, now) {
   const inside = campaigns.filter((c) => c.startsAtMs < p.endsAtMs && c.endsAtMs > p.startsAtMs), gone = inside.filter((c) => !c.planned);
   if (gone.length) return `You have already run a campaign in this period: ${names(gone)}. A period with a campaign in it can't be cancelled or refunded.`;
   if (inside.length) return `You have a campaign planned in this period: ${names(inside)}. Cancel the campaign first, then you can cancel this period.`;
-  // Later paid time moves earlier, which mustn't leave a planned campaign without cover.
-  const after = afterRefund(payments, id, p.amountPaidSmallestUnit, merchant, now);
-  const left = payments.map((x) => after.find((c) => c.id === x.id) || x).filter((x) => x.endsAtMs > x.startsAtMs);
-  const end = Math.max(0, ...left.map((x) => x.endsAtMs));
-  const stranded = campaigns.filter((c) => c.planned && (!paymentAt(left, c.startsAtMs) || c.endsAtMs > end));
-  if (stranded.length) return `Your later renewal would move earlier, and it would no longer cover a campaign you have planned: ${names(stranded)}. Cancel the campaign first, then you can cancel this period.`;
   return null;
 }
 
 /** The payment whose days include this moment, or undefined. */
 const paymentAt = (payments, ms) => payments.find((p) => p.startsAtMs <= ms && ms < p.endsAtMs);
+
+/**
+ * How far paid time runs without a break from this moment: the end of the
+ * payment covering it, carried on through any payment that starts right as
+ * the one before ends. A campaign must stop there — a cancelled period can
+ * leave a gap before a later one, and the gap isn't paid for. Returns
+ * { endsAtMs, endsOn } (what capPlan needs), or null if nothing covers it.
+ */
+function coverFrom(payments, ms) {
+  let cur = paymentAt(payments, ms);
+  if (!cur) return null;
+  const live = payments.filter((p) => p.endsAtMs > p.startsAtMs).sort((a, b) => a.startsAtMs - b.startsAtMs);
+  for (const next of live) if (next.startsAtMs <= cur.endsAtMs && next.endsAtMs > cur.endsAtMs) cur = next;
+  return { endsAtMs: cur.endsAtMs, endsOn: cur.endsOn };
+}
+
+/** Whichever of two ends ({ endsAtMs, endsOn } or null) comes first. */
+const earlierEnd = (a, b) => (!a ? b : !b ? a : a.endsAtMs <= b.endsAtMs ? a : b);
 
 /** A payment's days as the merchant sees them. Time bought early starts the day after the time before it. */
 function paidPeriod(p, merchant, now) {
@@ -115,4 +122,4 @@ function capPlan(plan, sub, merchant, now) {
   return { ...plan, lines: plan.lines.map((l) => (endOf(l) >= sub.endsAtMs ? { ...l, validUntil: sub.endsOn, endsWithSubscription: true } : l)) };
 }
 
-module.exports = { NOTICE_DAYS, isRenewal, campaignTimes, cancelProblem, DAYS, MAX_PERIODS, PRICE, period, capPlan, afterRefund, paymentAt, paidPeriod };
+module.exports = { NOTICE_DAYS, isRenewal, campaignTimes, cancelProblem, DAYS, MAX_PERIODS, PRICE, period, capPlan, afterRefund, paymentAt, coverFrom, earlierEnd, paidPeriod };

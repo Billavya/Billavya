@@ -872,7 +872,7 @@
     <p>You can cancel a subscription period for a full refund only if there is no campaign in it. Once a campaign has run on any day of the period, we don't cancel or refund that period.</p>
     <p>You can cancel a renewal for a full refund only if you do it at least one week before it starts, and there is no campaign in it.</p>
     <p>You can cancel a subscription campaign at any time before its start date. A campaign you cancel this way no longer counts as a campaign in the period.</p>
-    <p>A cancelled period ends at once. If you have paid for later periods, they move earlier. The refund goes back to the card you paid with. We will still refund you where we made an error or the law requires it.</p>
+    <p>A cancelled period ends at once. Periods you have paid for after it keep their dates. The refund goes back to the card you paid with. We will still refund you where we made an error or the law requires it.</p>
     <h3>Refunds</h3>
     <p>If you paid for a single campaign, you can cancel for a full refund if no offers have gone out. If we can't send a campaign, we will refund it. If a campaign reaches nobody, you can choose a refund or a new campaign of the same price.</p>
     <p>We don't refund a campaign that has gone out, except where we made an error or the law requires it.</p>
@@ -1350,7 +1350,7 @@
     if (p.cantCancel) return cxAsk("This " + what + " can't be cancelled", p.cantCancel);
     const later = sub.periods.some((x) => x.startsOn > p.startsOn);
     cxAsk("Cancel this " + what + "?", subDates(p) + ". " + back + " will be refunded to the card you paid with. " +
-      (p.state === "Active" ? "This period ends right away." : "Your current subscription isn't affected.") + (later ? " The later period you have paid for will move earlier." : ""), subCancelName(p),
+      (p.state === "Active" ? "This period ends right away." : "Your current subscription isn't affected.") + (later ? " The later period you have paid for keeps its dates." : ""), subCancelName(p),
       async () => { const r = await cxCall("cancelSubscription", { paymentId: p.paymentId }); return "Your " + what + " is cancelled. " + hsMoney(r.refund) + " is on its way back to your card. Banks usually take 5 to 10 business days to show it."; });
   }
   function campaignCancel(orderId, line) {

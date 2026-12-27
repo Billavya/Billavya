@@ -12,22 +12,21 @@ const D1 = "2026-12-01T10:00:00-05:00", D10 = "2026-12-10T10:00:00-05:00", D11 =
 const p1 = buy("p1", 1, null, D1), p2 = buy("p2", 1, p1, D10), p3 = buy("p3", 2, p2, D10), three = [p1, p2, p3];
 const ends = (list) => list.map((p) => [p.id, p.endsOn]);
 
-test("a full refund of the running period ends it now, and later time moves up", () => {
+test("a full refund of the running period ends it now; later periods keep their dates", () => {
   const got = afterRefund(three, "p1", pay, shop, at(D11));
   assert.equal(got[0].endsAtMs, at(D11));
-  assert.deepEqual(ends(got), [["p1", "2026-12-11"], ["p2", "2027-01-10"], ["p3", "2027-03-11"]]);
-  assert.equal(got[1].startsAtMs, at(D11));
+  assert.deepEqual(ends(got), [["p1", "2026-12-11"]]); // p2 and p3 untouched
 });
-test("a full refund of time not started removes it and closes the gap", () => {
+test("a full refund of time not started removes it; the period after keeps its dates", () => {
   const got = afterRefund(three, "p2", pay, shop, at(D11));
   assert.equal(got[0].endsAtMs, got[0].startsAtMs);
-  assert.deepEqual(ends(got), [["p2", "2026-12-31"], ["p3", "2027-03-01"]]);
+  assert.deepEqual(ends(got), [["p2", "2026-12-31"]]); // p3 untouched
   assert.deepEqual(ends(afterRefund(three, "p3", 2 * pay, shop, at(D11))), [["p3", "2027-01-30"]]);
 });
 test("a part refund takes back its share of the days, never days already used", () => {
   assert.deepEqual(ends(afterRefund(three, "p3", pay, shop, at(D11))), [["p3", "2027-03-01"]]);
   const third = afterRefund(three, "p1", 6700, shop, at(D11)); // 10.05 days: 10
-  assert.deepEqual([third[0].daysRefunded, ...ends(third).map((x) => x[1])], [10, "2026-12-21", "2027-01-20", "2027-03-21"]);
+  assert.deepEqual([third[0].daysRefunded, ...ends(third).map((x) => x[1])], [10, "2026-12-21"]); // later periods untouched
   assert.equal(afterRefund(three, "p1", 19000, shop, at(D11))[0].endsAtMs, at(D11));
 });
 test("reported twice counts once; a second refund counts only what's new", () => {
@@ -79,22 +78,29 @@ test("through the real endpoints", async (t) => {
   for (const [s, name] of [[a, "Now"], [b, "January"], [c, "March"]]) assert.deepEqual((await summary(s.id)).lines.map((l) => l.name), [name]);
   assert.deepEqual((await status()).used.map((u) => u.name), ["Now"]);
 
-  // January's payment is refunded: the 60 days after it move up and end on Mar 1, so March loses its cover.
+  // January's payment is refunded: its campaign loses its cover and is cancelled.
+  // The payment after it keeps its dates (Jan 31 - Mar 31), so March still goes out.
   assert.equal((await refund(b, pay)).status, 200);
   await refund(b, pay);
   const s1 = await status();
-  assert.deepEqual([s1.active, s1.endsOn], [true, "2027-03-01"]);
-  assert.deepEqual(s1.periods.map((p) => [p.startsOn, p.endsOn]), [["2026-12-01", "2026-12-31"], ["2027-01-01", "2027-03-01"]]);
-  assert.deepEqual([saved().status, saved().lines[1].subscriptionId, saved().results.lines.map((l) => [l.sent, !!l.cancelled])], ["scheduled", c.id, [[1, false], [null, false], [0, true]]]);
+  assert.deepEqual([s1.active, s1.endsOn], [true, "2027-03-31"]);
+  assert.deepEqual(s1.periods.map((p) => [p.startsOn, p.endsOn]), [["2026-12-01", "2026-12-31"], ["2027-01-31", "2027-03-31"]]);
+  assert.deepEqual([saved().status, saved().lines[2].subscriptionId, saved().results.lines.map((l) => [l.sent, !!l.cancelled])], ["scheduled", c.id, [[1, false], [0, true], [null, false]]]);
   const h = await history();
-  assert.deepEqual(h.campaigns.map((x) => [x.name, x.state]).sort(), [["January", "Scheduled"], ["March", "Cancelled"], ["Now", "Active"]]);
+  assert.deepEqual(h.campaigns.map((x) => [x.name, x.state]).sort(), [["January", "Cancelled"], ["March", "Scheduled"], ["Now", "Active"]]);
   assert.deepEqual(h.payments.map((p) => [p.state, p.refunded]).sort(), [["Active", 0], ["Refunded", 200], ["Upcoming", 0]]);
   assert.equal(col("Campaign table").get(b.id).status, "Refunded");
 
+  // Nothing can be launched into the January gap.
+  const gap = await call(fns.launchSubscribedCampaign, { campaign: { submissionId: "f-gap", pricingModel: "merchant_portal_tiered", termsVersion: "2026-12-24", submissionReference: "REF-G", criteria: [],
+    pricing: { mode: "dense", tierKey: "custom", isPerCriterion: true, weeks: 1 }, plan: { mode: "cart", tierKey: "custom", lines: [line("Gap", 1, "2027-01-10", "2027-01-20")] } } }, K);
+  assert.equal(gap.status, 422);
+  assert.match(gap.body.error, /No paid subscription period covers the start of "Gap"/);
+
   // The rest still goes out on its day.
-  clock = at("2027-01-15T00:06:00-05:00");
+  clock = at("2027-03-10T00:06:00-05:00");
   await fns.sendDueCampaigns();
-  assert.deepEqual([saved().status, saved().results.lines.map((l) => l.sent), saved().lines[1].validUntil], ["sent", [1, 1, 0], "2027-01-29"]);
+  assert.deepEqual([saved().status, saved().results.lines.map((l) => l.sent), saved().lines[2].validUntil], ["sent", [1, 0, 1], "2027-03-24"]);
   assert.equal(col("offers").size, 2);
   const kept = JSON.stringify([...col("offers")]);
 
@@ -103,14 +109,14 @@ test("through the real endpoints", async (t) => {
   const s2 = await status();
   assert.deepEqual([s2.active, s2.periods], [false, []]);
   assert.equal(JSON.stringify([...col("offers")]), kept);
-  assert.equal((await call(fns.launchSubscribedCampaign, { campaign: { submissionId: "f2", termsVersion: "2026-12-24", criteria: [], pricing: {}, plan: { mode: "cart", tierKey: "custom", lines: [line("Late", 1, "2027-01-15", "2027-01-20")] } } }, K)).status, 422);
+  assert.equal((await call(fns.launchSubscribedCampaign, { campaign: { submissionId: "f2", termsVersion: "2026-12-24", criteria: [], pricing: {}, plan: { mode: "cart", tierKey: "custom", lines: [line("Late", 1, "2027-03-15", "2027-03-20")] } } }, K)).status, 422);
   assert.equal((await call(fns.campaignResult, { sessionId: c.id }, K)).body.summary.refunded, 400);
   assert.equal((await status()).active, false); // looking at a refunded order doesn't bring it back
   assert.equal((await call(fns.downloadCampaignSummary, { sessionId: c.id }, K)).body.subarray(0, 4).toString(), "%PDF");
 
   // Buying again starts fresh, that day.
   await purchase(1);
-  assert.deepEqual((await status()).periods.map((p) => [p.startsOn, p.endsOn, p.state]), [["2027-01-15", "2027-02-14", "Active"]]);
+  assert.deepEqual((await status()).periods.map((p) => [p.startsOn, p.endsOn, p.state]), [["2027-03-10", "2027-04-09", "Active"]]);
 
   // Refunds that aren't for a subscription are left alone.
   assert.equal((await hook("charge.refunded", { id: "ch_x", payment_intent: "pi_other", amount_refunded: 5 })).status, 200);

@@ -1632,8 +1632,12 @@ async function runPaidCampaign(session, { refresh } = {}) {
       for (const { i, at } of all) {
         const payment = subscription.paymentAt(payments, at);
         if (lines[i].cancelledAtMs) cancelled.push(i); // by the merchant, see cancelCampaign
-        else if (!payment && !(state && state.endsAtMs > at)) cancelled.push(i);
-        else lines[i] = { ...subscription.capPlan({ lines: [lines[i]] }, state || payment, merchant, now).lines[0], ...(payment && { subscriptionId: payment.id }) };
+        // No paid period covers its start (a cancelled period can leave a gap
+        // before a later one): cancelled. Only subscriptions from before
+        // per-period records existed fall back to the overall end date.
+        else if (!payment && (payments.length || !(state && state.endsAtMs > at))) cancelled.push(i);
+        // Capped where paid time breaks (a gap after a cancelled period), not just at the last paid day.
+        else lines[i] = { ...subscription.capPlan({ lines: [lines[i]] }, subscription.earlierEnd(payment && subscription.coverFrom(payments, at), state) || payment, merchant, now).lines[0], ...(payment && { subscriptionId: payment.id }) };
       }
     }
     const plan = asked && { ...asked, lines }, waiting = all.filter((w) => !cancelled.includes(w.i));
@@ -1815,7 +1819,10 @@ async function changePayments(merchantDoc, change) {
     const now = payments.map((p) => changes.find((c) => c.id === p.id) || p);
     for (const { id, ...record } of changes) tx.set(db.collection("subscriptions").doc(id), record);
     if (changes.length) {
-      const last = now.reduce((a, b) => (b.endsAtMs > a.endsAtMs ? b : a));
+      // A cancelled period that hadn't started has no days left (it ends where it
+      // starts, possibly in the future): it doesn't keep the subscription going.
+      const kept = now.filter((p) => p.endsAtMs > p.startsAtMs);
+      const last = (kept.length ? kept : now).reduce((a, b) => (b.endsAtMs > a.endsAtMs ? b : a));
       tx.set(subscriptionRef(email), { ...state, merchantEmail: email, endsAtMs: last.endsAtMs, endsOn: last.endsOn });
     }
   });
@@ -1981,10 +1988,18 @@ exports.launchSubscribedCampaign = onRequest({ cors: true, invoker: "public", ti
     if ((await db.collection("campaigns").doc(id).get()).exists) return res.status(200).json({ success: true, sessionId: id });
     const sub = await currentSubscription(merchantDoc), now = Date.now();
     if (!sub || sub.endsAtMs <= now) return badRequest(res, 422, "Your subscription has ended. Please refresh the page to renew it or pay for this campaign.");
+    // Every campaign must start inside a paid period: there can be a gap
+    // between periods once one has been cancelled.
+    const payments = await subscriptionPayments(merchantDoc.email), clock = zoneClock(merchantTimeZone(merchantDoc));
+    const uncovered = plan.lines.find((l) => !subscription.paymentAt(payments, Math.max(now, l.startsOn ? clock.startOfDay(l.startsOn) : 0)));
+    if (payments.length && uncovered) return badRequest(res, 422, `No paid subscription period covers the start of "${uncovered.name}". Please choose a start date inside a period you have paid for.`);
     if (plan.lines.some((l) => l.startsOn && l.startsOn > sub.endsOn)) return badRequest(res, 422, "Your subscription ends before one of these campaigns starts. Please choose an earlier start date, or renew your subscription.");
     await db.collection("pendingCampaignCheckouts").doc(id).set({
       campaign: { ...campaign, viaSubscription: true, terms: sub.terms },
-      plan: subscription.capPlan(plan, sub, merchantDoc, now),
+      // Each campaign stops where paid time breaks, not just at the last paid day.
+      plan: payments.length
+        ? { ...plan, lines: plan.lines.map((l) => subscription.capPlan({ lines: [l] }, subscription.earlierEnd(subscription.coverFrom(payments, Math.max(now, l.startsOn ? clock.startOfDay(l.startsOn) : 0)), sub), merchantDoc, now).lines[0]) }
+        : subscription.capPlan(plan, sub, merchantDoc, now),
       merchant: merchantForOffers(merchantDoc),
       createdAtMs: now,
     });
