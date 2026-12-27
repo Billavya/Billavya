@@ -1280,7 +1280,7 @@
     subChoices(on, sold);
     $("sub-band").hidden = !on;
     if (on) {
-      $("sub-band-text").innerHTML = "<b>Subscribed until " + subDay(sub.endsOn) + "</b>Run as many campaigns as you want.";
+      $("sub-band-text").innerHTML = "<b>Subscribed until " + subDay(sub.endsOn) + "</b>" + (pbFirstStart() > pbPlus("", 0) ? "Your next paid period starts on " + subDay(pbFirstStart()) + ". Campaigns can start from then." : "Run as many campaigns as you want.");
       $("sub-band").querySelector("button").textContent = "Renew";
       $("sub-band-periods").innerHTML = subPeriods(true);
       $("sub-band-periods").hidden = !$("sub-band-periods").children.length;
@@ -2398,7 +2398,7 @@
   const CAMPAIGN_RESULT_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/campaignResult";
   const DOWNLOAD_SUMMARY_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/downloadCampaignSummary";
   // Change this whenever the wording in #ct-terms changes. It is saved with each order.
-  const CAMPAIGN_TERMS_VERSION = "2026-12-26";
+  const CAMPAIGN_TERMS_VERSION = "2026-12-27";
   const PENDING_EXEC_KEY = "avyaya_pending_campaign_exec";
 
   // Was a cosmetic setTimeout + immediate addDoc — nothing was ever actually
@@ -3630,19 +3630,30 @@
   function pbPlus(day, n) { var d = day ? new Date(day + "T12:00:00") : new Date(); d.setDate(d.getDate() + n); return pbDay(d); }
   function pbWeeks(start, end) { return Math.max(1, Math.ceil(Math.round((new Date(end + "T12:00:00") - new Date(start + "T12:00:00")) / 86400000) / 7)); }
   function pbLastStart() { return subOn() ? sub.endsOn : pbPlus("", PB_MAX_AHEAD); }
-  function pbLastEnd(start) { return subOn() ? sub.endsOn : pbPlus(start, PB_MAX_WEEKS * 7); }
+  function pbLastEnd(start) { return subOn() ? pbPaidTo(start) || sub.endsOn : pbPlus(start, PB_MAX_WEEKS * 7); }
+  /** The last day paid for without a break from this day, or "". A cancelled period can leave a gap before the next one. */
+  function pbPaidTo(day) {
+    var list = sub.periods || [], end = "";
+    if (!list.length) return day <= sub.endsOn ? sub.endsOn : "";
+    list.forEach(function (x) { if (end ? x.startsOn <= pbPlus(end, 1) && x.endsOn > end : x.startsOn <= day && day <= x.endsOn) end = x.endsOn; });
+    return end;
+  }
+  /** The first paid day after this one that starts a period, or undefined. */
+  function pbNextPaid(day) { return ((sub.periods || []).find(function (x) { return x.startsOn > day; }) || {}).startsOn; }
+  /** Today, or when the next paid period starts if today isn't paid for. */
+  function pbFirstStart() { var today = pbPlus("", 0); return subOn() && !pbPaidTo(today) && pbNextPaid(today) || today; }
   /** Fills in missing dates, and moves any that have passed or run beyond the subscription. */
   function pbFixDates(p, card) {
-    var start = card.querySelector('[data-pb="start"]'), end = card.querySelector('[data-pb="end"]'), today = pbPlus("", 0);
-    if (!start.value || start.value < today || (subOn() && start.value > sub.endsOn)) start.value = today;
+    var start = card.querySelector('[data-pb="start"]'), end = card.querySelector('[data-pb="end"]'), first = pbFirstStart();
+    if (!start.value || start.value < first || (subOn() && !pbPaidTo(start.value))) start.value = first;
     if (!end.value || end.value < start.value) end.value = pbPlus(start.value, p.weeks * 7);
-    if (subOn() && end.value > sub.endsOn) end.value = sub.endsOn;
+    if (subOn() && end.value > pbLastEnd(start.value)) end.value = pbLastEnd(start.value);
     pbDateLimits(card);
   }
   function pbDateLimits(card) {
     var start = card.querySelector('[data-pb="start"]'), end = card.querySelector('[data-pb="end"]');
     if (start.value) card.dataset.start = start.value;
-    start.min = pbPlus("", 0); start.max = pbLastStart();
+    start.min = pbFirstStart(); start.max = pbLastStart();
     end.min = start.value || start.min; end.max = pbLastEnd(start.value);
   }
   /** What's wrong with a card's dates, or "". */
@@ -3650,6 +3661,8 @@
     if (!start || !end) return "Choose a start date and an end date.";
     if (start < pbPlus("", 0)) return "The start date has passed. Choose today or later.";
     if (end < start) return "The end date must be on or after the start date.";
+    if (subOn() && !pbPaidTo(start) && pbNextPaid(start)) return "You haven't paid for this start date. Your next paid period starts on " + subDay(pbNextPaid(start)) + ".";
+    if (subOn() && pbPaidTo(start) < sub.endsOn && end > pbPaidTo(start) && pbPaidTo(start)) return "This paid period ends on " + subDay(pbPaidTo(start)) + ". Choose an end date up to then.";
     if (subOn()) return end > sub.endsOn ? "Your subscription ends on " + subDay(sub.endsOn) + ". Choose dates up to then, or renew it." : "";
     if (start > pbLastStart()) return "Choose a start date in the next " + PB_MAX_AHEAD + " days.";
     return end > pbLastEnd(start) ? "A campaign can run for up to " + PB_MAX_WEEKS + " weeks. Choose an end date up to " + subDay(pbLastEnd(start)) + "." : "";
@@ -3662,7 +3675,7 @@
     card.querySelector("[data-pb-terms]").textContent = offerTerms(Number(pbGet(card, "min")) || 0, currencySymbol(pbCountry), Number(pbGet(card, "cap")) || 0, new Date((pbGet(card, "end") || pbPlus("", 0)) + "T23:59:59").getTime());
     card.querySelector("[data-pb-who]").textContent = pbText(p, card, p.who);
     var problem = pbDateProblem(pbGet(card, "start"), pbGet(card, "end")), note = card.querySelector(".pb-dates"), weeks = pbCardWeeks(card);
-    note.textContent = problem || (subOn() ? "Can run until " + subDay(sub.endsOn) + ", when your subscription ends." : "");
+    note.textContent = problem || (subOn() ? "Can run until " + subDay(pbLastEnd(pbGet(card, "start"))) + ", when " + (pbLastEnd(pbGet(card, "start")) < sub.endsOn ? "this paid period" : "your subscription") + " ends." : "");
     note.classList.toggle("bad", !!problem);
     card.querySelector(".pb-cost").innerHTML = subOn() ? "<b>Included</b>" : problem ? "" : "<b>" + pbMoney(pbCost(p, card)) + "</b> for " + (weeks === 1 ? "1 week" : weeks + " weeks");
   }
