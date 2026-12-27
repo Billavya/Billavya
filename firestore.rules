@@ -65,6 +65,17 @@ service cloud.firestore {
                     ]);
     }
 
+    match /otherFolders/{avyayaId} {
+      // A customer's own list of folders under Special > Others (at most 5,
+      // see otherFolders.ts): theirs alone, and nothing but that list.
+      allow read: if request.auth != null && avyayaId == myAvyayaId();
+      allow create, update: if request.auth != null && avyayaId == myAvyayaId()
+                            && request.resource.data.keys().hasOnly(["folders"])
+                            && request.resource.data.folders is list
+                            && request.resource.data.folders.size() <= 5;
+      allow delete: if false; // no app code ever deletes the list
+    }
+
     match /offers/{offerId} {
       allow read: if request.auth != null && resource.data.avyayaId == myAvyayaId();
       // Sent only by runPaidCampaign (Admin SDK), after a confirmed payment.
