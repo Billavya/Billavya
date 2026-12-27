@@ -23,9 +23,9 @@
 
   /* --logo is the height of the GiN logo with its arc: 56px on desktop, 40px on phones.
      The words share the baseline. */
-  .brand { --logo: 56px; display: flex; align-items: baseline; gap: 9px; font-size: clamp(12px, 4vw, 25px); line-height: 1; }
+  .brand { --logo: 66px; display: flex; align-items: baseline; gap: 9px; font-size: clamp(12px, 4vw, 25px); line-height: 1; }
   .brand-mark { width: calc(var(--logo) * 1.891); height: var(--logo); position: relative; top: calc(var(--logo) * .181); display: block; flex: none; }
-  @media (max-width: 640px) { .brand { --logo: 40px; } }
+  @media (max-width: 640px) { .brand { --logo: 48px; } }
   /* The thin line is centred on the height of the GiN letters. */
   .brand-name { position: relative; margin-left: 5px; padding-left: 15px; font-family: "Figtree", sans-serif; font-weight: 500; letter-spacing: -.008em; font-size: 1em; color: #4A1620; white-space: nowrap; }
   .brand-name::before { content: ""; position: absolute; left: 0; bottom: calc(.16em + 1px); width: 1.5px; height: calc(var(--logo) * .62); background: #CDBFAE; }
@@ -157,7 +157,7 @@
 <body>
 <div class="wrap">
   <div class="brand">
-    <img class="brand-mark" src="../shared/gin-wordmark.svg?v=8" width="106" height="56" alt="GiN" />
+    <img class="brand-mark" src="../shared/gin-wordmark.svg?v=9" width="106" height="56" alt="GiN" />
     <span class="brand-name">for Merchants · Groceries</span>
   </div>
   <nav class="page-nav" aria-label="Page">
