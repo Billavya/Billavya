@@ -156,7 +156,7 @@ const styles = StyleSheet.create({
   statLabel: {
     fontFamily: fonts.bodyMedium,
     fontSize: text.caption,
-    lineHeight: 9.5,
+    lineHeight: 14,
     color: "rgba(255,255,255,0.68)",
   },
   spacer: { flex: 1, minWidth: 8 },

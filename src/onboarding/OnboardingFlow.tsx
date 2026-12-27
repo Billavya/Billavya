@@ -629,7 +629,7 @@ const styles = StyleSheet.create({
   brandName: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy },
 
   head: { paddingTop: 18, paddingHorizontal: 22 },
-  title: { fontFamily: fonts.displayExtraBold, fontSize: text.hero, lineHeight: 31, color: colors.navy },
+  title: { fontFamily: fonts.displayExtraBold, fontSize: text.hero, lineHeight: 32, color: colors.navy },
   subtitle: { marginTop: 8, fontFamily: fonts.bodyMedium, fontSize: text.meta, lineHeight: 19, color: colors.muted },
   subtitleStrong: { fontFamily: fonts.bodyBold, color: colors.navy },
 

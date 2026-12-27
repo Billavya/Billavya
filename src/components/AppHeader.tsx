@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   },
   notifItem: { flexDirection: "row", gap: 6, padding: 6, alignItems: "flex-start" },
   ndot: { width: 4.5, height: 4.5, borderRadius: 2.3, backgroundColor: colors.danger, marginTop: 3.8 },
-  notifText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: text.caption, lineHeight: 13.1, color: colors.navy2 },
+  notifText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: text.caption, lineHeight: 14, color: colors.navy2 },
   notifFoot: {
     textAlign: "center",
     fontFamily: fonts.bodyMedium,
