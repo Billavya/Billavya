@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { text } from "@/theme/type";
 import { GinLogo } from "@/components/GinLogo";
+import { GinWordmark } from "@/components/GinWordmark";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
@@ -24,7 +25,7 @@ export function AppHeader() {
     <View style={styles.header}>
       <View style={styles.brand}>
         <GinLogo size={24} />
-        <Text style={styles.brandName}>GiN</Text>
+        <GinWordmark height={30} />
       </View>
 
       <View style={styles.actions}>
@@ -79,7 +80,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 6 },
-  brandName: { fontFamily: fonts.displayBold, fontSize: text.body, color: colors.navy },
   actions: { flexDirection: "row", alignItems: "center", gap: 7.5 },
   // Round glass on iPhone, a Material rounded square on Android; both a
   // proper 34pt tap target (they were 25.5pt).
