@@ -4,6 +4,7 @@
 // slightly different text inputs, which is exactly how a settings area ends
 // up looking assembled rather than designed.
 import React from "react";
+import { control, text } from "@/theme/type";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -157,13 +158,13 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   backPressed: { borderColor: colors.teal, opacity: 0.75 },
-  navTitle: { fontFamily: fonts.displayBold, fontSize: 17, color: colors.navy },
+  navTitle: { fontFamily: fonts.displayBold, fontSize: text.title, color: colors.navy },
   body: { paddingHorizontal: 15, paddingBottom: 28 },
   footer: { paddingHorizontal: 15, paddingTop: 10, paddingBottom: 14, borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: colors.appBg },
 
   field: { marginBottom: 13 },
   fieldRow: { flexDirection: "row", gap: 10 },
-  label: { fontFamily: fonts.bodySemibold, fontSize: 10.5, letterSpacing: 0.6, textTransform: "uppercase", color: colors.muted, marginBottom: 5 },
+  label: { fontFamily: fonts.bodySemibold, fontSize: text.caption, letterSpacing: 0.6, textTransform: "uppercase", color: colors.muted, marginBottom: 5 },
   optional: { textTransform: "none", letterSpacing: 0, color: colors.muted2, fontFamily: fonts.bodyRegular },
   input: {
     borderWidth: 1,
@@ -173,17 +174,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: Platform.OS === "ios" ? 12 : 9,
     fontFamily: fonts.bodyRegular,
-    fontSize: 14,
+    fontSize: text.body,
     color: colors.navy,
   },
   inputMultiline: { minHeight: 76, textAlignVertical: "top", paddingTop: 11 },
-  hint: { marginTop: 4, fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.muted2 },
-  note: { fontFamily: fonts.bodyRegular, fontSize: 11.5, lineHeight: 17, color: colors.muted, marginTop: 10 },
+  hint: { marginTop: 4, fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted2 },
+  note: { fontFamily: fonts.bodyRegular, fontSize: text.caption, lineHeight: 17, color: colors.muted, marginTop: 10 },
 
-  btn: { height: 48, borderRadius: 13, alignItems: "center", justifyContent: "center" },
+  btn: { height: control.primary, borderRadius: 13, alignItems: "center", justifyContent: "center" },
   btnPressed: { opacity: 0.85 },
   btnDisabled: { opacity: 0.5 },
-  btnText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: "#fff" },
+  btnText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: "#fff" },
   ghost: {
     height: 48,
     borderRadius: 13,
@@ -194,8 +195,8 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
   },
   ghostPressed: { borderColor: colors.teal, opacity: 0.85 },
-  ghostText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.navy },
+  ghostText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy },
 
   errorBox: { backgroundColor: colors.dangerTint, borderWidth: 1, borderColor: colors.dangerLine, borderRadius: 10, padding: 10, marginBottom: 12 },
-  errorText: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.dangerDark, lineHeight: 18 },
+  errorText: { fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.dangerDark, lineHeight: 18 },
 });

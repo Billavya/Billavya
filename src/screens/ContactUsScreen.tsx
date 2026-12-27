@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { colors } from "@/theme/colors";
@@ -152,14 +153,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  methodGlyph: { fontSize: 16 },
+  methodGlyph: { fontSize: text.callout },
   methodMeta: { flex: 1, minWidth: 0 },
-  methodTitle: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.navy },
-  methodSub: { fontFamily: fonts.bodyRegular, fontSize: 11.5, color: colors.muted, marginTop: 2, lineHeight: 16 },
-  chevron: { fontFamily: fonts.bodyMedium, fontSize: 18, color: colors.muted2 },
+  methodTitle: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.navy },
+  methodSub: { fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted, marginTop: 2, lineHeight: 16 },
+  chevron: { fontFamily: fonts.bodyMedium, fontSize: text.title, color: colors.muted2 },
   orLabel: {
     fontFamily: fonts.bodySemibold,
-    fontSize: 10,
+    fontSize: text.tag,
     letterSpacing: 1.1,
     color: colors.muted2,
     marginTop: 16,

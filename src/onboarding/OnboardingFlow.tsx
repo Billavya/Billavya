@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { control, text } from "@/theme/type";
+import { GinLogo } from "@/components/GinLogo";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -453,16 +455,7 @@ export function OnboardingFlow({ onComplete }: Props) {
           ) : mode === "signup" ? (
             <>
               <View style={styles.brandRow}>
-                <View style={styles.brandMark}>
-                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-                    <Rect x="3" y="3" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-                    <Rect x="3" y="13" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-                    <Rect x="13" y="13" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-                    <Rect x="13" y="3" width="8" height="8" rx="1.5" fill={colors.teal} />
-                    <Path d="M14.8 9.2 17 7l1.4 1.4L20.2 6" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-                    <Path d="M18.2 6h2v2" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                </View>
+                <GinLogo size={28} />
                 <Text style={styles.brandName}>GiN</Text>
               </View>
 
@@ -545,16 +538,7 @@ export function OnboardingFlow({ onComplete }: Props) {
           ) : (
             <>
               <View style={styles.brandRow}>
-                <View style={styles.brandMark}>
-                  <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-                    <Rect x="3" y="3" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-                    <Rect x="3" y="13" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-                    <Rect x="13" y="13" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-                    <Rect x="13" y="3" width="8" height="8" rx="1.5" fill={colors.teal} />
-                    <Path d="M14.8 9.2 17 7l1.4 1.4L20.2 6" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-                    <Path d="M18.2 6h2v2" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-                  </Svg>
-                </View>
+                <GinLogo size={28} />
                 <Text style={styles.brandName}>GiN</Text>
               </View>
 
@@ -623,7 +607,7 @@ const styles = StyleSheet.create({
   buildLabel: {
     marginTop: 22,
     fontFamily: fonts.bodyRegular,
-    fontSize: 10,
+    fontSize: text.caption,
     color: colors.muted2,
     opacity: 0.8,
     textAlign: "center",
@@ -642,12 +626,11 @@ const styles = StyleSheet.create({
   blobC: { width: 64, height: 64, right: 44, top: -14, backgroundColor: colors.navy, opacity: 0.94 },
 
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 20, paddingHorizontal: 22 },
-  brandMark: { width: 26, height: 26, borderRadius: 8, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
-  brandName: { fontFamily: fonts.displayBold, fontSize: 16, color: colors.navy },
+  brandName: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy },
 
   head: { paddingTop: 18, paddingHorizontal: 22 },
-  title: { fontFamily: fonts.displayExtraBold, fontSize: 26, lineHeight: 31, color: colors.navy },
-  subtitle: { marginTop: 8, fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 19, color: colors.muted },
+  title: { fontFamily: fonts.displayExtraBold, fontSize: text.hero, lineHeight: 31, color: colors.navy },
+  subtitle: { marginTop: 8, fontFamily: fonts.bodyMedium, fontSize: text.meta, lineHeight: 19, color: colors.muted },
   subtitleStrong: { fontFamily: fonts.bodyBold, color: colors.navy },
 
   form: { padding: 22, paddingTop: 18, gap: 12 },
@@ -667,15 +650,15 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   fieldError: { backgroundColor: colors.dangerTint, borderColor: colors.danger },
-  fieldInput: { flex: 1, height: "100%", fontFamily: fonts.bodyMedium, fontSize: 14.5, color: colors.navy2 },
+  fieldInput: { flex: 1, height: "100%", fontFamily: fonts.bodyMedium, fontSize: text.body, color: colors.navy2 },
 
   errorRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: -4, paddingLeft: 6 },
-  errorRowText: { fontFamily: fonts.bodySemibold, fontSize: 11.5, color: colors.danger },
+  errorRowText: { fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.danger },
 
-  notice: { fontFamily: fonts.bodyRegular, fontSize: 11.5, lineHeight: 16.5, color: colors.muted, backgroundColor: colors.appBg, borderRadius: 12, padding: 12 },
-  error: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.dangerDark, textAlign: "center" },
+  notice: { fontFamily: fonts.bodyRegular, fontSize: text.caption, lineHeight: 16.5, color: colors.muted, backgroundColor: colors.appBg, borderRadius: 12, padding: 12 },
+  error: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: colors.dangerDark, textAlign: "center" },
   countryBlock: { gap: 6 },
-  countryLabel: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.navy2 },
+  countryLabel: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: colors.navy2 },
   countryRow: { flexDirection: "row", gap: 8 },
   countryOpt: {
     flex: 1,
@@ -688,21 +671,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   countryOptOn: { borderColor: colors.tealDark, backgroundColor: colors.tealTint },
-  countryOptText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.navy2 },
+  countryOptText: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.navy2 },
   countryOptTextOn: { color: colors.navy },
-  countryHint: { fontFamily: fonts.bodyRegular, fontSize: 11.5, color: colors.muted },
-  success: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: "#15803D", textAlign: "center" },
+  countryHint: { fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted },
+  success: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: "#15803D", textAlign: "center" },
 
   forgotWrap: { alignSelf: "flex-end" },
   resendWrap: { alignSelf: "center" },
-  link: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.tealDark },
+  link: { fontFamily: fonts.bodyBold, fontSize: text.small, color: colors.tealDark },
 
-  primaryBtn: { height: 52, borderRadius: 999, alignItems: "center", justifyContent: "center" },
+  primaryBtn: { height: control.primary, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   primaryBtnDisabled: { opacity: 0.6 },
-  primaryBtnText: { fontFamily: fonts.bodyBold, fontSize: 15.5, color: "#fff" },
-  hint: { fontFamily: fonts.bodyRegular, fontSize: 11.5, lineHeight: 16.5, color: colors.muted2, textAlign: "center" },
+  primaryBtnText: { fontFamily: fonts.bodyBold, fontSize: text.callout, color: "#fff" },
+  hint: { fontFamily: fonts.bodyRegular, fontSize: text.caption, lineHeight: 16.5, color: colors.muted2, textAlign: "center" },
 
   switchWrap: { alignSelf: "center", marginTop: 2 },
-  switchText: { fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
+  switchText: { fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted },
   switchLink: { fontFamily: fonts.bodyBold, color: colors.tealDark },
 });

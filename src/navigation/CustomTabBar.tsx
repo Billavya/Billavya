@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -189,7 +190,7 @@ const styles = StyleSheet.create({
   tab: { alignItems: "center", justifyContent: "center", gap: 3, minWidth: 60, height: 54, borderRadius: 27, paddingHorizontal: 6 },
   iconWrap: { width: 56, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   indicator: { backgroundColor: material.indicator },
-  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: 11, color: INACTIVE },
+  tabLabel: { fontFamily: fonts.bodySemibold, fontSize: text.caption, color: INACTIVE },
   tabLabelActive: { color: colors.tealDark },
   qrBadge: {
     width: 34,

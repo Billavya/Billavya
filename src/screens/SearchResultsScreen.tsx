@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { control, text } from "@/theme/type";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -139,17 +140,17 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 12, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: control.backButton,
+    height: control.backButton,
+    borderRadius: control.backRadius,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.navy },
-  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
+  title: { fontFamily: fonts.displayBold, fontSize: text.heading, color: colors.navy },
+  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted },
   listContent: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 16 },
   row: {
     flexDirection: "row",
@@ -164,8 +165,8 @@ const styles = StyleSheet.create({
   rowLive: { borderColor: colors.teal, backgroundColor: colors.tealTint },
   rowTransferred: { borderColor: colors.dangerLine, backgroundColor: colors.dangerTint },
   transferTag: { backgroundColor: colors.dangerBright, paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 999 },
-  transferTagText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.4 },
-  transferToHint: { marginTop: 3, fontFamily: fonts.bodySemibold, fontSize: 10, color: colors.dangerDark },
+  transferTagText: { fontFamily: fonts.bodyBold, fontSize: text.tag, color: "#fff", letterSpacing: 0.4 },
+  transferToHint: { marginTop: 3, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.dangerDark },
   amountNegative: { color: colors.dangerDark },
   icon: {
     width: 36,
@@ -177,11 +178,11 @@ const styles = StyleSheet.create({
   },
   meta: { flex: 1, minWidth: 0 },
   storeRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  store: { flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.navy2 },
+  store: { flexShrink: 1, fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
   newTag: { backgroundColor: colors.teal, paddingHorizontal: 6, paddingVertical: 1.5, borderRadius: 999 },
-  newTagText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.4 },
-  sub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted2 },
-  tapHint: { marginTop: 3, fontFamily: fonts.bodySemibold, fontSize: 10, color: colors.tealDark },
-  amount: { fontFamily: fonts.displayBold, fontSize: 13, color: colors.navy },
-  empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted2 },
+  newTagText: { fontFamily: fonts.bodyBold, fontSize: text.tag, color: "#fff", letterSpacing: 0.4 },
+  sub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted2 },
+  tapHint: { marginTop: 3, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark },
+  amount: { fontFamily: fonts.displayBold, fontSize: text.meta, color: colors.navy },
+  empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.bodyMedium, fontSize: text.meta, color: colors.muted2 },
 });

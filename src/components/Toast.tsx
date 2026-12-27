@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useRef, useState } from "react";
+import { text } from "@/theme/type";
 import { Animated, StyleSheet, Text } from "react-native";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
@@ -68,7 +69,7 @@ const styles = StyleSheet.create({
   text: {
     color: "#fff",
     fontFamily: fonts.bodySemibold,
-    fontSize: 12.5,
+    fontSize: text.small,
     textAlign: "center",
   },
 });

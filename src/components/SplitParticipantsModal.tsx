@@ -1,4 +1,5 @@
 import React from "react";
+import { control, text } from "@/theme/type";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
@@ -96,9 +97,9 @@ const styles = StyleSheet.create({
   scrollContent: { padding: 20 },
   backBtn: {
     alignSelf: "center",
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: control.backButton,
+    height: control.backButton,
+    borderRadius: control.backRadius,
     backgroundColor: colors.appBg,
     borderWidth: 1,
     borderColor: colors.line,
@@ -106,14 +107,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginBottom: 14,
   },
-  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.navy, textAlign: "center" },
-  subtitle: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, textAlign: "center" },
+  title: { fontFamily: fonts.displayBold, fontSize: text.title, color: colors.navy, textAlign: "center" },
+  subtitle: { marginTop: 4, fontFamily: fonts.bodyMedium, fontSize: text.meta, color: colors.muted, textAlign: "center" },
   list: { marginTop: 20, gap: 12 },
   row: { flexDirection: "row", alignItems: "center", gap: 11 },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
   avatarYou: { backgroundColor: colors.teal },
-  avatarText: { fontFamily: fonts.displayBold, fontSize: 14, color: "#fff" },
-  name: { flex: 1, minWidth: 0, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.navy2 },
-  amount: { fontFamily: fonts.displayBold, fontSize: 14.5, color: colors.navy },
-  empty: { marginTop: 24, textAlign: "center", fontFamily: fonts.bodyMedium, fontSize: 12.5, lineHeight: 18, color: colors.muted2 },
+  avatarText: { fontFamily: fonts.displayBold, fontSize: text.body, color: "#fff" },
+  name: { flex: 1, minWidth: 0, fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
+  amount: { fontFamily: fonts.displayBold, fontSize: text.body, color: colors.navy },
+  empty: { marginTop: 24, textAlign: "center", fontFamily: fonts.bodyMedium, fontSize: text.small, lineHeight: 18, color: colors.muted2 },
 });

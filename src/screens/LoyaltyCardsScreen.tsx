@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import Svg, { Path } from "react-native-svg";
@@ -187,8 +188,8 @@ const styles = StyleSheet.create({
     padding: 14,
     marginBottom: 14,
   },
-  addTitle: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.navy, marginBottom: 11 },
-  addHint: { fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.muted, lineHeight: 16 },
+  addTitle: { fontFamily: fonts.displayBold, fontSize: text.body, color: colors.navy, marginBottom: 11 },
+  addHint: { fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted, lineHeight: 16 },
 
   card: {
     flexDirection: "row",
@@ -202,15 +203,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   chip: { width: 42, height: 30, borderRadius: 6, alignItems: "center", justifyContent: "center" },
-  chipText: { fontFamily: fonts.displayBold, fontSize: 11, color: "#fff" },
+  chipText: { fontFamily: fonts.displayBold, fontSize: text.caption, color: "#fff" },
   cardMeta: { flex: 1, minWidth: 0 },
-  cardName: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.navy },
-  cardNumber: { fontFamily: fonts.bodyRegular, fontSize: 12, color: colors.muted, marginTop: 2, letterSpacing: 0.5 },
+  cardName: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.navy },
+  cardNumber: { fontFamily: fonts.bodyRegular, fontSize: text.small, color: colors.muted, marginTop: 2, letterSpacing: 0.5 },
   remove: { padding: 5, borderRadius: 8 },
   removePressed: { backgroundColor: colors.dangerTint },
 
   empty: { alignItems: "center", paddingVertical: 34, paddingHorizontal: 20 },
-  emptyGlyph: { fontSize: 34, marginBottom: 9 },
-  emptyText: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.navy },
-  emptySub: { fontFamily: fonts.bodyRegular, fontSize: 12.5, color: colors.muted, textAlign: "center", marginTop: 4, lineHeight: 18 },
+  emptyGlyph: { fontSize: text.display, marginBottom: 9 },
+  emptyText: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.navy },
+  emptySub: { fontFamily: fonts.bodyRegular, fontSize: text.small, color: colors.muted, textAlign: "center", marginTop: 4, lineHeight: 18 },
 });

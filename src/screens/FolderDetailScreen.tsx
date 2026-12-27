@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { control, text } from "@/theme/type";
 import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -464,14 +465,14 @@ export function FolderDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  offUseIn: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: 10.5, color: colors.tealDark },
-  abroadLine: { marginTop: 1, fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.tealDark },
+  offUseIn: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark },
+  abroadLine: { marginTop: 1, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark },
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: control.backButton,
+    height: control.backButton,
+    borderRadius: control.backRadius,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
@@ -518,16 +519,16 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     marginBottom: 6,
   },
-  spotlightTagText: { fontFamily: fonts.bodyBold, fontSize: 8.5, letterSpacing: 0.5, color: "#052B26" },
+  spotlightTagText: { fontFamily: fonts.bodyBold, fontSize: text.tag, letterSpacing: 0.5, color: "#052B26" },
   spotlightTagTextFestival: { color: "#3A2A05" },
-  spotlightMerchant: { fontFamily: fonts.displayBold, fontSize: 15.5, color: "#052B26" },
+  spotlightMerchant: { fontFamily: fonts.displayBold, fontSize: text.callout, color: "#052B26" },
   spotlightMerchantFestival: { color: "#3A2A05" },
-  spotlightCopy: { marginTop: 3, fontFamily: fonts.bodySemibold, fontSize: 11.5, lineHeight: 16, color: "#0C3A33" },
-  spotlightDirections: { marginTop: 8, fontFamily: fonts.bodyBold, fontSize: 11, color: "#0C3A33", textDecorationLine: "underline" },
+  spotlightCopy: { marginTop: 3, fontFamily: fonts.bodySemibold, fontSize: text.caption, lineHeight: 16, color: "#0C3A33" },
+  spotlightDirections: { marginTop: 8, fontFamily: fonts.bodyBold, fontSize: text.caption, color: "#0C3A33", textDecorationLine: "underline" },
   spotlightCopyFestival: { color: "#4A3608" },
   titleWrap: { flex: 1, minWidth: 0 },
-  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.navy },
-  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.navy2 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.heading, color: colors.navy },
+  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.navy2 },
   // This-month-vs-last-month variance banner. Same "fit to any screen width"
   // pattern as StatStrip on Home: shrinkable stat blocks (flexShrink + min-
   // Width: 0) with numberOfLines + adjustsFontSizeToFit on the wide amount
@@ -547,8 +548,8 @@ const styles = StyleSheet.create({
   },
   varianceStat: { gap: 2, flexShrink: 1, minWidth: 0 },
   varianceDivider: { marginLeft: 14, paddingLeft: 14, borderLeftWidth: 1, borderLeftColor: colors.line },
-  varianceLabel: { fontFamily: fonts.bodyBold, fontSize: 9, letterSpacing: 0.6, color: colors.muted2 },
-  varianceValue: { fontFamily: fonts.displayBold, fontSize: 15, color: colors.navy, fontVariant: ["tabular-nums"] },
+  varianceLabel: { fontFamily: fonts.bodyBold, fontSize: text.tag, letterSpacing: 0.6, color: colors.muted2 },
+  varianceValue: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy, fontVariant: ["tabular-nums"] },
   varianceSpacer: { flex: 1, minWidth: 8 },
   varianceTrend: {
     flexDirection: "row",
@@ -563,7 +564,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   varianceTrendDown: { backgroundColor: colors.dangerTint, borderColor: colors.dangerLine },
-  varianceTrendText: { fontFamily: fonts.bodyBold, fontSize: 11, color: colors.tealDark, fontVariant: ["tabular-nums"] },
+  varianceTrendText: { fontFamily: fonts.bodyBold, fontSize: text.caption, color: colors.tealDark, fontVariant: ["tabular-nums"] },
   varianceTrendTextDown: { color: colors.danger },
   varianceTrendFlat: {
     flexShrink: 0,
@@ -572,21 +573,21 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  varianceTrendFlatText: { fontFamily: fonts.bodySemibold, fontSize: 10, color: colors.muted2 },
+  varianceTrendFlatText: { fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.muted2 },
   split: { flex: 1, flexDirection: "row", marginTop: 14, marginHorizontal: 20, borderTopWidth: 1, borderTopColor: colors.line },
   col: { flex: 1, minWidth: 0 },
   colInvoices: { paddingRight: 9, borderRightWidth: 1, borderRightColor: colors.line, borderStyle: "dashed" },
   colOffers: { paddingLeft: 9 },
   colHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 11 },
   colTitleRow: { flexDirection: "row", alignItems: "center", gap: 5 },
-  colTitleInvoices: { fontFamily: fonts.displaySemibold, fontSize: 12.5, color: colors.navy },
-  colTitleOffers: { fontFamily: fonts.displaySemibold, fontSize: 12.5, color: colors.amberInk },
+  colTitleInvoices: { fontFamily: fonts.displaySemibold, fontSize: text.small, color: colors.navy },
+  colTitleOffers: { fontFamily: fonts.displaySemibold, fontSize: text.small, color: colors.amberInk },
   colHeadActions: { flexDirection: "row", alignItems: "center", gap: 9 },
-  selectToggle: { fontFamily: fonts.bodyBold, fontSize: 11.56, color: colors.tealDark }, // +0.5% per request
+  selectToggle: { fontFamily: fonts.bodyBold, fontSize: text.caption, color: colors.tealDark }, // +0.5% per request
   countPillInvoices: { backgroundColor: colors.appBg, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999 },
-  countTextInvoices: { fontFamily: fonts.bodyBold, fontSize: 9.5, color: colors.navy2 },
+  countTextInvoices: { fontFamily: fonts.bodyBold, fontSize: text.caption, color: colors.navy2 },
   countPillOffers: { backgroundColor: colors.amberTint, paddingHorizontal: 6, paddingVertical: 3, borderRadius: 999 },
-  countTextOffers: { fontFamily: fonts.bodyBold, fontSize: 9.5, color: colors.amberInk },
+  countTextOffers: { fontFamily: fonts.bodyBold, fontSize: text.caption, color: colors.amberInk },
   // paddingTop clears room for the corner-ribbon badges below (newTag,
   // transferTag, offLiveTag — all `top: -7` relative to their card) to poke
   // above the FIRST card without colliding with colHead right above it.
@@ -606,7 +607,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 999,
   },
-  newTagText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.4 },
+  newTagText: { fontFamily: fonts.bodyBold, fontSize: text.tag, color: "#fff", letterSpacing: 0.4 },
   invCardTransferred: { borderColor: colors.dangerLine, backgroundColor: colors.dangerTint },
   invCardChecked: { borderColor: colors.teal, borderWidth: 1.5 },
   checkbox: {
@@ -624,7 +625,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   checkboxOn: { backgroundColor: colors.teal, borderColor: colors.teal },
-  checkboxMark: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  checkboxMark: { color: "#fff", fontSize: text.small, fontWeight: "700" },
   transferTag: {
     position: "absolute",
     top: -7,
@@ -634,13 +635,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 999,
   },
-  transferTagText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.4 },
-  transferToHint: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: 8.5, color: colors.dangerDark },
-  invStore: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.navy2, paddingRight: 12 },
-  invDate: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.navy2 },
-  invAmt: { marginTop: 6, fontFamily: fonts.displayBold, fontSize: 13.5, color: colors.navy },
+  transferTagText: { fontFamily: fonts.bodyBold, fontSize: text.tag, color: "#fff", letterSpacing: 0.4 },
+  transferToHint: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.dangerDark },
+  invStore: { fontFamily: fonts.bodyBold, fontSize: text.small, color: colors.navy2, paddingRight: 12 },
+  invDate: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.navy2 },
+  invAmt: { marginTop: 6, fontFamily: fonts.displayBold, fontSize: text.body, color: colors.navy },
   invAmtNegative: { color: colors.dangerDark },
-  invTapHint: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: 8.5, color: colors.tealDark },
+  invTapHint: { marginTop: 4, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark },
   offCard: { position: "relative", backgroundColor: colors.amberTint2, borderWidth: 1, borderColor: colors.amberLine, borderRadius: 12, padding: 9 },
   offCardExpired: { backgroundColor: "#F1F3F5", borderColor: colors.line, opacity: 0.6 },
   offCardRedeemed: { backgroundColor: "#F1F3F5", borderColor: colors.line, opacity: 0.75 },
@@ -655,11 +656,11 @@ const styles = StyleSheet.create({
   },
   offActivatedTag: { backgroundColor: colors.navy },
   offRedeemedTag: { backgroundColor: colors.muted2 },
-  offLiveTagText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.4 },
+  offLiveTagText: { fontFamily: fonts.bodyBold, fontSize: text.tag, color: "#fff", letterSpacing: 0.4 },
   offPct: {
     alignSelf: "flex-start",
     fontFamily: fonts.displayExtraBold,
-    fontSize: 10,
+    fontSize: text.caption,
     color: colors.amberInk,
     backgroundColor: colors.amberLine,
     paddingHorizontal: 7,
@@ -669,13 +670,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   offPctExpired: { color: colors.muted2, backgroundColor: colors.line, textDecorationLine: "line-through" },
-  offMerchant: { fontFamily: fonts.bodyBold, fontSize: 12.5, color: colors.navy2 },
-  offDesc: { marginTop: 3, fontFamily: fonts.bodyMedium, fontSize: 10, lineHeight: 14.5, color: colors.amberInk },
+  offMerchant: { fontFamily: fonts.bodyBold, fontSize: text.small, color: colors.navy2 },
+  offDesc: { marginTop: 3, fontFamily: fonts.bodyMedium, fontSize: text.caption, lineHeight: 14.5, color: colors.amberInk },
   offExpRow: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 3 },
-  offExp: { fontFamily: fonts.bodySemibold, fontSize: 9.5, color: colors.amberInk2 },
+  offExp: { fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.amberInk2 },
   offTextExpired: { color: colors.muted2 },
-  offTapHint: { marginTop: 5, fontFamily: fonts.bodySemibold, fontSize: 8.5, color: colors.tealDark },
-  emptyNote: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.navy2, textAlign: "center", padding: 14 },
+  offTapHint: { marginTop: 5, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark },
+  emptyNote: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.navy2, textAlign: "center", padding: 14 },
   shareBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -688,7 +689,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy,
     borderRadius: 16,
   },
-  shareBarCount: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: "#fff" },
+  shareBarCount: { fontFamily: fonts.bodyBold, fontSize: text.body, color: "#fff" },
   shareBarBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.teal, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 11 },
-  shareBarBtnText: { fontFamily: fonts.bodyBold, fontSize: 13, color: "#052B26" },
+  shareBarBtnText: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: "#052B26" },
 });

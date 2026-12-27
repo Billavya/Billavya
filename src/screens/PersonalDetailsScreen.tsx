@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
 import { Text, View, StyleSheet } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { colors } from "@/theme/colors";
@@ -136,7 +137,7 @@ const styles = StyleSheet.create({
   field: { marginBottom: 13 },
   label: {
     fontFamily: fonts.bodySemibold,
-    fontSize: 10.5,
+    fontSize: text.caption,
     letterSpacing: 0.6,
     textTransform: "uppercase",
     color: colors.muted,
@@ -150,6 +151,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 13,
     paddingVertical: 12,
   },
-  readonlyText: { fontFamily: fonts.bodyRegular, fontSize: 14, color: colors.muted },
-  hint: { marginTop: 4, fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.muted2 },
+  readonlyText: { fontFamily: fonts.bodyRegular, fontSize: text.body, color: colors.muted },
+  hint: { marginTop: 4, fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted2 },
 });

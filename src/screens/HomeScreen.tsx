@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { text } from "@/theme/type";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -312,14 +313,14 @@ const CONTROL = IS_IOS ? 40 : 48;
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   greeting: { paddingHorizontal: 15, paddingTop: 9 },
-  greetingTitle: { fontFamily: fonts.displayBold, fontSize: 16.1, color: colors.navy },
-  greetingSub: { fontFamily: fonts.bodyRegular, fontSize: 10.1, color: colors.muted, marginTop: 1.5 },
+  greetingTitle: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy },
+  greetingSub: { fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted, marginTop: 1.5 },
   // A glass capsule on iPhone, a Material search bar on Android. Both are
   // a comfortable tap target with readable 14pt text (it was 30pt tall
   // with 10pt text, below Apple's 11pt floor).
   searchGlass: { flex: 1, height: CONTROL },
   searchBox: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14 },
-  searchBoxText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, color: colors.muted },
+  searchBoxText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: text.body, color: colors.muted },
   searchRow: { flexDirection: "row", gap: 8, paddingHorizontal: 15, marginTop: 10 },
   sortBtn: {
     width: CONTROL,
@@ -337,8 +338,8 @@ const styles = StyleSheet.create({
     marginTop: 12,
     marginBottom: 4.5,
   },
-  sectionTitle: { fontFamily: fonts.displayBold, fontSize: 12, color: colors.navy },
-  sectionCount: { fontFamily: fonts.bodyMedium, fontSize: 9, color: colors.muted2 },
+  sectionTitle: { fontFamily: fonts.displayBold, fontSize: text.small, color: colors.navy },
+  sectionCount: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2 },
   // Sizes below are the original "Latest Bills" pinned-card values scaled
   // up 10% (not a fresh redesign) — same proportions, just larger.
   pinnedCard: {
@@ -364,14 +365,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   pinnedMeta: { flex: 1, minWidth: 0 },
-  pinnedTitle: { fontFamily: fonts.displayBold, fontSize: 12.43, color: "#fff" },
-  pinnedSub: { marginTop: 1.65, fontFamily: fonts.bodyMedium, fontSize: 9.46, color: "rgba(255,255,255,0.7)" },
+  pinnedTitle: { fontFamily: fonts.displayBold, fontSize: text.small, color: "#fff" },
+  pinnedSub: { marginTop: 1.65, fontFamily: fonts.bodyMedium, fontSize: text.caption, color: "rgba(255,255,255,0.7)" },
   // The spotlight badge now sits inside its card (FolderCard nameRow), so
   // nothing pokes above the first row any more; the top padding is spacing.
   gridContent: { paddingHorizontal: 15, paddingTop: 8, paddingBottom: 12, gap: 6 },
   gridRow: { gap: 6 },
   chipsRow: { marginTop: 10, marginHorizontal: -15 },
-  ratesNote: { marginHorizontal: 15, marginTop: 8, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted },
+  ratesNote: { marginHorizontal: 15, marginTop: 8, fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted },
   tripCard: {
     marginHorizontal: 15,
     marginTop: 10,
@@ -381,7 +382,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tripTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 10 },
-  tripTitle: { fontFamily: fonts.displayBold, fontSize: 13, color: "#fff" },
-  tripAmt: { fontFamily: fonts.displayBold, fontSize: 13, color: "#fff", fontVariant: ["tabular-nums"] },
-  tripSub: { fontFamily: fonts.bodyMedium, fontSize: 10.5, color: "rgba(255,255,255,0.75)", flexShrink: 1 },
+  tripTitle: { fontFamily: fonts.displayBold, fontSize: text.meta, color: "#fff" },
+  tripAmt: { fontFamily: fonts.displayBold, fontSize: text.meta, color: "#fff", fontVariant: ["tabular-nums"] },
+  tripSub: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: "rgba(255,255,255,0.75)", flexShrink: 1 },
 });

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
 import { StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "@firebase/auth";
@@ -143,5 +144,5 @@ const styles = StyleSheet.create({
   strength: { marginTop: -4, marginBottom: 14 },
   meter: { height: 5, borderRadius: 3, backgroundColor: colors.line, overflow: "hidden" },
   meterFill: { height: "100%", borderRadius: 3 },
-  strengthLabel: { marginTop: 5, fontFamily: fonts.bodySemibold, fontSize: 11 },
+  strengthLabel: { marginTop: 5, fontFamily: fonts.bodySemibold, fontSize: text.caption },
 });

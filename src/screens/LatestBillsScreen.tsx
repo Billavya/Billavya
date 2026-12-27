@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { control, text } from "@/theme/type";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -100,9 +101,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: control.backButton,
+    height: control.backButton,
+    borderRadius: control.backRadius,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
@@ -110,8 +111,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   titleWrap: { flex: 1, minWidth: 0 },
-  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.navy },
-  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.navy2 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.heading, color: colors.navy },
+  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.navy2 },
   body: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 9 },
   row: {
     position: "relative",
@@ -133,9 +134,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   meta: { flex: 1, minWidth: 0 },
-  store: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.navy2 },
-  sub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted2 },
+  store: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
+  sub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2 },
   newDot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.green },
-  amount: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.navy },
-  emptyNote: { textAlign: "center", marginTop: 40, fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted2 },
+  amount: { fontFamily: fonts.displayBold, fontSize: text.body, color: colors.navy },
+  emptyNote: { textAlign: "center", marginTop: 40, fontFamily: fonts.bodyMedium, fontSize: text.meta, color: colors.muted2 },
 });

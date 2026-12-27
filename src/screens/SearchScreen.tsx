@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { control, text } from "@/theme/type";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -401,9 +402,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 20, paddingTop: 12 },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: IS_IOS ? 18 : 12,
+    width: control.backButton,
+    height: control.backButton,
+    borderRadius: control.backRadius,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
@@ -411,8 +412,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   titleBlock: { flex: 1 },
-  title: { fontFamily: fonts.displayBold, fontSize: 21.5, color: colors.navy },
-  subtitle: { fontFamily: fonts.bodyRegular, fontSize: 13.5, color: colors.muted, marginTop: 2 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.large, color: colors.navy },
+  subtitle: { fontFamily: fonts.bodyRegular, fontSize: text.body, color: colors.muted, marginTop: 2 },
   // A glass capsule on iPhone (with the orange ring that says "typing
   // here"), Material's 56pt search bar on Android.
   searchGlass: { marginHorizontal: 20, marginTop: 12, height: FIELD_H },
@@ -425,7 +426,7 @@ const styles = StyleSheet.create({
     borderRadius: FIELD_H / 2,
     ...(IS_IOS ? { borderWidth: 1.5, borderColor: colors.teal } : {}),
   },
-  searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14.5, color: colors.navy2, padding: 0 },
+  searchInput: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: text.body, color: colors.navy2, padding: 0 },
   clearBtn: {
     width: 20,
     height: 20,
@@ -438,8 +439,8 @@ const styles = StyleSheet.create({
   filtersContent: { gap: 16, paddingBottom: 8 },
   filterGroup: {},
   flabel: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 },
-  flabelName: { fontFamily: fonts.bodyBold, fontSize: 12, letterSpacing: 0.6, textTransform: "uppercase", color: colors.muted },
-  flabelHint: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.tealDark },
+  flabelName: { fontFamily: fonts.bodyBold, fontSize: text.small, letterSpacing: 0.6, textTransform: "uppercase", color: colors.muted },
+  flabelHint: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.tealDark },
   fieldRow: { flexDirection: "row", gap: 9 },
   field: {
     flex: 1,
@@ -455,8 +456,8 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   ftext: { flex: 1, minWidth: 0 },
-  flab: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted2, marginBottom: 2 },
-  fval: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.navy2 },
+  flab: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginBottom: 2 },
+  fval: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   chip: {
     flexDirection: "row",
@@ -480,9 +481,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   chipIconOn: { backgroundColor: "rgba(255,255,255,0.16)" },
-  chipText: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.navy2 },
+  chipText: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: colors.navy2 },
   chipTextOn: { color: "#fff" },
-  noMatch: { fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.muted, paddingVertical: 8 },
+  noMatch: { fontFamily: fonts.bodyMedium, fontSize: text.meta, color: colors.muted, paddingVertical: 8 },
   matchList: { gap: 8 },
   matchRow: {
     flexDirection: "row",
@@ -503,12 +504,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   matchMeta: { flex: 1, minWidth: 0 },
-  matchStore: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.navy },
-  matchSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted },
-  matchAmt: { fontFamily: fonts.displaySemibold, fontSize: 14, color: colors.navy },
-  moreHint: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted, textAlign: "center", paddingVertical: 6 },
+  matchStore: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy },
+  matchSub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted },
+  matchAmt: { fontFamily: fonts.displaySemibold, fontSize: text.body, color: colors.navy },
+  moreHint: { fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted, textAlign: "center", paddingVertical: 6 },
   applyBar: { flexDirection: "row", alignItems: "center", gap: 14, marginHorizontal: 20, marginTop: 14, marginBottom: 16 },
-  clearAll: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.muted },
+  clearAll: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: colors.muted },
   applyBtn: {
     flex: 1,
     height: IS_IOS ? 50 : 56,
@@ -519,7 +520,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 8,
   },
-  applyBtnText: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: "#fff" },
+  applyBtnText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: "#fff" },
   applyCount: { backgroundColor: "rgba(255,255,255,0.22)", paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
-  applyCountText: { fontFamily: fonts.bodyBold, fontSize: 13, color: "#fff" },
+  applyCountText: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: "#fff" },
 });

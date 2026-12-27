@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { control, text } from "@/theme/type";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
@@ -153,7 +154,7 @@ const styles = StyleSheet.create({
   },
   label: {
     fontFamily: fonts.bodyBold,
-    fontSize: 11.5,
+    fontSize: text.caption,
     letterSpacing: 0.6,
     textTransform: "uppercase",
     color: colors.muted,
@@ -171,16 +172,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  navBtnText: { fontFamily: fonts.bodyBold, fontSize: 18, color: colors.navy, marginTop: -2 },
+  navBtnText: { fontFamily: fonts.bodyBold, fontSize: text.title, color: colors.navy, marginTop: -2 },
   navBtnDisabled: { opacity: 0.35 },
   navBtnTextDisabled: { color: colors.muted2 },
-  monthLabel: { fontFamily: fonts.displayBold, fontSize: 16.5, color: colors.navy },
+  monthLabel: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy },
   weekRow: { flexDirection: "row" },
   weekday: {
     width: `${100 / 7}%`,
     textAlign: "center",
     fontFamily: fonts.bodyBold,
-    fontSize: 11,
+    fontSize: text.caption,
     color: colors.muted2,
     marginBottom: 6,
   },
@@ -189,12 +190,12 @@ const styles = StyleSheet.create({
   day: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
   daySelected: { backgroundColor: colors.navy },
   dayToday: { borderWidth: 1.5, borderColor: colors.teal },
-  dayText: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.navy2 },
+  dayText: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.navy2 },
   dayTextSelected: { color: "#fff" },
   dayTextDisabled: { color: colors.muted2, opacity: 0.4 },
   closeBtn: {
     marginTop: 16,
-    height: 46,
+    height: control.primary,
     borderRadius: 13,
     backgroundColor: colors.appBg,
     borderWidth: 1,
@@ -202,5 +203,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  closeBtnText: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.navy },
+  closeBtnText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy },
 });

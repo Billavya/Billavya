@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { text } from "@/theme/type";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
@@ -56,7 +57,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   scrollContent: { paddingBottom: 24 },
   titleBlock: { paddingHorizontal: 20, paddingTop: 12 },
-  title: { fontFamily: fonts.displayBold, fontSize: 21.5, color: colors.navy },
-  abroad: { fontFamily: fonts.bodySemibold, fontSize: 12, color: colors.tealDark, marginTop: 4 },
-  subtitle: { fontFamily: fonts.bodyRegular, fontSize: 13.5, color: colors.muted, marginTop: 2 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.large, color: colors.navy },
+  abroad: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: colors.tealDark, marginTop: 4 },
+  subtitle: { fontFamily: fonts.bodyRegular, fontSize: text.body, color: colors.muted, marginTop: 2 },
 });

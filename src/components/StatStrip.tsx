@@ -1,4 +1,5 @@
 import React from "react";
+import { text } from "@/theme/type";
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 6.8 },
   label: {
     fontFamily: fonts.bodyBold,
-    fontSize: 6.8,
+    fontSize: text.tag,
     letterSpacing: 1.4,
     color: colors.gold,
   },
@@ -141,7 +142,7 @@ const styles = StyleSheet.create({
   // actually easy to read at a glance.
   statValue: {
     fontFamily: fonts.displayBold,
-    fontSize: 15.6,
+    fontSize: text.callout,
     color: "#fff",
     fontVariant: ["tabular-nums"],
   },
@@ -154,7 +155,7 @@ const styles = StyleSheet.create({
   // the shrunk container width, not the font size.
   statLabel: {
     fontFamily: fonts.bodyMedium,
-    fontSize: 7.8,
+    fontSize: text.caption,
     lineHeight: 9.5,
     color: "rgba(255,255,255,0.68)",
   },
@@ -177,7 +178,7 @@ const styles = StyleSheet.create({
   },
   trendText: {
     fontFamily: fonts.bodyBold,
-    fontSize: 9.8, // 7.8 (prior sizing pass) -> +25%, this field only
+    fontSize: text.caption, // 7.8 (prior sizing pass) -> +25%, this field only
     color: "#fff",
     fontVariant: ["tabular-nums"],
   },

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { text } from "@/theme/type";
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
@@ -136,7 +137,7 @@ const styles = StyleSheet.create({
     gap: 6.83,
   },
   cardDisabled: { opacity: 0.45 },
-  extra: { fontFamily: fonts.bodySemibold, fontSize: 9, color: colors.tealDark, marginTop: 1 },
+  extra: { fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark, marginTop: 1 },
   row: {
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -168,29 +169,29 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   spotlightBadgeFestival: { backgroundColor: colors.gold },
-  spotlightBadgeText: { fontFamily: fonts.bodyBold, fontSize: 8, color: "#fff", letterSpacing: 0.3 },
+  spotlightBadgeText: { fontFamily: fonts.bodyBold, fontSize: text.tag, color: "#fff", letterSpacing: 0.3 },
   meta: { flex: 1, minWidth: 0 },
   name: {
     flexShrink: 1,
     fontFamily: fonts.bodyBold,
-    fontSize: 10.98,
+    fontSize: text.caption,
     color: colors.navy2,
   },
-  rowName: { fontSize: 15.5 },
+  rowName: { fontSize: text.callout },
   sub: {
     marginTop: 1.57,
     fontFamily: fonts.bodyMedium,
-    fontSize: 9.07,
+    fontSize: text.caption,
     // Explicitly black, not colors.muted2 (too low-contrast against the
     // card's white background to read comfortably) — this is a local
     // override, not a change to the shared muted2 token, which is reused in
     // ~80 other places across the app that weren't reported as hard to read.
     color: "#000000",
   },
-  rowSub: { fontSize: 13 },
+  rowSub: { fontSize: text.meta },
   chevron: {
     fontFamily: fonts.bodyBold,
-    fontSize: 20,
+    fontSize: text.heading,
     color: colors.muted2,
   },
 });

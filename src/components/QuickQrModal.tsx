@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { text } from "@/theme/type";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import QRCode from "react-native-qrcode-svg";
@@ -82,11 +83,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   handle: { width: 38, height: 4, borderRadius: 2, backgroundColor: colors.line, marginBottom: 14 },
-  title: { fontFamily: fonts.displayBold, fontSize: 18, color: colors.navy },
+  title: { fontFamily: fonts.displayBold, fontSize: text.title, color: colors.navy },
   subtitle: {
     marginTop: 4,
     fontFamily: fonts.bodyRegular,
-    fontSize: 13,
+    fontSize: text.meta,
     lineHeight: 19,
     color: colors.muted,
     textAlign: "center",
@@ -100,7 +101,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.line,
   },
-  dynamicNote: { marginTop: 10, fontFamily: fonts.bodySemibold, fontSize: 11, color: colors.tealDark },
+  dynamicNote: { marginTop: 10, fontFamily: fonts.bodySemibold, fontSize: text.caption, color: colors.tealDark },
   button: {
     marginTop: 20,
     width: "100%",
@@ -109,5 +110,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.navy,
     alignItems: "center",
   },
-  buttonText: { fontFamily: fonts.bodySemibold, fontSize: 14.5, color: "#fff" },
+  buttonText: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: "#fff" },
 });

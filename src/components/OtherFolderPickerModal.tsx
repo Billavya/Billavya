@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { control, text } from "@/theme/type";
 import { Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
@@ -160,8 +161,8 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: colors.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 20 },
   scrollBody: { maxHeight: MAX_SCROLL_HEIGHT },
   handle: { width: 36, height: 4, borderRadius: 99, backgroundColor: colors.line, alignSelf: "center", marginBottom: 14 },
-  title: { fontFamily: fonts.displayBold, fontSize: 16.5, color: colors.navy },
-  sub: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.muted2, marginTop: 2, marginBottom: 14 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy },
+  sub: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginTop: 2, marginBottom: 14 },
 
   row: {
     flexDirection: "row",
@@ -176,13 +177,13 @@ const styles = StyleSheet.create({
   },
   rowActive: { backgroundColor: colors.tealTint, borderColor: colors.teal },
   rowIcon: { width: 28, height: 28, borderRadius: 9, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
-  rowLabel: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 14, color: colors.navy },
+  rowLabel: { flex: 1, fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy },
   check: { width: 22, height: 22, borderRadius: 999, backgroundColor: colors.teal, alignItems: "center", justifyContent: "center" },
-  checkMark: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  checkMark: { color: "#fff", fontSize: text.small, fontWeight: "700" },
   radio: { width: 22, height: 22, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line },
 
   removeRow: { paddingVertical: 11, alignItems: "center", marginTop: 2, marginBottom: 6 },
-  removeRowText: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.dangerBright },
+  removeRowText: { fontFamily: fonts.bodySemibold, fontSize: text.meta, color: colors.dangerBright },
 
   addRow: {
     flexDirection: "row",
@@ -196,14 +197,14 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     marginTop: 4,
   },
-  addRowPlus: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.tealDark },
-  addRowText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.tealDark },
-  limitNote: { marginTop: 4, fontSize: 11.5, lineHeight: 16, color: colors.muted2, textAlign: "center", fontFamily: fonts.bodyMedium },
+  addRowPlus: { fontFamily: fonts.bodyBold, fontSize: text.callout, color: colors.tealDark },
+  addRowText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.tealDark },
+  limitNote: { marginTop: 4, fontSize: text.caption, lineHeight: 16, color: colors.muted2, textAlign: "center", fontFamily: fonts.bodyMedium },
 
   createBox: { marginTop: 4, backgroundColor: colors.appBg, borderRadius: 14, padding: 12 },
   createInput: {
     fontFamily: fonts.bodySemibold,
-    fontSize: 14,
+    fontSize: text.body,
     color: colors.navy2,
     backgroundColor: colors.card,
     borderWidth: 1,
@@ -213,11 +214,11 @@ const styles = StyleSheet.create({
   },
   createActions: { flexDirection: "row", gap: 9, marginTop: 10 },
   createCancel: { flex: 1, height: 42, borderRadius: 11, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  createCancelText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.navy2 },
+  createCancelText: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: colors.navy2 },
   createConfirm: { flex: 1, height: 42, borderRadius: 11, backgroundColor: colors.teal, alignItems: "center", justifyContent: "center" },
   createConfirmDisabled: { opacity: 0.45 },
-  createConfirmText: { fontFamily: fonts.bodyBold, fontSize: 13, color: "#06241F" },
+  createConfirmText: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: "#06241F" },
 
-  closeBtn: { height: 46, borderRadius: 12, backgroundColor: colors.appBg, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center", marginTop: 16 },
-  closeBtnText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.navy2 },
+  closeBtn: { height: control.primary, borderRadius: 12, backgroundColor: colors.appBg, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center", marginTop: 16 },
+  closeBtnText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
 });

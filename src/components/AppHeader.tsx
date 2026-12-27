@@ -1,6 +1,8 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
+import { GinLogo } from "@/components/GinLogo";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
+import Svg, { Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
 import { fonts } from "@/theme/fonts";
 import { useNavigation } from "@react-navigation/native";
@@ -21,19 +23,7 @@ export function AppHeader() {
   return (
     <View style={styles.header}>
       <View style={styles.brand}>
-        <View style={styles.brandMark}>
-          {/* Small header echo of the app icon: three plain "receipt" cells
-              and one teal "trending up" cell, top-right — see assets/icon.png
-              for the full detailed version this simplifies. */}
-          <Svg width={10.5} height={10.5} viewBox="0 0 24 24" fill="none">
-            <Rect x="3" y="3" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-            <Rect x="3" y="13" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-            <Rect x="13" y="13" width="8" height="8" rx="1.5" stroke="#FFFFFF" strokeWidth={2} />
-            <Rect x="13" y="3" width="8" height="8" rx="1.5" fill={colors.teal} />
-            <Path d="M14.8 9.2 17 7l1.4 1.4L20.2 6" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-            <Path d="M18.2 6h2v2" stroke="#FFFFFF" strokeWidth={1.4} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </View>
+        <GinLogo size={24} />
         <Text style={styles.brandName}>GiN</Text>
       </View>
 
@@ -89,15 +79,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   brand: { flexDirection: "row", alignItems: "center", gap: 6 },
-  brandMark: {
-    width: 21,
-    height: 21,
-    borderRadius: 6,
-    backgroundColor: colors.navy,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandName: { fontFamily: fonts.displayBold, fontSize: 13.5, color: colors.navy },
+  brandName: { fontFamily: fonts.displayBold, fontSize: text.body, color: colors.navy },
   actions: { flexDirection: "row", alignItems: "center", gap: 7.5 },
   // Round glass on iPhone, a Material rounded square on Android; both a
   // proper 34pt tap target (they were 25.5pt).
@@ -124,7 +106,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: { fontFamily: fonts.displayBold, fontSize: 14, color: colors.tealDark },
+  avatarText: { fontFamily: fonts.displayBold, fontSize: text.body, color: colors.tealDark },
   overlay: { flex: 1, backgroundColor: "rgba(11,37,69,0.35)" },
   panel: {
     position: "absolute",
@@ -144,11 +126,11 @@ const styles = StyleSheet.create({
   },
   notifItem: { flexDirection: "row", gap: 6, padding: 6, alignItems: "flex-start" },
   ndot: { width: 4.5, height: 4.5, borderRadius: 2.3, backgroundColor: colors.danger, marginTop: 3.8 },
-  notifText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 9.4, lineHeight: 13.1, color: colors.navy2 },
+  notifText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: text.caption, lineHeight: 13.1, color: colors.navy2 },
   notifFoot: {
     textAlign: "center",
     fontFamily: fonts.bodyMedium,
-    fontSize: 8.6,
+    fontSize: text.caption,
     color: colors.muted2,
     paddingTop: 4.5,
     paddingBottom: 1.5,

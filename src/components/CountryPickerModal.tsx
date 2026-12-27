@@ -1,4 +1,5 @@
 import React from "react";
+import { text } from "@/theme/type";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors } from "@/theme/colors";
@@ -89,8 +90,8 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   handle: { width: 36, height: 4, borderRadius: 99, backgroundColor: colors.line, alignSelf: "center", marginBottom: 14 },
-  title: { fontFamily: fonts.displayBold, fontSize: 16.5, color: colors.navy },
-  sub: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.muted2, marginTop: 2, marginBottom: 14 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.callout, color: colors.navy },
+  sub: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginTop: 2, marginBottom: 14 },
   row: {
     flexDirection: "row",
     alignItems: "center",
@@ -102,17 +103,17 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   rowActive: { backgroundColor: colors.tealTint, borderColor: colors.teal },
-  flag: { fontSize: 22 },
+  flag: { fontSize: text.large },
   meta: { flex: 1, minWidth: 0 },
-  name: { fontFamily: fonts.bodyBold, fontSize: 14, color: colors.navy },
-  cur: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted2, marginTop: 1 },
+  name: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy },
+  cur: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginTop: 1 },
   check: { width: 22, height: 22, borderRadius: 999, backgroundColor: colors.teal, alignItems: "center", justifyContent: "center" },
-  checkMark: { color: "#fff", fontSize: 12, fontWeight: "700" },
+  checkMark: { color: "#fff", fontSize: text.small, fontWeight: "700" },
   radio: { width: 22, height: 22, borderRadius: 999, borderWidth: 1.5, borderColor: colors.line },
   note: {
     marginTop: 10,
     fontFamily: fonts.bodyRegular,
-    fontSize: 10.5,
+    fontSize: text.caption,
     lineHeight: 15,
     color: colors.muted2,
     backgroundColor: colors.appBg,

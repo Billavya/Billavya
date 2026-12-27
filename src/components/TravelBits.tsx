@@ -1,4 +1,5 @@
 import React, { useEffect, useSyncExternalStore } from "react";
+import { text } from "@/theme/type";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import Svg, { Circle, Path } from "react-native-svg";
 import { Pressable, ScrollView, StyleSheet, Text, TextStyle, StyleProp, View } from "react-native";
@@ -204,7 +205,7 @@ export function CountryChips({
 
 const styles = StyleSheet.create({
   amountCol: { alignItems: "flex-end" },
-  about: { fontFamily: fonts.bodyMedium, fontSize: 11, color: colors.muted, fontVariant: ["tabular-nums"] },
+  about: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted, fontVariant: ["tabular-nums"] },
   chips: { flexDirection: "row", gap: 8, paddingHorizontal: 15 },
   chip: {
     height: IS_IOS ? 34 : 40,
@@ -218,6 +219,6 @@ const styles = StyleSheet.create({
   },
   eyeChip: { flexDirection: "row", gap: 6, paddingHorizontal: 11 },
   chipOn: { backgroundColor: colors.navy, borderColor: colors.navy },
-  chipText: { fontFamily: fonts.bodySemibold, fontSize: 13, color: colors.navy2 },
+  chipText: { fontFamily: fonts.bodySemibold, fontSize: text.meta, color: colors.navy2 },
   chipTextOn: { color: "#fff" },
 });

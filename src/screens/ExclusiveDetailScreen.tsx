@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { control, text } from "@/theme/type";
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -255,9 +256,9 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.appBg },
   header: { paddingHorizontal: 20, paddingTop: 4, flexDirection: "row", alignItems: "center", gap: 11 },
   backBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 11,
+    width: control.backButton,
+    height: control.backButton,
+    borderRadius: control.backRadius,
     backgroundColor: colors.card,
     borderWidth: 1,
     borderColor: colors.line,
@@ -266,16 +267,16 @@ const styles = StyleSheet.create({
   },
   icon: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   titleWrap: { flex: 1, minWidth: 0 },
-  title: { fontFamily: fonts.displayBold, fontSize: 20, color: colors.navy },
-  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.navy2 },
+  title: { fontFamily: fonts.displayBold, fontSize: text.heading, color: colors.navy },
+  subtitle: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.navy2 },
   listContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 16 },
   row: { flexDirection: "row", alignItems: "center", gap: 11, borderWidth: 1, borderRadius: 14, padding: 12 },
   meta: { flex: 1, minWidth: 0 },
-  store: { fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.navy2 },
-  sub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: 12, color: colors.muted2 },
-  amount: { fontFamily: fonts.displayBold, fontSize: 13, color: colors.navy },
+  store: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
+  sub: { marginTop: 2, fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted2 },
+  amount: { fontFamily: fonts.displayBold, fontSize: text.meta, color: colors.navy },
   amountNegative: { color: colors.dangerDark },
-  empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 20, color: colors.muted2 },
+  empty: { textAlign: "center", marginTop: 24, fontFamily: fonts.bodyMedium, fontSize: text.meta, lineHeight: 20, color: colors.muted2 },
 
   folderRow: {
     flexDirection: "row",
@@ -288,9 +289,9 @@ const styles = StyleSheet.create({
     padding: 13,
   },
   folderIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.navy, alignItems: "center", justifyContent: "center" },
-  folderName: { flex: 1, fontFamily: fonts.bodyBold, fontSize: 14.5, color: colors.navy2 },
-  folderCount: { fontFamily: fonts.bodySemibold, fontSize: 12.5, color: colors.muted2 },
-  folderChevron: { fontFamily: fonts.bodyBold, fontSize: 18, color: colors.muted2 },
+  folderName: { flex: 1, fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
+  folderCount: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: colors.muted2 },
+  folderChevron: { fontFamily: fonts.bodyBold, fontSize: text.title, color: colors.muted2 },
 
   addFolderRow: {
     flexDirection: "row",
@@ -304,14 +305,14 @@ const styles = StyleSheet.create({
     borderStyle: "dashed",
     marginTop: 8,
   },
-  addFolderPlus: { fontFamily: fonts.bodyBold, fontSize: 16, color: colors.tealDark },
-  addFolderText: { fontFamily: fonts.bodyBold, fontSize: 13.5, color: colors.tealDark },
-  limitNote: { marginTop: 10, fontSize: 11.5, lineHeight: 16, color: colors.muted2, textAlign: "center", fontFamily: fonts.bodyMedium },
+  addFolderPlus: { fontFamily: fonts.bodyBold, fontSize: text.callout, color: colors.tealDark },
+  addFolderText: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.tealDark },
+  limitNote: { marginTop: 10, fontSize: text.caption, lineHeight: 16, color: colors.muted2, textAlign: "center", fontFamily: fonts.bodyMedium },
 
   createBox: { marginTop: 8, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: 14, padding: 12 },
   createInput: {
     fontFamily: fonts.bodySemibold,
-    fontSize: 14,
+    fontSize: text.body,
     color: colors.navy2,
     backgroundColor: colors.appBg,
     borderWidth: 1,
@@ -321,8 +322,8 @@ const styles = StyleSheet.create({
   },
   createActions: { flexDirection: "row", gap: 9, marginTop: 10 },
   createCancel: { flex: 1, height: 42, borderRadius: 11, borderWidth: 1, borderColor: colors.line, alignItems: "center", justifyContent: "center" },
-  createCancelText: { fontFamily: fonts.bodyBold, fontSize: 13, color: colors.navy2 },
+  createCancelText: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: colors.navy2 },
   createConfirm: { flex: 1, height: 42, borderRadius: 11, backgroundColor: colors.teal, alignItems: "center", justifyContent: "center" },
   createConfirmDisabled: { opacity: 0.45 },
-  createConfirmText: { fontFamily: fonts.bodyBold, fontSize: 13, color: "#06241F" },
+  createConfirmText: { fontFamily: fonts.bodyBold, fontSize: text.meta, color: "#06241F" },
 });

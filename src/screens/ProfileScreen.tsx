@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { text } from "@/theme/type";
 import { Alert, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, UIManager, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
@@ -352,11 +353,11 @@ const styles = StyleSheet.create({
     borderColor: "transparent",
   },
   avatarPressed: { borderColor: colors.teal },
-  avatarText: { fontFamily: fonts.displayBold, fontSize: 29.5, color: colors.tealDark },
+  avatarText: { fontFamily: fonts.displayBold, fontSize: text.hero, color: colors.tealDark },
   tapHint: {
     marginTop: 8,
     fontFamily: fonts.bodyMedium,
-    fontSize: 12,
+    fontSize: text.small,
     color: colors.muted2,
   },
   idCard: {
@@ -382,14 +383,14 @@ const styles = StyleSheet.create({
   idLabel: {
     marginTop: 14,
     fontFamily: fonts.bodySemibold,
-    fontSize: 10,
+    fontSize: text.tag,
     letterSpacing: 1.2,
     color: colors.muted2,
   },
   idValue: {
     marginTop: 4,
     fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
-    fontSize: 18,
+    fontSize: text.title,
     fontWeight: "700",
     color: colors.navy,
     letterSpacing: 1,
@@ -397,26 +398,26 @@ const styles = StyleSheet.create({
   idCaption: {
     marginTop: 10,
     fontFamily: fonts.bodyRegular,
-    fontSize: 12.5,
+    fontSize: text.small,
     lineHeight: 18,
     color: colors.muted,
     textAlign: "center",
     maxWidth: 240,
   },
   identity: { alignItems: "center", marginTop: 18, marginBottom: 20 },
-  name: { fontFamily: fonts.displayBold, fontSize: 19, color: colors.navy },
-  email: { fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted2 },
+  name: { fontFamily: fonts.displayBold, fontSize: text.heading, color: colors.navy },
+  email: { fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted2 },
   // hitSlop-ish padding so the eye is comfortably tappable without the row
   // growing enough to shift the block below it.
   secretRow: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 3, paddingVertical: 2 },
   idInline: {
     fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
-    fontSize: 12,
+    fontSize: text.small,
     letterSpacing: 0.6,
     color: colors.muted2,
   },
-  meta: { fontFamily: fonts.bodyMedium, fontSize: 11.5, color: colors.muted2, marginTop: 4 },
-  deviceMeta: { fontFamily: fonts.bodyMedium, fontSize: 10, color: colors.muted2, marginTop: 2 },
+  meta: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginTop: 4 },
+  deviceMeta: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginTop: 2 },
   list: { width: "100%", paddingHorizontal: 20, gap: 8 },
   row: {
     flexDirection: "row",
@@ -436,16 +437,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  rowLabel: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.navy2 },
+  rowLabel: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.navy2 },
   rowLabelCol: { flex: 1, minWidth: 0 },
-  rowHint: { marginTop: 1, fontFamily: fonts.bodyRegular, fontSize: 11, color: colors.muted },
-  rowFlag: { fontSize: 16 },
-  rowGlyph: { fontSize: 15 },
-  rowChevron: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: 18, color: colors.muted2 },
-  rowValue: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: 12.5, color: colors.muted2 },
+  rowHint: { marginTop: 1, fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted },
+  rowFlag: { fontSize: text.callout },
+  rowGlyph: { fontSize: text.callout },
+  rowChevron: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: text.title, color: colors.muted2 },
+  rowValue: { marginLeft: "auto", fontFamily: fonts.bodyMedium, fontSize: text.small, color: colors.muted2 },
   logoutRow: { marginTop: 6, borderColor: colors.dangerLine },
   logoutIcon: { backgroundColor: colors.dangerTint },
-  logoutLabel: { fontFamily: fonts.bodySemibold, fontSize: 13.5, color: colors.dangerBright },
-  logoutHint: { marginTop: 8, fontFamily: fonts.bodyRegular, fontSize: 11.5, color: colors.muted2, textAlign: "center" },
-  buildLabel: { marginTop: 22, fontFamily: fonts.bodyRegular, fontSize: 10, color: colors.muted2, opacity: 0.8, textAlign: "center", textDecorationLine: "underline" },
+  logoutLabel: { fontFamily: fonts.bodySemibold, fontSize: text.body, color: colors.dangerBright },
+  logoutHint: { marginTop: 8, fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted2, textAlign: "center" },
+  buildLabel: { marginTop: 22, fontFamily: fonts.bodyRegular, fontSize: text.caption, color: colors.muted2, opacity: 0.8, textAlign: "center", textDecorationLine: "underline" },
 });

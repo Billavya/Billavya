@@ -1,4 +1,5 @@
 import React from "react";
+import { text } from "@/theme/type";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { colors } from "@/theme/colors";
@@ -63,7 +64,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontFamily: fonts.bodyRegular,
-    fontSize: 10.1,
+    fontSize: text.caption,
     color: colors.navy2,
     padding: 0,
   },
