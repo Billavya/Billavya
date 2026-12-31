@@ -214,20 +214,27 @@ function csvCell(v) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 /** The report as CSV (opens in Excel; BOM so ₹ and accents survive). */
-function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "America/Toronto", periodText = "All campaigns", summary = [] }) {
+function summaryTotals(summary) {
   const sent = summary.filter((r) => typeof r.launched === "number");
   const T = { launched: sent.reduce((a, r) => a + r.launched, 0), received: summary.reduce((a, r) => a + r.received, 0), availed: summary.reduce((a, r) => a + r.availed, 0) };
-  const totals = { sentOn: "", category: "", campaign: "All campaigns", settings: "", campaignCode: "", launched: T.launched, received: T.received, availed: T.availed,
+  return { sentOn: "", category: "", campaign: "All campaigns", settings: "", campaignCode: "", launched: T.launched, received: T.received, availed: T.availed,
     receivedRate: T.launched ? pct(T.received, T.launched) : "", availedRate: T.received ? pct(T.availed, T.received) : "" };
+}
+const SUMMARY_NOTE = "Offers launched: what the campaign sent when it ran. Customers received: those offers still in customers' apps. Customers availed: offers used at your till.";
+const FOOTNOTE = "Shoppers are shown by a reference that only means something at your business. The app code is what the shopper shows at your till; the campaign code works too.";
+const generatedText = (at, timeZone) => new Date(at).toLocaleString("en-CA", { timeZone, timeZoneName: "short" });
+
+function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "America/Toronto", periodText = "All campaigns", summary = [] }) {
+  const totals = summaryTotals(summary);
   const lines = [
     csvCell(REPORT_NAME),
     `${csvCell("Merchant")},${csvCell(merchant.businessName)}`,
     `${csvCell("Period")},${csvCell(periodText)}`,
-    `${csvCell("Generated")},${csvCell(new Date(generatedAt).toLocaleString("en-CA", { timeZone, timeZoneName: "short" }))}`,
+    `${csvCell("Generated")},${csvCell(generatedText(generatedAt, timeZone))}`,
     `${csvCell("Offers")},${rows.length}`,
     "",
     csvCell("Summary by campaign"),
-    csvCell("Offers launched: what the campaign sent when it ran. Customers received: those offers still in customers' apps. Customers availed: offers used at your till."),
+    csvCell(SUMMARY_NOTE),
     SUMMARY_COLUMNS.map(([, h]) => csvCell(h)).join(","),
     ...summary.map((r) => SUMMARY_COLUMNS.map(([k]) => csvCell(r[k])).join(",")),
     SUMMARY_COLUMNS.map(([k]) => csvCell(totals[k])).join(","),
@@ -236,9 +243,21 @@ function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "Ameri
     COLUMNS.map(([, h]) => csvCell(h)).join(","),
     ...rows.map((r) => COLUMNS.map(([k]) => csvCell(r[k])).join(",")),
     "",
-    csvCell("Shoppers are shown by a reference that only means something at your business. The app code is what the shopper shows at your till; the campaign code works too."),
+    csvCell(FOOTNOTE),
   ];
   return "﻿" + lines.join("\r\n");
 }
 
-module.exports = { REPORT_NAME, buildCampaignReport, buildCampaignSummary, SUMMARY_COLUMNS, reportCsv, categoryFor, shopperRef, appCode, basisFor, COLUMNS };
+/** The same report as an Excel workbook: a Summary by campaign sheet and an Every offer sheet. */
+function reportXlsx(rows, { merchant, generatedAt = Date.now(), timeZone = "America/Toronto", periodText = "All campaigns", summary = [] }) {
+  const { buildXlsx } = require("./xlsxWriter");
+  const totals = summaryTotals(summary);
+  const head = [[REPORT_NAME], ["Merchant", merchant.businessName], ["Period", periodText], ["Generated", generatedText(generatedAt, timeZone)], ["Offers", rows.length], [], [SUMMARY_NOTE]];
+  const sumRows = [...head, SUMMARY_COLUMNS.map(([, h]) => h), ...summary.map((r) => SUMMARY_COLUMNS.map(([k]) => r[k])), SUMMARY_COLUMNS.map(([k]) => totals[k])];
+  return buildXlsx([
+    { name: "Summary by campaign", rows: sumRows, header: head.length, bold: [0, sumRows.length - 1], widths: [12, 16, 34, 34, 24, 10, 10, 11, 10, 11] },
+    { name: "Every offer", rows: [COLUMNS.map(([, h]) => h), ...rows.map((r) => COLUMNS.map(([k]) => r[k])), [], [FOOTNOTE]], header: 0, widths: [12, 16, 32, 34, 11, 13, 24, 26, 12, 16, 9, 60, 40] },
+  ]);
+}
+
+module.exports = { reportXlsx, REPORT_NAME, buildCampaignReport, buildCampaignSummary, SUMMARY_COLUMNS, reportCsv, categoryFor, shopperRef, appCode, basisFor, COLUMNS };

@@ -3214,6 +3214,7 @@ exports.downloadCampaignReport = onRequest({ cors: true, invoker: "public", time
   const ask = { ...(req.query || {}), ...(req.body || {}) };
   const from = String(ask.from || ""), to = String(ask.to || "");
   if ((from && !REPORT_DAY_RE.test(from)) || (to && !REPORT_DAY_RE.test(to))) return badRequest(res, 422, "Dates must look like 2026-12-30.");
+  if (ask.format && !["csv", "xlsx"].includes(String(ask.format).toLowerCase())) return badRequest(res, 422, "Format must be csv or xlsx.");
   try {
     const timeZone = merchantTimeZone(merchantDoc), clock = zoneClock(timeZone);
     const fromMs = from ? clock.startOfDay(from) : null, toMs = to ? clock.endOfDay(to) : null;
@@ -3232,13 +3233,14 @@ exports.downloadCampaignReport = onRequest({ cors: true, invoker: "public", time
     const rows = campaignReport.buildCampaignReport({ merchant, orders, offers, invoices, timeZone, from: fromMs, to: toMs });
     const periodText = from || to ? `${from || "start"} to ${to || "today"}` : "All campaigns";
     const summary = campaignReport.buildCampaignSummary({ merchant, orders, offers, timeZone, from: fromMs, to: toMs });
-    const csv = campaignReport.reportCsv(rows, { merchant, timeZone, periodText, summary });
-    const name = `GiN-Campaign-Offers-Report-${String(merchantDoc.businessName).replace(/[^A-Za-z0-9]+/g, "-")}-${new Date().toLocaleDateString("en-CA", { timeZone })}.csv`;
-    res.set("Content-Type", "text/csv; charset=utf-8");
+    const xlsx = String(ask.format || "csv").toLowerCase() === "xlsx";
+    const body = xlsx ? campaignReport.reportXlsx(rows, { merchant, timeZone, periodText, summary }) : campaignReport.reportCsv(rows, { merchant, timeZone, periodText, summary });
+    const name = `GiN-Campaign-Offers-Report-${String(merchantDoc.businessName).replace(/[^A-Za-z0-9]+/g, "-")}-${new Date().toLocaleDateString("en-CA", { timeZone })}.${xlsx ? "xlsx" : "csv"}`;
+    res.set("Content-Type", xlsx ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "text/csv; charset=utf-8");
     res.set("Content-Disposition", `attachment; filename="${name}"`);
     res.set("Access-Control-Expose-Headers", "Content-Disposition"); // so the page can name the file
     res.set("Cache-Control", "no-store");
-    return res.status(200).send(csv);
+    return res.status(200).send(body);
   } catch (e) {
     console.error("downloadCampaignReport failed", e);
     return badRequest(res, 500, "Couldn't prepare your report. Please try again.");

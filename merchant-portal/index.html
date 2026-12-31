@@ -72,6 +72,9 @@
   .rp-dates { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
   .rp-dates label { display: grid; gap: 4px; font: 600 13px "Inter", sans-serif; }
   .rp-dates input { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; font: 14px "Inter", sans-serif; }
+  .rp-format { border: 0; padding: 0; margin: 0 0 18px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+  .rp-format legend { font: 600 13px "Inter", sans-serif; margin-bottom: 6px; padding: 0; }
+  .rp-format label { display: flex; gap: 6px; align-items: center; font: 14px "Inter", sans-serif; cursor: pointer; }
   .rp-go { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font: 700 15px "Inter", sans-serif; cursor: pointer; }
   .rp-go:disabled { opacity: .6; cursor: default; }
   .hs-links button { min-height: 48px; border: 1.5px solid var(--navy); border-radius: 12px; background: var(--card); color: var(--navy); font: 700 14.5px "Inter", sans-serif; cursor: pointer; }
@@ -784,7 +787,7 @@
   <h1 id="rp-title" tabindex="-1">Reports</h1>
   <section class="rp-card" aria-labelledby="rp-offers-title">
     <h2 id="rp-offers-title">GiN Campaign Offers Report</h2>
-    <p>How each campaign did, then every offer it sent. Opens in Excel.</p>
+    <p>How each campaign did, then every offer it sent. Download it as an Excel workbook or a CSV file.</p>
     <ul>
       <li>For each campaign: offers launched, customers who received them, and customers who used them at your till, with the rates</li>
       <li>When it was sent, the campaign, its category and the settings you chose</li>
@@ -797,6 +800,11 @@
       <label>Sent from<input type="date" id="rp-from" /></label>
       <label>Sent to<input type="date" id="rp-to" /></label>
     </div>
+    <fieldset class="rp-format">
+      <legend>Format</legend>
+      <label><input type="radio" name="rp-format" value="xlsx" checked /> Excel (.xlsx)</label>
+      <label><input type="radio" name="rp-format" value="csv" /> CSV (.csv)</label>
+    </fieldset>
     <button type="button" class="rp-go" id="rp-download">Download report</button>
     <div class="pb-msg" id="rp-msg" role="alert"></div>
   </section>
@@ -2442,19 +2450,20 @@
   });
   async function downloadCampaignReport() {
     const btn = $("rp-download"), from = $("rp-from").value, to = $("rp-to").value;
+    const format = (document.querySelector('input[name="rp-format"]:checked') || {}).value || "xlsx";
     if (from && to && from > to) { $("rp-msg").textContent = "The start date is after the end date."; return; }
     btn.disabled = true; btn.textContent = "Preparing…"; $("rp-msg").textContent = "";
     try {
       const res = await fetch(CAMPAIGN_REPORT_URL, {
         method: "POST",
         headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to }),
+        body: JSON.stringify({ from, to, format }),
       });
       if (!res.ok) {
         const body = await res.json().catch(function () { return null; });
         throw new Error((body && body.error) || "status " + res.status);
       }
-      const name = ((res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || "GiN-Campaign-Offers-Report.csv";
+      const name = ((res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || "GiN-Campaign-Offers-Report." + format;
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url; a.download = name;

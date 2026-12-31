@@ -136,3 +136,20 @@ test("summary: offers launched vs customers received vs customers availed", () =
   assert.ok(csv.includes("Summary by campaign") && csv.includes("Offers launched,Customers received,Received / launched,Customers availed,Availed / received"));
   assert.ok(csv.includes("All campaigns,,,6,5,83.3%,3,60%"), "totals row: 6 launched, 5 received, 3 availed");
 });
+
+test("xlsx: the zip checksum matches the standard, and the workbook is a valid zip", () => {
+  const X = require("./xlsxWriter");
+  assert.equal(X.crc32(Buffer.from("123456789")).toString(16), "cbf43926"); // the published CRC-32 check value
+  const rows = R.buildCampaignReport({ merchant, orders: [order], offers, invoices, now });
+  const book = R.reportXlsx(rows, { merchant, summary: [] });
+  assert.equal(book.slice(0, 2).toString(), "PK");
+  assert.ok(book.includes(Buffer.from("xl/worksheets/sheet2.xml")));
+});
+
+test("the endpoint answers csv or xlsx, and refuses other formats", async () => {
+  const x = await call(fns.downloadCampaignReport, { format: "xlsx" }, { apiKey: "key-r1" });
+  assert.equal(x.status, 200);
+  assert.ok(Buffer.isBuffer(x.body) && x.body.slice(0, 2).toString() === "PK");
+  assert.equal((await call(fns.downloadCampaignReport, { format: "pdf" }, { apiKey: "key-r1" })).status, 422);
+  assert.ok(String((await call(fns.downloadCampaignReport, { format: "csv" }, { apiKey: "key-r1" })).body).startsWith("\uFEFF"));
+});
