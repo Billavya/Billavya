@@ -105,6 +105,7 @@ function basisFor(code, value, mine, at) {
     case "ATC": return mine;
     case "DRY": { const n = /3/.test(value) ? 3 : /2/.test(value) ? 2 : 1; return mine.filter((i) => itemIn(i, "Main Course")).slice(-n); }
     case "TUP": case "WKD": case "EVE": case "BWK": case "GRW": return since(30);
+    case "NEW": return since(num(value)); // their bills here since they became new to GiN
     default: return [];
   }
 }
@@ -137,7 +138,7 @@ function buildCampaignReport({ merchant, orders, offers, invoices, now = Date.no
     const mine = (byShopper.get(off.avyayaId) || []).filter((i) => i.createdAtMs <= at && i.createdAtMs >= at - WINDOW_DAYS * DAY_MS);
     const used = new Map(), wide = [];
     for (const c of hit.line.criteria || []) {
-      if (GIN_WIDE.has(c.code)) { wide.push(c.label || c.code); continue; }
+      if (GIN_WIDE.has(c.code)) wide.push(c.label || c.code); // decided across GiN; only this shop's own bills are listed
       for (const inv of basisFor(c.code, c.value, mine, at)) used.set(inv.invoiceNo || "(no number)", inv);
     }
     const basis = [...used.values()].sort((a, b) => a.createdAtMs - b.createdAtMs);

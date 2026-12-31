@@ -3235,6 +3235,7 @@ exports.downloadCampaignReport = onRequest({ cors: true, invoker: "public", time
     const name = `GiN-Campaign-Offers-Report-${String(merchantDoc.businessName).replace(/[^A-Za-z0-9]+/g, "-")}-${new Date().toLocaleDateString("en-CA", { timeZone })}.csv`;
     res.set("Content-Type", "text/csv; charset=utf-8");
     res.set("Content-Disposition", `attachment; filename="${name}"`);
+    res.set("Access-Control-Expose-Headers", "Content-Disposition"); // so the page can name the file
     res.set("Cache-Control", "no-store");
     return res.status(200).send(csv);
   } catch (e) {

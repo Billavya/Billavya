@@ -69,6 +69,14 @@ test("each offer lists the merchant's own invoices from the 3 months before it w
   assert.match(c.note, /across GiN/);
 });
 
+test("new-to-GiN campaigns list the shopper's own bills here since they became new", () => {
+  const ord = { merchantEmail: "m@shop.ca", lines: [line("N-1", "Turn a first visit into a habit", [{ code: "NEW", label: "First GiN visit", value: "Last 30 days" }, { code: "REC", label: "Shopped in the last", value: "1 month" }])] };
+  const bills = [bill("NB-1", "AVY-N", "Fresh Shop", 20, []), bill("NB-2", "AVY-N", "Fresh Shop", 4, []), bill("NB-0", "AVY-N", "Fresh Shop", 45, [])];
+  const [row] = R.buildCampaignReport({ merchant, orders: [ord], offers: [{ id: "nnnnnn1", avyayaId: "AVY-N", merchant: "Fresh Shop", code: "N-1", createdAtMs: ago(1) }], invoices: bills, now });
+  assert.equal(row.invoices, "NB-1, NB-2");
+  assert.match(row.note, /across GiN/);
+});
+
 test("the CSV carries no GiN IDs and no other merchant's invoices", () => {
   const rows = R.buildCampaignReport({ merchant, orders: [order], offers, invoices, now });
   const csv = R.reportCsv(rows, { merchant });

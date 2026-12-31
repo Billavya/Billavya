@@ -65,7 +65,15 @@
   .hs-row .hs-dim { color: var(--muted); font-size: 13px; }
   .hs-row .ct-link { margin-top: 4px; }
   .hs-empty { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
-  .hs-links { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+  .hs-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-top: 16px; }
+  .rp-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; margin-top: 18px; }
+  .rp-card h2 { margin: 0 0 6px; font: 700 19px "Sora", "Inter", sans-serif; }
+  .rp-card ul { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; }
+  .rp-dates { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
+  .rp-dates label { display: grid; gap: 4px; font: 600 13px "Inter", sans-serif; }
+  .rp-dates input { min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 10px; font: 14px "Inter", sans-serif; }
+  .rp-go { min-height: 48px; padding: 0 22px; border: 0; border-radius: 12px; background: var(--navy); color: #fff; font: 700 15px "Inter", sans-serif; cursor: pointer; }
+  .rp-go:disabled { opacity: .6; cursor: default; }
   .hs-links button { min-height: 48px; border: 1.5px solid var(--navy); border-radius: 12px; background: var(--card); color: var(--navy); font: 700 14.5px "Inter", sans-serif; cursor: pointer; }
   .hs-links button:hover { background: var(--teal-tint); }
   .chooser-wrap .hs-links button:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
@@ -745,6 +753,7 @@
   <div class="hs-links">
     <button type="button" data-hs-open="campaigns">Previous campaigns</button>
     <button type="button" data-hs-open="payments">Payment history</button>
+    <button type="button" id="open-reports">Reports</button>
   </div>
 </div>
 
@@ -768,6 +777,28 @@
   <div class="hs-list" id="hs-list"></div>
   <button class="ct-pay ct-second" id="hs-more" type="button">Show more</button>
   <div class="pb-msg" id="hs-msg" role="alert"></div>
+</main>
+
+<!-- ===== REPORTS ===== -->
+<main class="pb-wrap ct-wrap" id="reports-wrap" hidden>
+  <h1 id="rp-title" tabindex="-1">Reports</h1>
+  <section class="rp-card" aria-labelledby="rp-offers-title">
+    <h2 id="rp-offers-title">GiN Campaign Offers Report</h2>
+    <p>Every offer your campaigns sent, one row per offer. Opens in Excel.</p>
+    <ul>
+      <li>When it was sent, the campaign, its category and the settings you chose</li>
+      <li>The shopper, shown as a reference that only means something at your business</li>
+      <li>The code the shopper sees in the GiN app, and your campaign code (your till takes either)</li>
+      <li>The offer, when it ends, and whether it has been used</li>
+      <li>The invoice numbers from your shop, in the 3 months before it was sent, that put the shopper in the campaign</li>
+    </ul>
+    <div class="rp-dates">
+      <label>Sent from<input type="date" id="rp-from" /></label>
+      <label>Sent to<input type="date" id="rp-to" /></label>
+    </div>
+    <button type="button" class="rp-go" id="rp-download">Download report</button>
+    <div class="pb-msg" id="rp-msg" role="alert"></div>
+  </section>
 </main>
 
 <!-- ===== READY-MADE GROCERY CAMPAIGNS ===== -->
@@ -1502,7 +1533,7 @@
     } catch (e) { return false; }
   }
   // Home: the first screen after sign-in, or the sign-in form. The cart is kept.
-  const SCREENS = ["orders-wrap", "chooser-wrap", "playbook-wrap", "cart-wrap", "sub-wrap", "paid-wrap", "overview-wrap", "tierpick-wrap", "builder-wrap", "builder-wrap-simple"];
+  const SCREENS = ["reports-wrap", "orders-wrap", "chooser-wrap", "playbook-wrap", "cart-wrap", "sub-wrap", "paid-wrap", "overview-wrap", "tierpick-wrap", "builder-wrap", "builder-wrap-simple"];
   function goHome() {
     for (const id of SCREENS) $(id).hidden = true;
     if (window.location.search) window.history.replaceState({}, "", window.location.pathname);
@@ -2397,6 +2428,46 @@
   const NEXT_NUMBER_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/nextCampaignNumber";
   const CAMPAIGN_RESULT_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/campaignResult";
   const DOWNLOAD_SUMMARY_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/downloadCampaignSummary";
+  const CAMPAIGN_REPORT_URL = "https://us-central1-letsgetdirty.cloudfunctions.net/downloadCampaignReport";
+  // ---- Reports: the GiN Campaign Offers Report (see functions/campaignReport.js) ----
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("#open-reports") && merchant) {
+      $("chooser-wrap").hidden = true;
+      $("reports-wrap").hidden = false;
+      $("rp-msg").textContent = "";
+      $("rp-title").focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  });
+  async function downloadCampaignReport() {
+    const btn = $("rp-download"), from = $("rp-from").value, to = $("rp-to").value;
+    if (from && to && from > to) { $("rp-msg").textContent = "The start date is after the end date."; return; }
+    btn.disabled = true; btn.textContent = "Preparing…"; $("rp-msg").textContent = "";
+    try {
+      const res = await fetch(CAMPAIGN_REPORT_URL, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + merchant.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(function () { return null; });
+        throw new Error((body && body.error) || "status " + res.status);
+      }
+      const name = ((res.headers.get("Content-Disposition") || "").match(/filename="([^"]+)"/) || [])[1] || "GiN-Campaign-Offers-Report.csv";
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      $("rp-msg").textContent = "";
+    } catch (err) {
+      console.error("Report download failed:", err);
+      $("rp-msg").textContent = /Dates|start date/.test(err.message) ? err.message : "Couldn't prepare your report. Please try again.";
+    } finally {
+      btn.disabled = false; btn.textContent = "Download report";
+    }
+  }
+  $("rp-download").addEventListener("click", downloadCampaignReport);
   // Change this whenever the wording in #ct-terms changes. It is saved with each order.
   const CAMPAIGN_TERMS_VERSION = "2026-12-26";
   const PENDING_EXEC_KEY = "avyaya_pending_campaign_exec";
