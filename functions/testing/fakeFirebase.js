@@ -30,7 +30,7 @@ const query = (c, filters = [], max = Infinity) => ({
   get: async () => { const docs = matching(c, filters, max); return { empty: !docs.length, size: docs.length, docs }; },
 });
 const matching = (c, filters, max) =>
-  [...col(c)].filter(([, v]) => filters.every(([f, op, val]) => (op === "==" ? v[f] === val : typeof v[f] !== typeof val ? false : op === "<=" ? v[f] <= val : v[f] > val))).slice(0, max).map(([id]) => snapOf(c, id));
+  [...col(c)].filter(([, v]) => filters.every(([f, op, val]) => (op === "==" ? v[f] === val : op === "in" ? val.includes(v[f]) : typeof v[f] !== typeof val ? false : op === "<=" ? v[f] <= val : v[f] > val))).slice(0, max).map(([id]) => snapOf(c, id));
 /** Tests set these to simulate a failure partway through. */
 const hooks = { beforeCreate: null };
 let queue = Promise.resolve(); // transactions run one at a time, as if they conflicted

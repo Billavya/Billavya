@@ -3197,3 +3197,48 @@ exports.pendingChargeStatus = onRequest({ cors: true, invoker: "public" }, async
     return badRequest(res, 500, "Could not read the charge.");
   }
 });
+
+// =============================================================================
+// GET or POST /downloadCampaignReport: the GiN Campaign Offers Report, the
+// merchant's own record of every offer their campaigns sent (see
+// campaignReport.js). Optional `from` / `to` (YYYY-MM-DD, the shop's own days)
+// limit it to offers sent in that period. Answers a CSV that opens in Excel.
+// =============================================================================
+const campaignReport = require("./campaignReport");
+const REPORT_DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+exports.downloadCampaignReport = onRequest({ cors: true, invoker: "public", timeoutSeconds: 120, memory: "512MiB" }, async (req, res) => {
+  if (!["GET", "POST"].includes(req.method)) return badRequest(res, 405, "Only GET and POST are supported.");
+  const merchantDoc = await authenticateMerchant(req, res);
+  if (!merchantDoc) return;
+  const ask = { ...(req.query || {}), ...(req.body || {}) };
+  const from = String(ask.from || ""), to = String(ask.to || "");
+  if ((from && !REPORT_DAY_RE.test(from)) || (to && !REPORT_DAY_RE.test(to))) return badRequest(res, 422, "Dates must look like 2026-12-30.");
+  try {
+    const timeZone = merchantTimeZone(merchantDoc), clock = zoneClock(timeZone);
+    const fromMs = from ? clock.startOfDay(from) : null, toMs = to ? clock.endOfDay(to) : null;
+    if (fromMs && toMs && fromMs > toMs) return badRequest(res, 422, "The start date is after the end date.");
+    const orders = (await db.collection("campaigns").where("merchantEmail", "==", merchantDoc.email).get()).docs.map((d) => d.data());
+    const codes = [...new Set(orders.flatMap((o) => (o.lines || []).map((l) => l.code)).filter(Boolean))];
+    const offers = [];
+    for (let i = 0; i < codes.length; i += 30) {
+      const snap = await db.collection("offers").where("code", "in", codes.slice(i, i + 30)).get();
+      snap.docs.forEach((d) => offers.push({ id: d.id, ...d.data() }));
+    }
+    const invoices = !offers.length ? [] : (await db.collection("invoices").where("merchant", "==", merchantDoc.businessName)
+      .select("avyayaId", "merchant", "country", "invoiceNo", "createdAtMs", "items").get()).docs
+      .map((d) => d.data()).filter((i) => !i.country || !merchantDoc.country || i.country === merchantDoc.country);
+    const merchant = { email: merchantDoc.email, businessName: merchantDoc.businessName, category: merchantDoc.category, country: merchantDoc.country };
+    const rows = campaignReport.buildCampaignReport({ merchant, orders, offers, invoices, timeZone, from: fromMs, to: toMs });
+    const periodText = from || to ? `${from || "start"} to ${to || "today"}` : "All campaigns";
+    const csv = campaignReport.reportCsv(rows, { merchant, timeZone, periodText });
+    const name = `GiN-Campaign-Offers-Report-${String(merchantDoc.businessName).replace(/[^A-Za-z0-9]+/g, "-")}-${new Date().toLocaleDateString("en-CA", { timeZone })}.csv`;
+    res.set("Content-Type", "text/csv; charset=utf-8");
+    res.set("Content-Disposition", `attachment; filename="${name}"`);
+    res.set("Cache-Control", "no-store");
+    return res.status(200).send(csv);
+  } catch (e) {
+    console.error("downloadCampaignReport failed", e);
+    return badRequest(res, 500, "Couldn't prepare your report. Please try again.");
+  }
+});
