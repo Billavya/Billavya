@@ -164,6 +164,45 @@ function buildCampaignReport({ merchant, orders, offers, invoices, now = Date.no
   return rows;
 }
 
+/**
+ * One row per campaign: offers launched (what the campaign sent when it ran),
+ * customers received (those offers still in customers' apps) and customers
+ * availed (offers used at the till), with the two rates.
+ */
+function buildCampaignSummary({ merchant, orders, offers, timeZone = "America/Toronto", from = null, to = null }) {
+  const byCode = new Map();
+  for (const o of offers) if (o.merchant === merchant.businessName) (byCode.get(o.code) || byCode.set(o.code, []).get(o.code)).push(o);
+  const rows = [];
+  for (const order of orders) {
+    if (order.merchantEmail !== merchant.email || !Array.isArray(order.lines)) continue;
+    const results = (order.results && order.results.lines) || [];
+    order.lines.forEach((line, i) => {
+      if (!line.code) return;
+      const sentAt = order.sentAtMs || order.createdAtMs;
+      if (from && sentAt < from) return;
+      if (to && sentAt > to) return;
+      const got = byCode.get(line.code) || [];
+      const res = results[i] || {};
+      const launched = typeof res.sent === "number" ? res.sent : null; // null: not sent yet
+      const received = got.length, availed = got.filter((o) => o.redeemedAtMs).length;
+      rows.push({
+        sentOn: sentAt ? dayText(sentAt, timeZone) : "", category: categoryFor(merchant.category, line.name), campaign: line.name || "Your campaign",
+        settings: settingsText(line), campaignCode: line.code,
+        launched: launched === null ? "Not sent yet" : launched, received, availed,
+        receivedRate: launched ? pct(received, launched) : "", availedRate: received ? pct(availed, received) : "",
+      });
+    });
+  }
+  rows.sort((a, b) => (a.sentOn < b.sentOn ? 1 : a.sentOn > b.sentOn ? -1 : a.campaign.localeCompare(b.campaign)));
+  return rows;
+}
+const pct = (a, b) => `${Math.round((a / b) * 1000) / 10}%`;
+const SUMMARY_COLUMNS = [
+  ["sentOn", "Sent on"], ["category", "Category"], ["campaign", "Campaign"], ["settings", "Settings"], ["campaignCode", "Campaign code"],
+  ["launched", "Offers launched"], ["received", "Customers received"], ["receivedRate", "Received / launched"],
+  ["availed", "Customers availed"], ["availedRate", "Availed / received"],
+];
+
 const COLUMNS = [
   ["sentOn", "Sent on"], ["category", "Category"], ["campaign", "Campaign"], ["settings", "Settings"],
   ["shopper", "Shopper"], ["appCode", "Code shown in app"], ["campaignCode", "Campaign code"],
@@ -175,7 +214,11 @@ function csvCell(v) {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 /** The report as CSV (opens in Excel; BOM so ₹ and accents survive). */
-function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "America/Toronto", periodText = "All campaigns" }) {
+function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "America/Toronto", periodText = "All campaigns", summary = [] }) {
+  const sent = summary.filter((r) => typeof r.launched === "number");
+  const T = { launched: sent.reduce((a, r) => a + r.launched, 0), received: summary.reduce((a, r) => a + r.received, 0), availed: summary.reduce((a, r) => a + r.availed, 0) };
+  const totals = { sentOn: "", category: "", campaign: "All campaigns", settings: "", campaignCode: "", launched: T.launched, received: T.received, availed: T.availed,
+    receivedRate: T.launched ? pct(T.received, T.launched) : "", availedRate: T.received ? pct(T.availed, T.received) : "" };
   const lines = [
     csvCell(REPORT_NAME),
     `${csvCell("Merchant")},${csvCell(merchant.businessName)}`,
@@ -183,6 +226,13 @@ function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "Ameri
     `${csvCell("Generated")},${csvCell(new Date(generatedAt).toLocaleString("en-CA", { timeZone, timeZoneName: "short" }))}`,
     `${csvCell("Offers")},${rows.length}`,
     "",
+    csvCell("Summary by campaign"),
+    csvCell("Offers launched: what the campaign sent when it ran. Customers received: those offers still in customers' apps. Customers availed: offers used at your till."),
+    SUMMARY_COLUMNS.map(([, h]) => csvCell(h)).join(","),
+    ...summary.map((r) => SUMMARY_COLUMNS.map(([k]) => csvCell(r[k])).join(",")),
+    SUMMARY_COLUMNS.map(([k]) => csvCell(totals[k])).join(","),
+    "",
+    csvCell("Every offer"),
     COLUMNS.map(([, h]) => csvCell(h)).join(","),
     ...rows.map((r) => COLUMNS.map(([k]) => csvCell(r[k])).join(",")),
     "",
@@ -191,4 +241,4 @@ function reportCsv(rows, { merchant, generatedAt = Date.now(), timeZone = "Ameri
   return "﻿" + lines.join("\r\n");
 }
 
-module.exports = { REPORT_NAME, buildCampaignReport, reportCsv, categoryFor, shopperRef, appCode, basisFor, COLUMNS };
+module.exports = { REPORT_NAME, buildCampaignReport, buildCampaignSummary, SUMMARY_COLUMNS, reportCsv, categoryFor, shopperRef, appCode, basisFor, COLUMNS };

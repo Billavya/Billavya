@@ -2745,7 +2745,7 @@ exports.refreshSpotlightSponsors = onSchedule(
 // Nobody is locked out, and the collection drains itself of plaintext as people
 // sign in. See migrateMerchantPasswords() in scripts/ to finish the stragglers.
 // =============================================================================
-exports.merchantSignIn = onRequest({ cors: true, invoker: "public" }, async (req, res) => {
+exports.merchantSignIn = onRequest({ cors: true, invoker: "public", memory: "512MiB" /* password hashing needs more than the 256 MiB default */ }, async (req, res) => {
   if (req.method !== "POST") return badRequest(res, 405, "Only POST is supported.");
 
   const identifier = String((req.body && req.body.identifier) || "").trim();
@@ -3231,7 +3231,8 @@ exports.downloadCampaignReport = onRequest({ cors: true, invoker: "public", time
     const merchant = { email: merchantDoc.email, businessName: merchantDoc.businessName, category: merchantDoc.category, country: merchantDoc.country };
     const rows = campaignReport.buildCampaignReport({ merchant, orders, offers, invoices, timeZone, from: fromMs, to: toMs });
     const periodText = from || to ? `${from || "start"} to ${to || "today"}` : "All campaigns";
-    const csv = campaignReport.reportCsv(rows, { merchant, timeZone, periodText });
+    const summary = campaignReport.buildCampaignSummary({ merchant, orders, offers, timeZone, from: fromMs, to: toMs });
+    const csv = campaignReport.reportCsv(rows, { merchant, timeZone, periodText, summary });
     const name = `GiN-Campaign-Offers-Report-${String(merchantDoc.businessName).replace(/[^A-Za-z0-9]+/g, "-")}-${new Date().toLocaleDateString("en-CA", { timeZone })}.csv`;
     res.set("Content-Type", "text/csv; charset=utf-8");
     res.set("Content-Disposition", `attachment; filename="${name}"`);

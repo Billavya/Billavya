@@ -114,3 +114,25 @@ test("dates filter by when the offer was sent, and bad dates are refused", async
   assert.equal(r.status, 200);
   assert.ok(String(r.body).includes("Offers,0"));
 });
+
+test("summary: offers launched vs customers received vs customers availed", () => {
+  const ord = { merchantEmail: "m@shop.ca", sentAtMs: ago(3), lines: [line("S-1", "Spend more, save more", [{ code: "REC", label: "Shopped in the last", value: "1 month" }]), line("S-2", "Reward frequent visitors", [{ code: "FRQ", label: "Visits", value: "3" }]), line("S-3", "Fill the missing aisle", [])],
+    results: { lines: [{ sent: 4 }, { sent: 2 }, { sent: null }] } };
+  const offs = [
+    { id: "a1", avyayaId: "A", merchant: "Fresh Shop", code: "S-1", redeemedAtMs: ago(1) },
+    { id: "a2", avyayaId: "B", merchant: "Fresh Shop", code: "S-1" },
+    { id: "a3", avyayaId: "C", merchant: "Fresh Shop", code: "S-1" }, // the 4th S-1 offer was deleted
+    { id: "b1", avyayaId: "A", merchant: "Fresh Shop", code: "S-2", redeemedAtMs: ago(1) },
+    { id: "b2", avyayaId: "B", merchant: "Fresh Shop", code: "S-2", redeemedAtMs: ago(0) },
+    { id: "x9", avyayaId: "Z", merchant: "Other Shop", code: "S-1", redeemedAtMs: ago(1) }, // not theirs
+  ];
+  const rows = R.buildCampaignSummary({ merchant, orders: [ord], offers: offs });
+  const s1 = rows.find((r) => r.campaignCode === "S-1"), s2 = rows.find((r) => r.campaignCode === "S-2"), s3 = rows.find((r) => r.campaignCode === "S-3");
+  assert.deepEqual([s1.launched, s1.received, s1.receivedRate, s1.availed, s1.availedRate], [4, 3, "75%", 1, "33.3%"]);
+  assert.deepEqual([s2.launched, s2.received, s2.receivedRate, s2.availed, s2.availedRate], [2, 2, "100%", 2, "100%"]);
+  assert.equal(s3.launched, "Not sent yet");
+  assert.equal(s1.category, "Bigger baskets");
+  const csv = R.reportCsv([], { merchant, summary: rows });
+  assert.ok(csv.includes("Summary by campaign") && csv.includes("Offers launched,Customers received,Received / launched,Customers availed,Availed / received"));
+  assert.ok(csv.includes("All campaigns,,,6,5,83.3%,3,60%"), "totals row: 6 launched, 5 received, 3 availed");
+});
