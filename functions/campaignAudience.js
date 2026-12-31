@@ -14,6 +14,22 @@
 // Pure functions only. index.js does the reading and writing.
 // =============================================================================
 const DAY_MS = 86400000;
+// Campaigns only ever look at the last 90 days of invoices: every parameter's
+// window fits inside it, and chooseAudience drops anything older.
+const WINDOW_DAYS = 90;
+/** How far back an option looks, in days: "60 days" 60, "2 months" 60, "8 weeks" 56; Infinity for "All time" / "Ever"; null if it isn't a period. */
+function lookbackDays(value) {
+  const v = String(value).toLowerCase();
+  if (/\b(all time|ever)\b/.test(v)) return Infinity;
+  let most = null;
+  for (const m of v.matchAll(/(\d+)\s*(day|week|month|year)s?\b/g)) {
+    const d = Number(m[1]) * { day: 1, week: 7, month: 30, year: 365 }[m[2]];
+    most = most === null ? d : Math.max(most, d);
+  }
+  return most;
+}
+// Parameters whose options are periods to come, not periods looked back on.
+const FORWARD_LOOKING = new Set(["BDAY", "EVE"]);
 const TOP_SPENDERS = Symbol("ranked across all of a merchant's shoppers");
 
 // ---- Time, as seen at the shop -------------------------------------------
@@ -202,9 +218,8 @@ function matchingRules(now, { dayOf, hourOf, monthName }) {
     return last !== null && last >= monthsAgoMs(n);
   }
   function neverVisitedEvaluate(value, scope) {
-    if (value === "All time") return scope.mine.length === 0;
-    const n = value.indexOf("6 months") !== -1 ? 6 : value.indexOf("1 year") !== -1 ? 12 : value.indexOf("2 years") !== -1 ? 24 : 0;
-    return scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(n)).length === 0;
+    const days = Math.min(lookbackDays(value) || WINDOW_DAYS, WINDOW_DAYS); // "90 days"; older "All time" etc. read as the whole window
+    return scope.mine.filter((i) => i.createdAtMs >= now - days * DAY_MS).length === 0;
   }
   function lapsedDaysEvaluate(value, scope) {
     const n = parseInt(value, 10);
@@ -426,14 +441,16 @@ function matchingRules(now, { dayOf, hourOf, monthName }) {
     return (now - last) > gap * 1.25;
   }
   function visitDeclineEvaluate(value, scope) {
-    const recent = scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(3)).length;
-    const prior = pbBetween(scope.mine, monthsAgoMs(6), monthsAgoMs(3)).length;
+    const half = now - (WINDOW_DAYS / 2) * DAY_MS, start = now - WINDOW_DAYS * DAY_MS;
+    const recent = scope.mine.filter((i) => i.createdAtMs >= half).length;
+    const prior = pbBetween(scope.mine, start, half).length;
     if (prior < 2) return false; // no baseline to have fallen from
     return ((prior - recent) / prior) * 100 >= pbNum(value);
   }
   function risingSpenderEvaluate(value, scope) {
-    const recent = totalSpend(scope.mine, monthsAgoMs(3));
-    const prior = pbBetween(scope.mine, monthsAgoMs(6), monthsAgoMs(3)).reduce((s, i) => s + (i.total || 0), 0);
+    const half = now - (WINDOW_DAYS / 2) * DAY_MS, start = now - WINDOW_DAYS * DAY_MS;
+    const recent = totalSpend(scope.mine, half);
+    const prior = pbBetween(scope.mine, start, half).reduce((s, i) => s + (i.total || 0), 0);
     if (prior <= 0) return false;
     return ((recent - prior) / prior) * 100 >= pbNum(value);
   }
@@ -445,8 +462,9 @@ function matchingRules(now, { dayOf, hourOf, monthName }) {
     return share * 100 < pbNum(value);
   }
   function aisleSpendFallEvaluate(value, scope) {
-    const recent = pbAisleInvoices(scope.mine.filter((i) => i.createdAtMs >= monthsAgoMs(3)), value).length;
-    const prior = pbAisleInvoices(pbBetween(scope.mine, monthsAgoMs(6), monthsAgoMs(3)), value).length;
+    const half = now - (WINDOW_DAYS / 2) * DAY_MS, start = now - WINDOW_DAYS * DAY_MS;
+    const recent = pbAisleInvoices(scope.mine.filter((i) => i.createdAtMs >= half), value).length;
+    const prior = pbAisleInvoices(pbBetween(scope.mine, start, half), value).length;
     if (prior < 2) return false;
     return recent < prior * 0.7;
   }
@@ -588,6 +606,7 @@ function readPlan(raw, merchant, now, { subscriber = false } = {}) {
       if (!Object.hasOwn(rules, code) || !value) return bad(`“${label || code}” isn't available on this plan.`);
       if (!(pct >= 1 && pct <= 100)) return bad("Enter a discount from 1 to 100%.");
       if (!(cap > 0)) return bad("Enter the most to take off one bill.");
+      if (!FORWARD_LOOKING.has(code) && lookbackDays(value) > WINDOW_DAYS) return bad(`“${label || code}: ${value}” looks back further than 90 days. Please choose 90 days or less.`);
       const short = text(c.short, 60); // the wording on a ready-made campaign's card
       criteria.push({ code, value, label, ...(short && { short }), discountPct: pct, capAmount: cap });
     }
@@ -642,8 +661,11 @@ function chooseAudience(plan, merchant, invoices, profiles, now) {
   const profileOf = new Map(profiles.filter((p) => p.avyayaId).map((p) => [p.avyayaId, p]));
 
   const shoppers = new Map();
+  // "Up to 90 days" counts whole days at the shop: everything from the start of the day 90 days ago.
+  const zone = merchantTimeZone(merchant);
+  const since = zoneClock(zone).startOfDay(new Date(now - WINDOW_DAYS * DAY_MS).toLocaleDateString("en-CA", { timeZone: zone }));
   for (const inv of invoices) {
-    if (!inv.avyayaId) continue;
+    if (!inv.avyayaId || !(inv.createdAtMs >= since && inv.createdAtMs <= now)) continue;
     if (!shoppers.has(inv.avyayaId)) shoppers.set(inv.avyayaId, { all: [] });
     shoppers.get(inv.avyayaId).all.push(inv);
   }
@@ -728,4 +750,4 @@ function buildOffer(line, merchant, now) {
   };
 }
 
-module.exports = { readPlan, pricedCount, chooseAudience, buildOffer, offerTerms, merchantTimeZone, zoneClock, matchingRules };
+module.exports = { WINDOW_DAYS, lookbackDays, readPlan, pricedCount, chooseAudience, buildOffer, offerTerms, merchantTimeZone, zoneClock, matchingRules };
