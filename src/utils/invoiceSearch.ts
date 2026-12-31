@@ -39,6 +39,39 @@ function placeMatches(inv: CombinedInvoice, q: string): boolean {
   return false;
 }
 
+/**
+ * What the customer typed into an Amount box, as a number: "1,250.50" or
+ * "$100" → 1250.5 / 100. Empty or not a number → null (no limit on that side).
+ */
+export function parseAmountInput(text: string): number | null {
+  const t = String(text ?? "").replace(/[₹$,\s]/g, "");
+  if (!t || t === "." || !/^\d*\.?\d*$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** Keeps only what an amount can contain while typing: digits and one decimal point, two decimals at most. */
+export function cleanAmountTyping(text: string): string {
+  const t = String(text ?? "").replace(/[^\d.]/g, "");
+  const [whole, ...rest] = t.split(".");
+  return rest.length ? `${whole}.${rest.join("").slice(0, 2)}` : whole;
+}
+
+/** The range the two boxes mean, low to high: typed the wrong way round (500 to 100), it's read as 100–500. */
+export function amountRange(min: number | null, max: number | null): { lo: number | null; hi: number | null; swapped: boolean } {
+  if (min != null && max != null && min > max) return { lo: max, hi: min, swapped: true };
+  return { lo: min, hi: max, swapped: false };
+}
+
+/** Is the bill's amount between `min` and `max`, both included? Either side may be null (no limit). Compared in the bill's own currency. */
+export function amountInRange(amount: number, min: number | null, max: number | null): boolean {
+  const { lo, hi } = amountRange(min, max);
+  const a = Math.round(amount * 100) / 100;
+  if (lo != null && a < lo) return false;
+  if (hi != null && a > hi) return false;
+  return true;
+}
+
 /** Letters and digits only, lower case: "CT-261225/083" → "ct261225083". */
 const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 

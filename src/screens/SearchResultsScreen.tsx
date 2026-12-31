@@ -12,7 +12,7 @@ import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
 import { useCombinedInvoices, CombinedInvoice } from "@/hooks/useCombinedInvoices";
 import { parseDateLabel } from "@/utils/dateLabel";
-import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
+import { amountInRange, invoiceMatchesQuery } from "@/utils/invoiceSearch";
 import { CountryCode } from "@/config/locale";
 import { BillAmount, FLAG, useShowCountries } from "@/components/TravelBits";
 
@@ -24,6 +24,8 @@ export function SearchResultsScreen() {
   const city: string | null = route.params?.city ?? null;
   const fromMs: number | null = route.params?.fromMs ?? null;
   const toMs: number | null = route.params?.toMs ?? null;
+  const amountMin: number | null = route.params?.amountMin ?? null;
+  const amountMax: number | null = route.params?.amountMax ?? null;
   /** Travel view: only bills paid in this country (the trip card, or Search's country field). */
   const country: CountryCode | null = route.params?.country ?? null;
   const title: string = route.params?.title ?? "Results";
@@ -45,9 +47,10 @@ export function SearchResultsScreen() {
           if (toMs != null && ts > toMs) return false;
         }
       }
+      if (!amountInRange(inv.amount, amountMin, amountMax)) return false;
       return invoiceMatchesQuery(inv, query);
     });
-  }, [invoices, query, categories, city, fromMs, toMs, country]);
+  }, [invoices, query, categories, city, fromMs, toMs, country, amountMin, amountMax]);
 
   return (
     <SafeAreaView style={styles.container} edges={["top"]}>

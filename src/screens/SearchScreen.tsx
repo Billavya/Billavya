@@ -12,11 +12,11 @@ import { useToast } from "@/components/Toast";
 import { useCombinedInvoices } from "@/hooks/useCombinedInvoices";
 import { DatePickerModal } from "@/components/DatePickerModal";
 import { formatDDMonYYYY, parseDateLabel, startOfDay, endOfDay } from "@/utils/dateLabel";
-import { CountryCode, LOCALE, useLocaleCountry } from "@/config/locale";
+import { CountryCode, LOCALE, LOCALES, useLocaleCountry } from "@/config/locale";
 import { BillAmount, FLAG, useMoney, useShowCountries } from "@/components/TravelBits";
 import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
 import { LiveInvoice } from "@/services/invoices";
-import { invoiceMatchesQuery } from "@/utils/invoiceSearch";
+import { amountInRange, amountRange, cleanAmountTyping, invoiceMatchesQuery, parseAmountInput } from "@/utils/invoiceSearch";
 import { Glass, IS_IOS } from "@/components/Glass";
 
 /** Earliest date either field can be set to — nothing before Avyaya's own launch month. */
@@ -36,6 +36,11 @@ function defaultFromDate(): Date {
 
 function laterOf(a: Date, b: Date): Date {
   return a.getTime() > b.getTime() ? a : b;
+}
+
+/** "1250.5" → "1,250.50"; whole amounts without decimals. */
+function fmtAmount(n: number): string {
+  return n.toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
 }
 
 export function SearchScreen() {
@@ -77,6 +82,9 @@ export function SearchScreen() {
   const [fromDate, setFromDate] = useState<Date>(defaultFromDate);
   const [toDate, setToDate] = useState<Date>(() => new Date());
   const [pickerOpen, setPickerOpen] = useState<"from" | "to" | null>(null);
+  // Amount between ____ to ____ (typed text; either box may be empty).
+  const [amountFrom, setAmountFrom] = useState("");
+  const [amountTo, setAmountTo] = useState("");
 
   // A city index selected before (e.g. Calgary at index 3) would silently
   // point at a different, wrong city if the set of available towns changes
@@ -93,6 +101,11 @@ export function SearchScreen() {
   const selectedCity = cityIndex === 0 ? null : CITY_OPTIONS[cityIndex];
   const rangeStartMs = startOfDay(fromDate).getTime();
   const rangeEndMs = endOfDay(toDate).getTime();
+  const amountMin = parseAmountInput(amountFrom);
+  const amountMax = parseAmountInput(amountTo);
+  const amountShown = amountRange(amountMin, amountMax);
+  // The selected country's currency; with all countries shown, each bill is compared in its own currency.
+  const amountSymbol = selectedCountry ? LOCALES[selectedCountry].currencySymbol : LOCALE.currencySymbol;
 
   // The invoices the current query and filters select. Shown live under the
   // filters, and its length is the number on Apply Filters.
@@ -105,9 +118,10 @@ export function SearchScreen() {
       // The exact time paid when there is one: the date text often has no year.
       const ts = inv.paidAtMs ?? parseDateLabel(inv.date);
       if (ts != null && (ts < rangeStartMs || ts > rangeEndMs)) return false;
+      if (!amountInRange(inv.amount, amountMin, amountMax)) return false;
       return invoiceMatchesQuery(inv, query);
     });
-  }, [invoices, query, selected, selectedCount, selectedCity, selectedCountry, rangeStartMs, rangeEndMs]);
+  }, [invoices, query, selected, selectedCount, selectedCity, selectedCountry, rangeStartMs, rangeEndMs, amountMin, amountMax]);
   const matchCount = matches.length;
   // Enough to see you're on the right track; the full list is one tap away.
   const PREVIEW_LIMIT = 20;
@@ -129,6 +143,8 @@ export function SearchScreen() {
       country: selectedCountry,
       fromMs: rangeStartMs,
       toMs: rangeEndMs,
+      amountMin,
+      amountMax,
     });
   }
 
@@ -139,6 +155,8 @@ export function SearchScreen() {
     setCountryIndex(0);
     setFromDate(defaultFromDate());
     setToDate(new Date());
+    setAmountFrom("");
+    setAmountTo("");
   }
 
   return (
@@ -260,6 +278,55 @@ export function SearchScreen() {
               </View>
             </Pressable>
           </View>
+        </View>
+
+        <View style={styles.filterGroup}>
+          <View style={styles.flabel}>
+            <Text style={styles.flabelName}>Amount</Text>
+            {(amountShown.lo != null || amountShown.hi != null) && (
+              <Text style={styles.flabelHint}>
+                {amountShown.lo != null && amountShown.hi != null
+                  ? `${amountSymbol}${fmtAmount(amountShown.lo)} – ${amountSymbol}${fmtAmount(amountShown.hi)}`
+                  : amountShown.lo != null
+                  ? `${amountSymbol}${fmtAmount(amountShown.lo)} and above`
+                  : `up to ${amountSymbol}${fmtAmount(amountShown.hi as number)}`}
+              </Text>
+            )}
+          </View>
+          <View style={styles.amountRow}>
+            <View style={styles.amountField}>
+              <Text style={styles.amountSymbol}>{amountSymbol}</Text>
+              <TextInput
+                style={styles.amountInput}
+                value={amountFrom}
+                onChangeText={(t) => setAmountFrom(cleanAmountTyping(t))}
+                placeholder="From"
+                placeholderTextColor={colors.muted2}
+                keyboardType="decimal-pad"
+                returnKeyType="done"
+                accessibilityLabel="Amount from"
+              />
+            </View>
+            <Text style={styles.amountTo}>to</Text>
+            <View style={styles.amountField}>
+              <Text style={styles.amountSymbol}>{amountSymbol}</Text>
+              <TextInput
+                style={styles.amountInput}
+                value={amountTo}
+                onChangeText={(t) => setAmountTo(cleanAmountTyping(t))}
+                placeholder="To"
+                placeholderTextColor={colors.muted2}
+                keyboardType="decimal-pad"
+                returnKeyType="done"
+                accessibilityLabel="Amount to"
+              />
+            </View>
+          </View>
+          <Text style={styles.amountNote}>
+            {amountShown.swapped
+              ? `Read as ${amountSymbol}${fmtAmount(amountShown.lo as number)} to ${amountSymbol}${fmtAmount(amountShown.hi as number)}.`
+              : "Leave a box empty for no limit."}
+          </Text>
         </View>
 
         <View style={styles.filterGroup}>
@@ -458,6 +525,24 @@ const styles = StyleSheet.create({
   ftext: { flex: 1, minWidth: 0 },
   flab: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted2, marginBottom: 2 },
   fval: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2 },
+  amountRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  amountField: {
+    flex: 1,
+    minWidth: 0,
+    height: 50,
+    paddingHorizontal: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 13,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  amountSymbol: { fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.tealDark },
+  amountInput: { flex: 1, minWidth: 0, fontFamily: fonts.bodyBold, fontSize: text.body, color: colors.navy2, paddingVertical: 0 },
+  amountTo: { fontFamily: fonts.bodySemibold, fontSize: text.small, color: colors.muted },
+  amountNote: { fontFamily: fonts.bodyMedium, fontSize: text.caption, color: colors.muted, marginTop: 7 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   chip: {
     flexDirection: "row",
