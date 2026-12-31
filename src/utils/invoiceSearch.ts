@@ -39,6 +39,17 @@ function placeMatches(inv: CombinedInvoice, q: string): boolean {
   return false;
 }
 
+/** Letters and digits only, lower case: "CT-261225/083" → "ct261225083". */
+const compact = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** The invoice number on the bill, matched as typed or with its separators ignored. */
+function invoiceNumberMatches(invoiceNo: string | undefined, q: string): boolean {
+  if (!invoiceNo) return false;
+  if (invoiceNo.toLowerCase().includes(q)) return true;
+  const want = compact(q);
+  return want.length > 0 && compact(invoiceNo).includes(want);
+}
+
 /**
  * Does this invoice match what the customer typed into search?
  *
@@ -55,6 +66,9 @@ function placeMatches(inv: CombinedInvoice, q: string): boolean {
  *   - the place: town, city, state or province, PIN/postal code, country
  *   - the amount, typed the way people read it off a receipt: "8.47",
  *     "101", "12,123.63" or "$12,123.63" all work
+ *   - the invoice number printed on the bill ("CT" → CT-261225-083), with
+ *     dashes, slashes and spaces ignored on both sides, so "ct261225" and
+ *     "CT 261225" find it too
  */
 export function invoiceMatchesQuery(inv: CombinedInvoice, rawQuery: string): boolean {
   const q = rawQuery.trim().toLowerCase();
@@ -62,6 +76,7 @@ export function invoiceMatchesQuery(inv: CombinedInvoice, rawQuery: string): boo
 
   if (inv.store.toLowerCase().includes(q)) return true;
   if (inv.folder.toLowerCase().includes(q)) return true;
+  if (invoiceNumberMatches(inv.detail?.invoiceNo, q)) return true;
   if (placeMatches(inv, q)) return true;
 
   const items = inv.detail?.items;

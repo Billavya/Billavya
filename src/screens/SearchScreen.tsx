@@ -183,7 +183,7 @@ export function SearchScreen() {
           // The keyboard opens straight away and covers Apply Filters, so the
           // keyboard's own Search key does the same thing.
           onSubmitEditing={applyFilters}
-          accessibilityLabel="Search stores, items and amounts"
+          accessibilityLabel="Search stores, items, amounts and invoice numbers"
         />
         {query.length > 0 && (
           <Pressable style={styles.clearBtn} onPress={() => setQuery("")} accessibilityLabel="Clear search">
